@@ -73,7 +73,7 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 
 ## API майстра
 
-`/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.7, 7.12, 7.15–7.19): `POST auth/token`, `POST auth/logout`, `GET me`, `POST realtime/token` (підписка на події, розділ «Realtime»), `GET appointments`,
+`/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.7, 7.12, 7.15–7.22): `POST auth/token`, `POST auth/logout`, `GET me`, `POST realtime/token` (підписка на події, розділ «Realtime»), `GET appointments`,
 `GET|PATCH appointments/{id}`, `POST appointments` (запис майстром: будь-який час, поза графіком — з `outside_hours: true`),
 `POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника), `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»),
 `GET catalog/services` (стандартний довідник), `GET|POST services`, `GET|PATCH|DELETE services/{id}`,
@@ -84,7 +84,7 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 (періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
 `POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `GET staff`, `PATCH staff/{id}` (майстри студії:
-ім'я, порядок, онлайн-запис, активність). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
 ```sh
@@ -127,6 +127,7 @@ curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Au
   -d '{"start":"2026-12-08T13:00:00+02:00","outside_hours":true}' http://localhost:8080/api/v1/appointments/<id>/reschedule
 curl -s -X POST -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' -H 'If-Match: <version>' \
   -d '{"reason":"client_cancelled"}' http://localhost:8080/api/v1/appointments/<id>/cancel
+curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http://localhost:8080/api/v1/stats/summary?from=2026-12-01&to=2026-12-31'
 ```
 
 Після зміни профілю чи послуг задача `PurgeEdgeCache` (черга `default`) інвалідує HTML сторінок тенанта на Cloudflare, якщо задано
@@ -152,6 +153,11 @@ curl -s -X POST -H 'Accept: application/json' -H 'Content-Type: application/json
 Клієнти (арх. 7.20): пошук спирається на довідник `name_variants` — у dev його наповнює `demo:seed` (або `names:seed`).
 Майстер студії бачить лише клієнтів зі своїми записами й створених ним; чорний список і склейку змінює лише власник.
 Лічильники візитів (`visits_count`, `completed_visits_count`, `no_show_count`, `last_visit_at`) перераховує кожна зміна запису.
+
+Статистика (арх. 7.22): усі показники — за записами, що починаються в період (включні дати в поясі тенанта, до 366 днів);
+виручка — сума фактичних сум виконаних записів (`final_price_amount`), «новий клієнт» — без візиту до початку періоду. Власник бачить
+студію або будь-якого майстра (`staff`), майстер студії — лише свою статистику. Агрегати рахує `Booking\Contracts\AppointmentStatistics`,
+підсумок для API й агента — `Reporting\Contracts\Statistics`.
 
 Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`; каталог кодів — арх. 7.11,
 тест `tests/Unit/Http/ProblemCatalogTest.php`). Мінімальна збірка Android — `MIN_APP_VERSION` (заголовок `X-App-Version`,
@@ -281,7 +287,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `deploy/test/postgres-initdb/` | Лише dev і CI: тестові БД `nails_test` і шаблон `nails_test_template` |
 | `app/Platform/Tenancy/` | Ядро тенантності (арх. 5.4): `TenantContext`, `TenantDb`, middleware `tenant.*`, `RunAsTenant`, RLS-макроси, запобіжник |
 | `tests/Feature/Tenancy/` | Тести ізоляції арх. 5.7 п. 1–6 на тестових таблицях `rls_probe_*` (`tests/database/migrations`) |
-| `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking` — моделі й перелічення схеми зрізу |
+| `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Ops` |
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
@@ -292,6 +298,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |
 | `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и на всіх кандидатів, повторна перевірка без кешу, призначення майстра в `SAVEPOINT`, журнали; аудиторія `STAFF` — робочий час або `outside_hours`); запис майстром `CreateStaffAppointment`; дії `Confirm|Decline|Cancel|Complete|Reschedule|Restore|UpdateAppointment`, `MarkAppointmentNoShow` (спільні кроки — `Support/{AppointmentRows,StatusTransition,AppointmentSideEffects,SlotAlternatives}`); планувальник — `AutocompleteAppointments`, `FlagOverduePendingAppointments`, команда `Console/AutocompleteAppointmentsCommand`, задачі `Jobs/` (арх. 7.19) |
 | `app/Modules/Clients/` | Клієнти (арх. 7.20): Actions `CreateClient`, `UpdateClient`, `Block|UnblockClient`, `MergeClients`, `RevertClientMerge`, `EraseClient`, `RememberClientAlias`, `RecordClientVisitStats`; читання й пошук — `Support/ClientViews` (+ `NameNormalizer`, `NameVariants`), видимість у студії — `Support/VisibleToActor`, права — `Policies/ClientPolicy`; подія `ClientsChanged` |
+| `app/Modules/Reporting/` | Статистика (арх. 7.22): `GET stats/summary` (`Http/Controllers/StatsSummaryController`), контракт `Contracts/Statistics` → `Support/StatsSummaries`, права — `Policies/StatsPolicy`; агрегати записів — `Booking\Support\EloquentAppointmentStatistics` |
 | `app/Modules/Catalog/` | Довідник і послуги (арх. 7.16): Actions `CreateService`, `UpdateService`, `DeleteService`, `Set{ComboItems,ServiceAddons,ServiceAliases,StaffServices}`, читання `Support/ServiceViews`, `ServiceDirectory::forStaff()` (serviceSpec майстра), подія `ServicesChanged` |
 | `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
 | `app/Platform/EdgeCache/` | Purge HTML публічних сторінок за URL: `CloudflareEdgeCache` / `NullEdgeCache`, задача `PurgeEdgeCache` |

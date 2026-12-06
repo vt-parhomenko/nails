@@ -5,6 +5,7 @@ use App\Modules\Catalog\CatalogServiceProvider;
 use App\Modules\Clients\ClientsServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Ops\OpsServiceProvider;
+use App\Modules\Reporting\ReportingServiceProvider;
 use App\Modules\Scheduling\SchedulingServiceProvider;
 use App\Modules\Tenants\TenantsServiceProvider;
 use App\Platform\Realtime\RealtimeServiceProvider;
@@ -22,6 +23,7 @@ return [
     ClientsServiceProvider::class,
     SchedulingServiceProvider::class,
     BookingServiceProvider::class,
+    ReportingServiceProvider::class,
     OpsServiceProvider::class,
     AppServiceProvider::class,
     HorizonServiceProvider::class,

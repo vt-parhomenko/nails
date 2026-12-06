@@ -14,6 +14,7 @@ use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\Http\Controllers\RealtimeTokenController;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\Reporting\Http\Controllers\StatsSummaryController;
 use App\Modules\Scheduling\Http\Controllers\BookingRulesController;
 use App\Modules\Scheduling\Http\Controllers\BookingRulesPeriodController;
 use App\Modules\Scheduling\Http\Controllers\CalendarController;
@@ -80,6 +81,7 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             });
             Route::get('calendar', CalendarController::class)->name('calendar');
             Route::get('availability', StaffAvailabilityController::class)->name('availability');
+            Route::get('stats/summary', StatsSummaryController::class)->name('stats.summary');
 
             Route::get('tenant', [TenantController::class, 'show'])->name('tenant.show');
             Route::patch('tenant', [TenantController::class, 'update'])->middleware('if.match')->name('tenant.update');
