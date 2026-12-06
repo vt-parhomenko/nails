@@ -23,7 +23,8 @@ use Illuminate\Support\Facades\Route;
  * - tenant.slug — тенант за slug (tenant_id_by_slug()), транзакція тенанта на весь запит; невідомий slug — 404;
  * - throttle — ліміти арх. 7.10 (App\Platform\Http\RateLimits);
  * - idempotent — обов'язковий Idempotency-Key і повтор збереженої відповіді (арх. 7.8);
- * - Cache-Control: no-store — доступність не кешується ні в браузері, ні на edge (арх. 6.5, 11.3).
+ * - no.store — Cache-Control: no-store на кожній відповіді, з будь-яким методом і статусом: доступність не кешується
+ *   ні в браузері, ні на edge (арх. 6.5, 11.3), а відповідь на запис несе секретний manage_url (арх. 7.13).
  */
 
 Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function () {
@@ -43,7 +44,7 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
     });
 });
 
-Route::prefix('public/v1/{slug}')->middleware(['tenant.slug', 'cache.headers:no_store'])->name('api.public.v1.')->group(function () {
+Route::prefix('public/v1/{slug}')->middleware(['no.store', 'tenant.slug'])->name('api.public.v1.')->group(function () {
     Route::middleware('throttle:'.RateLimits::PUBLIC_READS)->group(function () {
         Route::get('availability/days', [PublicAvailabilityController::class, 'days'])->name('availability.days');
         Route::get('availability/slots', [PublicAvailabilityController::class, 'slots'])->name('availability.slots');

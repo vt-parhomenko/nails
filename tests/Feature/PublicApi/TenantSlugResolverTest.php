@@ -2,10 +2,10 @@
 
 use App\Modules\Tenants\Support\DatabaseTenantSlugResolver;
 use App\Platform\Http\Middleware\EnsureIdempotency;
+use App\Platform\Http\Middleware\PreventCaching;
 use App\Platform\Tenancy\Contracts\TenantSlugResolver;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
 use Illuminate\Contracts\Http\Kernel;
-use Illuminate\Http\Middleware\SetCacheHeaders;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
 use Illuminate\Support\Facades\DB;
@@ -57,11 +57,15 @@ it('returns only identifiers and lets only nails_app execute the function', func
     ]);
 });
 
-it('runs the public booking route behind tenant.slug, throttle and idempotency in this order', function () {
+it('runs the public routes behind no.store, tenant.slug, throttle and idempotency in this order', function (string $name, array $expected) {
     app(Kernel::class);
     $router = app('router');
-    $route = $router->getRoutes()->getByName('api.public.v1.bookings.store');
+    $route = $router->getRoutes()->getByName($name);
     $classes = collect($router->gatherRouteMiddleware($route))->map(fn (string $m) => explode(':', $m)[0])->values()->all();
 
-    expect($classes)->toBe([TenantFromSlug::class, ThrottleRequests::class, EnsureIdempotency::class, SubstituteBindings::class, SetCacheHeaders::class]);
-});
+    // no.store — найзовнішній, щоб і помилки внутрішніх middleware виходили з Cache-Control: no-store (арх. 7.13).
+    expect($classes)->toBe($expected);
+})->with([
+    'bookings' => ['api.public.v1.bookings.store', [PreventCaching::class, TenantFromSlug::class, ThrottleRequests::class, EnsureIdempotency::class, SubstituteBindings::class]],
+    'slots' => ['api.public.v1.availability.slots', [PreventCaching::class, TenantFromSlug::class, ThrottleRequests::class, SubstituteBindings::class]],
+]);

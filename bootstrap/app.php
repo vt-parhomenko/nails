@@ -2,6 +2,7 @@
 
 use App\Platform\Http\Middleware\EnsureIdempotency;
 use App\Platform\Http\Middleware\EnsureSupportedAppVersion;
+use App\Platform\Http\Middleware\PreventCaching;
 use App\Platform\Http\ProblemRenderer;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
 use App\Platform\Tenancy\Middleware\TenantFromToken;
@@ -53,6 +54,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'api.version' => EnsureSupportedAppVersion::class,
             // Idempotency-Key і повтор збереженої відповіді (арх. 7.8): idempotent:{scope}.
             'idempotent' => EnsureIdempotency::class,
+            // Cache-Control: no-store на будь-якій відповіді, з будь-яким методом і статусом (арх. 7.13).
+            'no.store' => PreventCaching::class,
             // Abilities токенів Sanctum: abilities:staff пускає лише токен майстра (арх. 7.3).
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
@@ -65,6 +68,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // тенант за токеном — одразу після неї. В обох випадках раніше за SubstituteBindings,
         // тож прив'язка моделей маршруту працює вже в контексті тенанта.
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: TenantFromSlug::class);
+        // no.store — найзовнішній: крізь нього проходять і відповіді-помилки tenant.slug, throttle та idempotent,
+        // і повтор збереженої відповіді.
+        $middleware->prependToPriorityList(before: TenantFromSlug::class, prepend: PreventCaching::class);
         $middleware->appendToPriorityList(after: AuthenticatesRequests::class, append: TenantFromToken::class);
         $middleware->appendToPriorityList(after: AuthenticatesRequests::class, append: TenantManual::class);
 
