@@ -1,0 +1,16 @@
+<?php
+
+namespace App\Modules\Booking\Support;
+
+use App\Modules\Booking\Contracts\ClientAppointments;
+use App\Modules\Booking\Models\Appointment;
+use Illuminate\Database\Query\Builder;
+
+final class EloquentClientAppointments implements ClientAppointments
+{
+    public function clientIdsOfStaff(string $staffId): Builder
+    {
+        // toBase() застосовує TenantScope: підзапит обмежено тенантом і без RLS.
+        return Appointment::query()->select('client_id')->where('staff_id', $staffId)->toBase();
+    }
+}

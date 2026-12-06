@@ -13,8 +13,8 @@ use Illuminate\Support\Str;
 
 /**
  * Що пише кожна зміна запису наприкінці своєї транзакції (арх. 4.6, 6.5, 8.5.6): подію історії appointment_events,
- * рядок action_log зі станом до й після та version_after, calendar_version++ (якщо зміна видна в календарі чи
- * вікнах) і доменну подію AppointmentChanged після коміту. Усе — на з'єднанні викликача, тож комітиться разом зі
+ * рядок action_log зі станом до й після та version_after, лічильники візитів клієнта (1.2.6), calendar_version++
+ * (якщо зміна видна в календарі чи вікнах) і доменну подію AppointmentChanged після коміту. Усе — на з'єднанні викликача, тож комітиться разом зі
  * зміною, а відкат (4xx) скасовує й подію.
  */
 final readonly class AppointmentSideEffects
@@ -22,6 +22,7 @@ final readonly class AppointmentSideEffects
     public function __construct(
         private BumpCalendarVersion $calendarVersion,
         private Dispatcher $events,
+        private ClientVisitStatsRefresher $clientVisits,
     ) {}
 
     /**
@@ -71,6 +72,11 @@ final readonly class AppointmentSideEffects
             versionAfter: $versionAfter,
             userId: $actor->userId,
         );
+
+        // Лічильники візитів клієнта (арх. 7.20): статус, клієнт чи сам запис могли змінитися; нотатка й сума — ні.
+        if ($type !== AppointmentEventType::Updated) {
+            $this->clientVisits->refreshForAppointment($db, $tenantId, $appointmentId);
+        }
 
         // Наприкінці: рядок тенанта блокується до коміту, тож якнайкоротше (BumpCalendarVersion).
         $calendarVersion = $affectsCalendar ? $this->calendarVersion->handle($db, $tenantId) : null;

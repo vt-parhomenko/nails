@@ -33,6 +33,8 @@ final class RlsCatalog
         'catalog_categories',
         'catalog_services',
         'consent_documents',
+        // Розмовні форми імен для пошуку клієнтів: nails_app лише читає, наповнює names:seed під nails_ops (1.2.6).
+        'name_variants',
         // Журнал консолі оператора: пише лише nails_ops, nails_app доступу не має (арх. 4.1, 14.7).
         'ops_audit_log',
         // Лише в тестових БД: зразок глобального довідника (tests/database/migrations).

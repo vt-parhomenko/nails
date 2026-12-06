@@ -65,6 +65,14 @@
   `Support\AppointmentSideEffects`. Транзакція з кількома змінами записів (пакет планувальника, план агента) бере всі advisory-lock
   одразу, до першої зміни: `calendar_version++` блокує рядок `tenants` до коміту, і пізніший lock майстер-дня дав би дедлок зі
   звичайним записом. Дії із записом — `if.match:optional` (`RequireIfMatch::optionalVersion()`), PATCH — `if.match`.
+- Клієнти змінюються лише через Actions модуля Clients (арх. 7.20): журнал без ПД (лише які поля змінено, чи є причина),
+  подія `ClientsChanged`. Читання для API — `Clients\Support\ClientViews` зі скоупом `VisibleToActor` (майстер студії бачить
+  клієнтів зі своїми записами й створених ним); дані клієнтів для інших модулів — `ClientDirectory`. Нормалізація імен для
+  пошуку — `NameNormalizer`, та сама, що в згенерованій `clients.search_name` і в `name_variants`. Лічильники візитів —
+  похідні: їх перераховує `Booking\Support\ClientVisitStatsRefresher` у кожній зміні запису (`version` клієнта не росте).
+  Дії, що зачіпають і записи, і клієнтів (склейка, стирання), блокують рядки записів раніше за рядки клієнтів — той самий
+  порядок, що в змінах записів (запис → клієнт → `tenants`). Нова таблиця з ПД клієнта — і в `EraseClient`, і в тесті
+  `ClientEraseTest` (він шукає ПД у кожній таблиці схеми).
 - Вкладені масиви в ресурсах API — `collect(...)->map(fn (...): array => [...])->values()->all()`, а не `array_map`: інакше Scramble
   описує елементи як `{}`.
 - Ідентифікатор у шляху API — `->where(['param' => RoutePatterns::UUID])` (UUID у нижньому регістрі; не-UUID до БД не доходить,

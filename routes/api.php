@@ -2,10 +2,13 @@
 
 use App\Modules\Booking\Http\Controllers\AppointmentActionController;
 use App\Modules\Booking\Http\Controllers\AppointmentController;
+use App\Modules\Booking\Http\Controllers\ClientHistoryController;
 use App\Modules\Booking\Http\Controllers\PublicBookingController;
 use App\Modules\Catalog\Http\Controllers\CatalogController;
 use App\Modules\Catalog\Http\Controllers\ServiceController;
 use App\Modules\Catalog\Http\Controllers\StaffServiceController;
+use App\Modules\Clients\Http\Controllers\ClientController;
+use App\Modules\Clients\Http\Controllers\ClientMergeController;
 use App\Modules\Clients\Http\Controllers\PublicConsentController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
@@ -88,6 +91,20 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
                 Route::patch('/', [BookingRulesPeriodController::class, 'update'])->middleware('if.match')->name('update');
                 Route::delete('/', [BookingRulesPeriodController::class, 'destroy'])->name('destroy');
             });
+
+            Route::get('clients', [ClientController::class, 'index'])->name('clients.index');
+            Route::post('clients', [ClientController::class, 'store'])->name('clients.store');
+            Route::post('clients/merge', [ClientMergeController::class, 'store'])->name('clients.merge');
+            Route::prefix('clients/{client}')->where(['client' => RoutePatterns::UUID])->name('clients.')->group(function () {
+                Route::get('/', [ClientController::class, 'show'])->name('show');
+                Route::patch('/', [ClientController::class, 'update'])->middleware('if.match')->name('update');
+                Route::post('block', [ClientController::class, 'block'])->name('block');
+                Route::post('unblock', [ClientController::class, 'unblock'])->name('unblock');
+                Route::get('history', ClientHistoryController::class)->name('history');
+            });
+            Route::post('client-merges/{merge}/revert', [ClientMergeController::class, 'revert'])
+                ->where(['merge' => RoutePatterns::UUID])
+                ->name('client-merges.revert');
 
             Route::get('services', [ServiceController::class, 'index'])->name('services.index');
             Route::post('services', [ServiceController::class, 'store'])->name('services.store');

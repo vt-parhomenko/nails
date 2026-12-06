@@ -38,8 +38,9 @@ it('checks the tenant tables built by the migration macros', function () {
     ))->pluck('relname')->sort()->values()->all();
 
     expect($tables)->toBe([
-        'action_log', 'appointment_events', 'appointment_items', 'appointments', 'booking_rules', 'client_consents',
-        'clients', 'idempotency_keys', 'rls_probe_comments', 'rls_probe_events', 'rls_probe_notes',
+        'action_log', 'appointment_events', 'appointment_items', 'appointments', 'booking_rules', 'channel_identities',
+        'client_aliases', 'client_consents', 'client_merges', 'clients', 'idempotency_keys', 'rls_probe_comments',
+        'rls_probe_events', 'rls_probe_notes',
         'schedule_exception_intervals', 'schedule_exceptions', 'schedule_template_intervals', 'schedule_templates',
         'service_addons', 'service_aliases', 'service_combo_items', 'services', 'staff', 'staff_services', 'tenants',
     ]);

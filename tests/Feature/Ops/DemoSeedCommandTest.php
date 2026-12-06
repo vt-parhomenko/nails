@@ -30,10 +30,11 @@ it('creates a bookable demo tenant on a clean database with a single command', f
         ->and($services->whereNotNull('catalog_service_id')->count())->toBe(3)
         ->and($services->firstWhere('catalog_service_id', null)->catalog_category_id)->toBeNull();
 
-    // Кожен виклик — свій рядок: сама команда й вкладені catalog:seed і consent:publish.
+    // Кожен виклик — свій рядок: сама команда й вкладені catalog:seed, names:seed і consent:publish.
     expect($db->table('ops_audit_log')->orderBy('id')->get()->map(fn (object $e) => [$e->command, $e->exit_code])->all())->toBe([
         ['demo:seed', 0],
         ['catalog:seed', 0],
+        ['names:seed', 0],
         ['consent:publish', 0],
     ]);
 });

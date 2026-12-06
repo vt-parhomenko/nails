@@ -130,6 +130,15 @@ it('lets nails_app only read the global service catalog', function () {
         ->and(sqlStateAsApp('delete from catalog_categories'))->toBe('42501');
 });
 
+it('lets nails_app only read the global name variants', function () {
+    Probe::migrator()->table('name_variants')->insert(['canonical' => 'олена', 'variant' => 'лена']);
+
+    expect(DB::connection('pgsql')->table('name_variants')->where('variant', 'лена')->value('canonical'))->toBe('олена')
+        ->and(sqlStateAsApp("insert into name_variants (canonical, variant) values ('олена', 'хак')"))->toBe('42501')
+        ->and(sqlStateAsApp("update name_variants set variant = 'хак'"))->toBe('42501')
+        ->and(sqlStateAsApp('delete from name_variants'))->toBe('42501');
+});
+
 it('lets nails_ops seed the catalog but never delete from it', function () {
     $privileges = Probe::migrator()->selectOne(<<<'SQL'
         select has_table_privilege('nails_ops', 'catalog_services', 'INSERT') as ins,

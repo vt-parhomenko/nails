@@ -9,8 +9,11 @@ use App\Modules\Catalog\Enums\AliasSource;
 use App\Modules\Catalog\Enums\ServiceKind;
 use App\Modules\Catalog\Models\CatalogService;
 use App\Modules\Catalog\Models\Service;
+use App\Modules\Clients\Enums\ClientAliasSource;
 use App\Modules\Clients\Enums\ConsentDocumentKind;
 use App\Modules\Clients\Enums\ConsentSource;
+use App\Modules\Clients\Enums\IdentityChannel;
+use App\Modules\Clients\Enums\MergeReason;
 use App\Modules\Identity\Enums\MembershipRole;
 use App\Modules\Identity\Enums\MembershipStatus;
 use App\Modules\Scheduling\Enums\ConfirmationMode;
@@ -364,6 +367,10 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [ActorKind::class, 'schedule_exceptions', 'schedule_exceptions_created_by_type_check'],
     [ConfirmationMode::class, 'booking_rules', 'booking_rules_confirmation_mode_check'],
     [ConsentSource::class, 'client_consents', 'client_consents_source_check'],
+    [ClientAliasSource::class, 'client_aliases', 'client_aliases_source_check'],
+    [MergeReason::class, 'client_merges', 'client_merges_reason_check'],
+    [ActorKind::class, 'client_merges', 'client_merges_performed_by_type_check'],
+    [IdentityChannel::class, 'channel_identities', 'channel_identities_channel_check'],
     [ConsentDocumentKind::class, 'consent_documents', 'consent_documents_kind_check'],
     [AppointmentStatus::class, 'appointments', 'appointments_status_check'],
     [AppointmentSource::class, 'appointments', 'appointments_source_check'],

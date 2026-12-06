@@ -5,9 +5,12 @@ namespace App\Modules\Clients\Support;
 use App\Modules\Clients\Contracts\ClientDirectory;
 use App\Modules\Clients\Data\ClientSummary;
 use App\Modules\Clients\Models\Client;
+use App\Modules\Identity\Data\Member;
 
-final class EloquentClientDirectory implements ClientDirectory
+final readonly class EloquentClientDirectory implements ClientDirectory
 {
+    public function __construct(private ClientViews $views) {}
+
     public function summaries(array $clientIds): array
     {
         if ($clientIds === []) {
@@ -30,6 +33,13 @@ final class EloquentClientDirectory implements ClientDirectory
             ->whereNull('merged_into_id')
             ->whereNull('erased_at')
             ->first(['id', 'display_name', 'phone_e164']);
+
+        return $client === null ? null : new ClientSummary($client->id, $client->display_name, $client->phone_e164);
+    }
+
+    public function visibleTo(Member $member, string $clientId): ?ClientSummary
+    {
+        $client = $this->views->query($member)->find($clientId, ['clients.id', 'clients.display_name', 'clients.phone_e164']);
 
         return $client === null ? null : new ClientSummary($client->id, $client->display_name, $client->phone_e164);
     }

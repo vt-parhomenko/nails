@@ -63,6 +63,8 @@ docker compose run --rm ops catalog:seed                        # довідни
 docker compose run --rm ops consent:publish 2026-12-06          # текст згоди resources/legal/uk/pd_consent/2026-12-06.md
 docker compose run --rm ops tenant:create --name="Олена Манікюр" --slug=olena-nails --owner-phone=+380671234567
 docker compose run --rm ops auth:login-code +380671234567       # одноразовий код входу на 15 хв
+docker compose run --rm ops names:seed                          # розмовні форми імен для пошуку клієнтів (ідемпотентно)
+docker compose run --rm ops client:erase olena-nails <client_id>   # стерти ПД клієнта на його запит (арх. 15.2)
 docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише не в production: усе вище одним викликом + послуги
 ```
 
@@ -76,7 +78,9 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 `GET|PUT staff/{id}/schedule/templates` (тижневий шаблон з дати), `GET|POST staff/{id}/schedule/exceptions`,
 `PATCH|DELETE staff/{id}/schedule/exceptions/{id}` (вихідний, інші години, додатковий час, разова перерва),
 `GET|PUT booking-rules` (загальні правила запису), `GET|POST booking-rules/periods`, `PATCH|DELETE booking-rules/periods/{id}`
-(періоди з іншими правилами). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+(періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
+`GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
+`POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
 ```sh
@@ -136,6 +140,10 @@ curl -s -X POST -H 'Accept: application/json' -H 'Content-Type: application/json
 `confirmed` через 12 год після кінця стає `completed`, а про `pending` понад 2 год майстру ставиться одне нагадування
 (подія `AppointmentPendingOverdue`; push — із задачею 1.4.6). Вручну: `dc exec app php artisan appointments:autocomplete`
 (задачі йдуть у чергу `default`, виконує Horizon).
+
+Клієнти (арх. 7.20): пошук спирається на довідник `name_variants` — у dev його наповнює `demo:seed` (або `names:seed`).
+Майстер студії бачить лише клієнтів зі своїми записами й створених ним; чорний список і склейку змінює лише власник.
+Лічильники візитів (`visits_count`, `completed_visits_count`, `no_show_count`, `last_visit_at`) перераховує кожна зміна запису.
 
 Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`; каталог кодів — арх. 7.11,
 тест `tests/Unit/Http/ProblemCatalogTest.php`). Мінімальна збірка Android — `MIN_APP_VERSION` (заголовок `X-App-Version`,
@@ -246,12 +254,13 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
-| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `demo:seed` |
+| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `names:seed`, `client:erase`, `demo:seed` |
 | `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` (арх. 6.7, 6.8): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт, ущільнення (`Compaction`), комбо й додаткові (`SelectionCatalog`), «будь-який майстер», `recommended`; перевірка вибору — `BookingTargetResolver`; кеш для показу — `AvailabilityCache` (`AVAILABILITY_CACHE_TTL`); `StaffCalendar` для `GET calendar` |
 | `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation`. Правила запису (арх. 7.18): `UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod` — lock правил, журнал, `calendar_version++`, подія `BookingRulesChanged` → purge; правила на дату — `Support/EffectiveRules` |
 | `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingTargets`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
 | `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |
 | `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и на всіх кандидатів, повторна перевірка без кешу, призначення майстра в `SAVEPOINT`, журнали; аудиторія `STAFF` — робочий час або `outside_hours`); запис майстром `CreateStaffAppointment`; дії `Confirm|Decline|Cancel|Complete|Reschedule|Restore|UpdateAppointment`, `MarkAppointmentNoShow` (спільні кроки — `Support/{AppointmentRows,StatusTransition,AppointmentSideEffects,SlotAlternatives}`); планувальник — `AutocompleteAppointments`, `FlagOverduePendingAppointments`, команда `Console/AutocompleteAppointmentsCommand`, задачі `Jobs/` (арх. 7.19) |
+| `app/Modules/Clients/` | Клієнти (арх. 7.20): Actions `CreateClient`, `UpdateClient`, `Block|UnblockClient`, `MergeClients`, `RevertClientMerge`, `EraseClient`, `RememberClientAlias`, `RecordClientVisitStats`; читання й пошук — `Support/ClientViews` (+ `NameNormalizer`, `NameVariants`), видимість у студії — `Support/VisibleToActor`, права — `Policies/ClientPolicy`; подія `ClientsChanged` |
 | `app/Modules/Catalog/` | Довідник і послуги (арх. 7.16): Actions `CreateService`, `UpdateService`, `DeleteService`, `Set{ComboItems,ServiceAddons,ServiceAliases,StaffServices}`, читання `Support/ServiceViews`, `ServiceDirectory::forStaff()` (serviceSpec майстра), подія `ServicesChanged` |
 | `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
 | `app/Platform/EdgeCache/` | Purge HTML публічних сторінок за URL: `CloudflareEdgeCache` / `NullEdgeCache`, задача `PurgeEdgeCache` |
@@ -265,6 +274,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `scripts/island-size.mjs` | Розмір JS острівця після збірки (`npm run size`) |
 | `resources/lang/uk/{problems,validation,auth,booking}.php` | Заголовки помилок API, повідомлення валідації, тексти входу й публічного запису |
 | `database/seeders/data/catalog_uk.php` | Стандартний довідник послуг для `catalog:seed` (арх. 4.3.1) |
+| `database/seeders/data/name_variants_uk.php` | Розмовні й російські форми жіночих імен для `names:seed` (пошук клієнтів, арх. 8.5.5) |
 | `resources/legal/{locale}/{kind}/{version}.md` | Тексти згоди й політики для `consent:publish` (один файл — одна версія) |
 | `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` і `ops` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |
 | `deploy/compose.dev.yaml` | Dev-оверлей: bind mount, `setup`, знижені ліміти, `vite`, `tunnel` |

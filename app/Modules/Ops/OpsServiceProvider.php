@@ -3,9 +3,11 @@
 namespace App\Modules\Ops;
 
 use App\Modules\Ops\Console\Commands\CatalogSeedCommand;
+use App\Modules\Ops\Console\Commands\ClientEraseCommand;
 use App\Modules\Ops\Console\Commands\ConsentPublishCommand;
 use App\Modules\Ops\Console\Commands\DemoSeedCommand;
 use App\Modules\Ops\Console\Commands\LoginCodeCommand;
+use App\Modules\Ops\Console\Commands\NamesSeedCommand;
 use App\Modules\Ops\Console\Commands\TenantCreateCommand;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +26,8 @@ final class OpsServiceProvider extends ServiceProvider
                 ConsentPublishCommand::class,
                 CatalogSeedCommand::class,
                 DemoSeedCommand::class,
+                NamesSeedCommand::class,
+                ClientEraseCommand::class,
             ]);
         }
     }

@@ -22,7 +22,8 @@ use Illuminate\Database\Connection;
  * demo:seed — сідер демо-тенанта для staging і dev (задача 1.1.4): однією командою на чистій БД з'являється
  * тенант, на сторінку якого можна записатися.
  *
- * 1. catalog:seed і consent:publish останньої версії згоди — вкладеними викликами (кожен — свій рядок журналу).
+ * 1. catalog:seed, names:seed і consent:publish останньої версії згоди — вкладеними викликами (кожен — свій рядок
+ *    журналу).
  * 2. Тенант як у tenant:create (власник, staff, правила, шаблон пн–пт 09:00–18:00) і демо-послуги — в одній
  *    транзакції pgsql_ops, тож або є все, або нічого.
  *
@@ -83,7 +84,7 @@ final class DemoSeedCommand extends OperatorCommand
             return self::FAILURE;
         }
 
-        if ($this->call('catalog:seed') !== self::SUCCESS) {
+        if ($this->call('catalog:seed') !== self::SUCCESS || $this->call('names:seed') !== self::SUCCESS) {
             return self::FAILURE;
         }
 

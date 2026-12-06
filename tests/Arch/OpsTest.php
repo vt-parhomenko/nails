@@ -2,6 +2,7 @@
 
 use App\Modules\Ops\Console\Commands\CatalogSeedCommand;
 use App\Modules\Ops\Console\Commands\DemoSeedCommand;
+use App\Modules\Ops\Console\Commands\NamesSeedCommand;
 use App\Modules\Ops\Console\Commands\TenantCreateCommand;
 use App\Modules\Ops\Console\OperatorCommand;
 use App\Modules\Ops\Support\OpsAuditLog;
@@ -21,6 +22,7 @@ arch('only the cross-tenant operator commands and the audit log use pgsql_ops')
         TenantCreateCommand::class,
         CatalogSeedCommand::class,
         DemoSeedCommand::class,
+        NamesSeedCommand::class,
         OpsAuditLog::class,
     ]);
 

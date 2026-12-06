@@ -10,7 +10,8 @@ use Illuminate\Support\Carbon;
 
 /**
  * Клієнт тенанта (арх. 4.5). Не видаляється, а анонімізується (erased_at); склеєний — merged_into_id.
- * Телефон (E.164) унікальний серед живих клієнтів тенанта.
+ * Телефон (E.164) унікальний серед живих клієнтів тенанта. search_name — згенерована колонка для пошуку (1.2.6).
+ * Змінюється лише через Actions модуля Clients (журнал, подія ClientsChanged), читається для API — ClientViews.
  *
  * @property string $id
  * @property string $tenant_id
@@ -24,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $preferred_staff_id
  * @property Carbon|null $blocked_at
  * @property string|null $blocked_reason
+ * @property string|null $blocked_by
  * @property int $visits_count
  * @property int $completed_visits_count
  * @property int $no_show_count
@@ -31,6 +33,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $merged_into_id
  * @property Carbon|null $erased_at
  * @property int $version
+ * @property string $search_name
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -41,7 +44,7 @@ final class Client extends Model
 
     protected $table = 'clients';
 
-    protected $guarded = ['id', 'tenant_id'];
+    protected $guarded = ['id', 'tenant_id', 'search_name'];
 
     /**
      * @return array<string, string>
