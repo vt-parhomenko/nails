@@ -41,6 +41,10 @@ Android-застосунок майстра (архітектура: `../docs/ar
 Перевизначити без правки файлу: `./gradlew assembleDebug -Pnails.apiBaseUrl.debug=https://api.staging.example.ua/`.
 Фізичний телефон із локальним сервером: `adb reverse tcp:8080 tcp:8080` і `-Pnails.apiBaseUrl.debug=http://localhost:8080/`.
 
+Тестовий акаунт локального сервера (dev-стек `nails-server` готує його сам, README сервера): номер `0501234567`, постійний
+код `000000` — демо-кабінет `demo` з послугами, графіком пн–пт і записами на найближчі робочі дні. Код діє лише в dev
+(`APP_ENV=local`); на staging код видає оператор (`auth:login-code`).
+
 ## Модулі
 
 Модулі арх. 10.2. Фічі не залежать одна від одної: свої екрани кожна реєструє функцією `EntryProviderScope<NavKey>.xxxEntries()`, яку викликає `:app`, а в чужі екрани переходить через `Navigator` з `:core:ui`.
