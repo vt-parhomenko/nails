@@ -4,7 +4,8 @@
 #   docker compose -f compose.yaml -f compose.dev.yaml up
 #
 # Перший старт: сервіс setup ставить залежності Composer і npm у робочу копію,
-# створює .env з APP_KEY і проганяє міграції (робоча БД nails і тестова nails_test).
+# створює .env з APP_KEY і проганяє міграції під nails_migrator (робоча БД nails і тестова nails_test).
+# Ролі БД створює docker/postgres/initdb/01-roles.sql; тестові БД — test/postgres-initdb/10-test-dbs.sql.
 # Застосунок: http://localhost:8080 (APP_PORT), PostgreSQL: 127.0.0.1:5432 (DB_FORWARD_PORT).
 # Додатково: --profile frontend (Vite dev server), --profile tunnel (quick-тунель cloudflared).
 
@@ -88,12 +89,18 @@ services:
   migrate:
     <<: *dev-app
 
+  # Суперкористувач nails/nails — лише для IDE, initdb і створення тестових БД (tests/Support/TestDatabase.php).
+  # Застосунок працює під nails_app, міграції — під nails_migrator (арх. 5.1, deploy/env/dev.env).
+  # Init-скрипти виконуються лише на порожньому томі: після їх зміни — down -v.
   postgres:
     env_file: !reset []
     environment:
       POSTGRES_USER: nails
       POSTGRES_PASSWORD: nails
       POSTGRES_DB: nails
+      NAILS_MIGRATOR_PASSWORD: nails_migrator
+      NAILS_APP_PASSWORD: nails_app
+      NAILS_OPS_PASSWORD: nails_ops
     command:
       - postgres
       - -c
@@ -114,7 +121,7 @@ services:
       - log_min_duration_statement=500ms
     shm_size: 128m
     volumes:
-      - ./dev/postgres-initdb/10-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+      - ./test/postgres-initdb/10-test-dbs.sql:/docker-entrypoint-initdb.d/10-test-dbs.sql:ro
     ports:
       - "127.0.0.1:${DB_FORWARD_PORT:-5432}:5432"
     mem_limit: 512m

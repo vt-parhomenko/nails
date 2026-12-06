@@ -1,0 +1,113 @@
+<?php
+
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\Tenancy\Probe;
+
+/*
+ * Арх. 5.1 і 5.7, п. 6: ролі й привілеї. Рантайм (з'єднання pgsql) працює під nails_app,
+ * яка не може змінити схему, обійти RLS чи стати іншою роллю.
+ */
+
+/**
+ * Виконує SQL під nails_app і повертає SQLSTATE помилки (або null, якщо помилки немає).
+ */
+function sqlStateAsApp(string $sql): ?string
+{
+    try {
+        DB::connection('pgsql')->statement($sql);
+
+        return null;
+    } catch (QueryException $e) {
+        return (string) $e->getCode();
+    }
+}
+
+it('runs the application connections as nails_app and migrations as nails_migrator', function () {
+    expect(DB::connection('pgsql')->selectOne('select current_user as u')->u)->toBe('nails_app')
+        ->and(DB::connection('pgsql_audit')->selectOne('select current_user as u')->u)->toBe('nails_app')
+        ->and(Probe::migrator()->selectOne('select current_user as u')->u)->toBe('nails_migrator');
+});
+
+it('creates the roles with the attributes from the architecture', function () {
+    $roles = collect(Probe::migrator()->select(<<<'SQL'
+        select rolname, rolsuper, rolcreatedb, rolcreaterole, rolbypassrls, rolinherit, rolcanlogin
+          from pg_roles where rolname like 'nails\_%' order by rolname
+        SQL))->keyBy('rolname')->map(fn (object $r): array => [
+        'super' => $r->rolsuper, 'createdb' => $r->rolcreatedb, 'createrole' => $r->rolcreaterole,
+        'bypassrls' => $r->rolbypassrls, 'inherit' => $r->rolinherit, 'login' => $r->rolcanlogin,
+    ])->all();
+
+    expect($roles)->toBe([
+        'nails_app' => ['super' => false, 'createdb' => false, 'createrole' => false, 'bypassrls' => false, 'inherit' => false, 'login' => true],
+        'nails_migrator' => ['super' => false, 'createdb' => false, 'createrole' => false, 'bypassrls' => true, 'inherit' => true, 'login' => true],
+        'nails_ops' => ['super' => false, 'createdb' => false, 'createrole' => false, 'bypassrls' => true, 'inherit' => false, 'login' => true],
+    ]);
+});
+
+it('applies the session limits of the runtime roles', function () {
+    $app = DB::connection('pgsql');
+
+    expect($app->selectOne('show statement_timeout')->statement_timeout)->toBe('15s')
+        ->and($app->selectOne('show idle_in_transaction_session_timeout')->idle_in_transaction_session_timeout)->toBe('30s')
+        ->and(Probe::migrator()->selectOne('show lock_timeout')->lock_timeout)->toBe('5s');
+});
+
+it('forbids nails_app to change the schema or to become another role', function (string $sql) {
+    expect(sqlStateAsApp($sql))->toBe('42501');
+})->with([
+    'TRUNCATE' => 'truncate rls_probe_notes',
+    'ALTER TABLE' => 'alter table rls_probe_notes add column hacked text',
+    'DISABLE RLS' => 'alter table rls_probe_notes disable row level security',
+    'DROP TABLE' => 'drop table rls_probe_notes',
+    'CREATE TABLE' => 'create table public.hacked (id int)',
+    'CREATE SCHEMA' => 'create schema hacked',
+    'CREATE FUNCTION' => 'create function public.hacked() returns int language sql as $$ select 1 $$',
+    'SET ROLE nails_migrator' => 'set role nails_migrator',
+    'SET ROLE nails_ops' => 'set role nails_ops',
+    'SET SESSION AUTHORIZATION' => 'set session authorization nails_migrator',
+]);
+
+it('forbids UPDATE and DELETE in append-only tables', function () {
+    $tenant = Probe::tenant();
+    Probe::migrator()->table('rls_probe_events')->insert(['tenant_id' => $tenant, 'payload' => 'created']);
+
+    expect(sqlStateAsApp("update rls_probe_events set payload = 'changed'"))->toBe('42501')
+        ->and(sqlStateAsApp('delete from rls_probe_events'))->toBe('42501')
+        ->and(Probe::countAll('rls_probe_events', $tenant))->toBe(1);
+});
+
+it('lets nails_app only read global dictionaries', function () {
+    Probe::migrator()->table('rls_probe_dictionary')->insert(['code' => 'manicure']);
+
+    expect(DB::connection('pgsql')->table('rls_probe_dictionary')->count())->toBe(1)
+        ->and(sqlStateAsApp("insert into rls_probe_dictionary (code) values ('pedicure')"))->toBe('42501')
+        ->and(sqlStateAsApp("update rls_probe_dictionary set code = 'x'"))->toBe('42501')
+        ->and(sqlStateAsApp('delete from rls_probe_dictionary'))->toBe('42501');
+});
+
+it('grants functions to nobody by default, app_tenant_id only to the runtime roles', function () {
+    $db = Probe::migrator();
+    $db->beginTransaction();
+
+    try {
+        $db->statement('create function rls_default_acl_probe() returns int language sql as $$ select 1 $$');
+
+        $probe = $db->selectOne(<<<'SQL'
+            select has_function_privilege('nails_app', 'rls_default_acl_probe()', 'EXECUTE') as app,
+                   has_function_privilege('nails_ops', 'rls_default_acl_probe()', 'EXECUTE') as ops
+            SQL);
+    } finally {
+        $db->rollBack();
+    }
+
+    $tenantFn = $db->selectOne(<<<'SQL'
+        select has_function_privilege('nails_app', 'app_tenant_id()', 'EXECUTE') as app,
+               has_function_privilege('nails_ops', 'app_tenant_id()', 'EXECUTE') as ops,
+               exists (select from pg_proc p, aclexplode(p.proacl) x
+                        where p.proname = 'app_tenant_id' and x.grantee = 0) as public
+        SQL);
+
+    expect([$probe->app, $probe->ops])->toBe([false, false])
+        ->and([$tenantFn->app, $tenantFn->ops, $tenantFn->public])->toBe([true, true, false]);
+});

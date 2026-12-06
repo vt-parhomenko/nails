@@ -117,8 +117,13 @@ services:
     shm_size: 256m
     volumes:
       - pgdata:/var/lib/postgresql
+      # Ролі nails_migrator, nails_app, nails_ops і права на схему БД nails (арх. 5.1).
+      # Виконується лише на порожньому томі; паролі ролей — з env/postgres.env.
+      - ../docker/postgres/initdb/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      # Через TCP: тимчасовий сервер, на якому entrypoint виконує init-скрипти, слухає лише сокет,
+      # тож перевірка не стане зеленою, доки ролі й БД не створено.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d postgres"]
       interval: 5s
       timeout: 3s
       start_period: 20s

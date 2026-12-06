@@ -25,7 +25,14 @@ docker compose -f compose.yaml -f compose.dev.yaml up
   з `APP_KEY`, проганяє міграції в робочу БД `nails` і тестову `nails_test`.
 - Застосунок: <http://localhost:8080>, liveness: <http://localhost:8080/up>,
   Horizon: <http://localhost:8080/horizon> (лише в `APP_ENV=local`).
-- PostgreSQL для IDE: `127.0.0.1:5432`, користувач і пароль `nails` (`DB_FORWARD_PORT` змінює порт хоста).
+- PostgreSQL для IDE: `127.0.0.1:5432` (`DB_FORWARD_PORT` змінює порт хоста). Ролі такі самі, як на сервері (арх. 5.1):
+  - `nails_app` / `nails_app` — рантайм під RLS: без контексту тенанта не бачить жодного тенантного рядка;
+  - `nails_migrator` / `nails_migrator` — власник схеми, міграції;
+  - `nails_ops` / `nails_ops` — міжтенантні операції;
+  - `nails` / `nails` — суперкористувач dev-кластера, лише для IDE й створення тестових БД.
+
+  Ролі та тестові БД створюють init-скрипти (`docker/postgres/initdb/01-roles.sql`, `deploy/test/postgres-initdb/10-test-dbs.sql`).
+  Вони виконуються лише на порожньому томі, тож після їх зміни чи на томі зі старших версій потрібен `dc down -v`.
 - Код підхоплюється на льоту (`octane:frankenphp --watch`). Horizon і scheduler після змін коду
   перезапускаються вручну: `docker compose -f compose.yaml -f compose.dev.yaml restart horizon scheduler`.
 - Додаткові профілі: `--profile frontend` (Vite dev server на :5173), `--profile tunnel`
@@ -37,7 +44,7 @@ docker compose -f compose.yaml -f compose.dev.yaml up
 ```sh
 dc exec app php artisan <команда>
 dc exec app composer <команда>
-dc exec app vendor/bin/pest            # тести на БД nails_test
+dc exec app vendor/bin/pest            # тести на БД nails_test (--parallel: nails_test_<N> на процес)
 dc exec app composer lint              # Pint --test (composer format — виправити)
 dc exec app composer analyse           # Larastan
 dc down                                # зупинити (додати -v, щоб стерти БД і Redis)
@@ -77,7 +84,10 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 |---|---|
 | `docker/Dockerfile` | Образ застосунку, stages `base`, `dev`, `ci`, `prod` (+ `frontend`, `vendor`) |
 | `docker/entrypoint.sh` | `php artisan optimize && exec "$@"` (у dev `optimize` пропускається) |
-| `docker/postgres/` | Образ PostgreSQL 19.0 + pgBackRest 2.60.1 |
+| `docker/postgres/` | Образ PostgreSQL 19.0 + pgBackRest 2.60.1; `initdb/01-roles.sql` — ролі БД і права (арх. 5.1) |
+| `deploy/test/postgres-initdb/` | Лише dev і CI: тестові БД `nails_test` і шаблон `nails_test_template` |
+| `app/Platform/Tenancy/` | Ядро тенантності (арх. 5.4): `TenantContext`, `TenantDb`, middleware `tenant.*`, `RunAsTenant`, RLS-макроси, запобіжник |
+| `tests/Feature/Tenancy/` | Тести ізоляції арх. 5.7 п. 1–6 на тестових таблицях `rls_probe_*` (`tests/database/migrations`) |
 | `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |
 | `deploy/compose.dev.yaml` | Dev-оверлей: bind mount, `setup`, знижені ліміти, `vite`, `tunnel` |
 | `deploy/compose.ci.yaml` | Сервіси для джобу `tests` |

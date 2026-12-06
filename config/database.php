@@ -3,11 +3,14 @@
 use Illuminate\Support\Str;
 
 /*
- * З'єднання з БД (арх. 5.1, 14.2).
+ * З'єднання з БД (арх. 5.1, 5.4, 14.2). Ролі створює docker/postgres/initdb/01-roles.sql.
  *
- * - pgsql — рантайм застосунку. З 1.1.2 працює під роллю nails_app (без BYPASSRLS).
- * - pgsql_migrator — міграції (DDL). З 1.1.2 — роль nails_migrator; поки ролі не створено,
- *   бере ті самі креди, що й pgsql.
+ * - pgsql — рантайм застосунку під роллю nails_app (NOBYPASSRLS): усі тенантні дані лише через
+ *   App\Platform\Tenancy\TenantDb, який ставить app.tenant_id у межах транзакції.
+ * - pgsql_audit — друге з'єднання під тією самою nails_app з власною короткою транзакцією:
+ *   аудит, що має пережити відкат запиту з 4xx (TenantDb::audit()).
+ * - pgsql_migrator — міграції (DDL) під nails_migrator. Креди є лише в одноразовому контейнері migrate
+ *   (env/migrator.env), у dev і в тестах. pgsql_ops (nails_ops) додасть задача 1.1.4.
  *
  * Redis — два окремі інстанси з різними політиками витіснення (арх. 14.2):
  * - default — redis-queue (noeviction, AOF): черги, Horizon, блокування (locks);
@@ -20,7 +23,7 @@ $pgsql = [
     'host' => env('DB_HOST', '127.0.0.1'),
     'port' => env('DB_PORT', '5432'),
     'database' => env('DB_DATABASE', 'nails'),
-    'username' => env('DB_USERNAME', 'nails'),
+    'username' => env('DB_USERNAME', 'nails_app'),
     'password' => env('DB_PASSWORD', ''),
     'charset' => 'utf8',
     'prefix' => '',
@@ -50,10 +53,12 @@ return [
 
         'pgsql' => $pgsql,
 
+        'pgsql_audit' => $pgsql,
+
         'pgsql_migrator' => array_merge($pgsql, [
             'url' => env('DB_MIGRATOR_URL'),
-            'username' => env('DB_MIGRATOR_USERNAME', env('DB_USERNAME', 'nails')),
-            'password' => env('DB_MIGRATOR_PASSWORD', env('DB_PASSWORD', '')),
+            'username' => env('DB_MIGRATOR_USERNAME', 'nails_migrator'),
+            'password' => env('DB_MIGRATOR_PASSWORD', ''),
         ]),
 
     ],

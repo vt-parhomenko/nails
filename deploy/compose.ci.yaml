@@ -6,7 +6,10 @@
 #   docker compose -f deploy/compose.ci.yaml down -v
 #
 # CI_IMAGE — образ stage ci (у GitHub Actions: ghcr.io/<owner>/nails-server-ci:<sha>).
-# Ролі БД (nails_migrator, nails_app) з init-скриптом додає задача 1.1.2.
+#
+# Ролі ті самі, що й на сервері (docker/postgres/initdb/01-roles.sql): міграції — під nails_migrator,
+# тести — під nails_app. Суперкористувач nails потрібен тестам лише для того, щоб кожен процес
+# pest --parallel створив собі БД nails_test_<N> з шаблону nails_test_template (tests/Support/TestDatabase.php).
 
 name: nails-ci
 
@@ -20,8 +23,12 @@ services:
       DB_HOST: postgres
       DB_PORT: "5432"
       DB_DATABASE: nails_test
-      DB_USERNAME: nails
-      DB_PASSWORD: nails
+      DB_USERNAME: nails_app
+      DB_PASSWORD: nails_app
+      DB_MIGRATOR_USERNAME: nails_migrator
+      DB_MIGRATOR_PASSWORD: nails_migrator
+      DB_TEST_ADMIN_USERNAME: nails
+      DB_TEST_ADMIN_PASSWORD: nails
       REDIS_QUEUE_HOST: redis-queue
       REDIS_CACHE_HOST: redis-cache
     depends_on:
@@ -37,13 +44,20 @@ services:
     environment:
       POSTGRES_USER: nails
       POSTGRES_PASSWORD: nails
-      POSTGRES_DB: nails_test
+      POSTGRES_DB: postgres
+      NAILS_MIGRATOR_PASSWORD: nails_migrator
+      NAILS_APP_PASSWORD: nails_app
+      NAILS_OPS_PASSWORD: nails_ops
     # Тестова БД ефемерна: швидкість важливіша за надійність запису.
     command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    volumes:
+      - ../docker/postgres/initdb/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+      - ./test/postgres-initdb/10-test-dbs.sql:/docker-entrypoint-initdb.d/10-test-dbs.sql:ro
     tmpfs:
       - /var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U nails -d nails_test"]
+      # Через TCP: під час виконання init-скриптів тимчасовий сервер слухає лише сокет.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nails -d postgres"]
       interval: 2s
       timeout: 3s
       retries: 30

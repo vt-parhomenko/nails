@@ -11,3 +11,9 @@ parameters:
         - database
         - routes
     tmpDir: storage/framework/cache/phpstan
+    ignoreErrors:
+        # Трейт тенантних моделей; перші моделі з'являться в задачі 1.1.3 (тести вже використовують його).
+        -
+            identifier: trait.unused
+            path: app/Platform/Tenancy/Eloquent/BelongsToTenant.php
+            reportUnmatched: false

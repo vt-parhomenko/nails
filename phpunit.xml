@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
-         bootstrap="vendor/autoload.php"
+         bootstrap="tests/bootstrap.php"
          colors="true"
          cacheDirectory=".phpunit.cache"
 >
@@ -22,22 +22,29 @@
         </include>
     </source>
     <php>
+        <!-- Значення з force="true" однакові в dev-контейнері й у CI, хоч би що задавало оточення
+             (tests/bootstrap.php переносить їх і в $_SERVER, який Laravel читає першим). -->
         <env name="APP_ENV" value="testing" force="true"/>
         <!-- Ключ лише для тестів. Прод-ключ приходить з deploy/env/app.env. -->
         <env name="APP_KEY" value="base64:CpBMjkZt4Xr3TThro70QYF01J7hLdnLb/Y4qDBTuz1M=" force="true"/>
-        <env name="APP_DEBUG" value="true"/>
-        <env name="APP_MAINTENANCE_DRIVER" value="file"/>
-        <env name="BCRYPT_ROUNDS" value="4"/>
-        <env name="BROADCAST_CONNECTION" value="null"/>
-        <env name="CACHE_STORE" value="array"/>
-        <env name="DB_CONNECTION" value="pgsql"/>
+        <env name="APP_DEBUG" value="true" force="true"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file" force="true"/>
+        <env name="BCRYPT_ROUNDS" value="4" force="true"/>
+        <env name="BROADCAST_CONNECTION" value="null" force="true"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="DB_CONNECTION" value="pgsql" force="true"/>
         <!-- Тести ніколи не працюють з робочою БД: лише nails_test (у CI і в dev). -->
         <env name="DB_DATABASE" value="nails_test" force="true"/>
         <env name="DB_URL" value="" force="true"/>
         <env name="DB_MIGRATOR_URL" value="" force="true"/>
-        <env name="LOG_CHANNEL" value="null"/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
-        <env name="SESSION_DRIVER" value="array"/>
+        <env name="LOG_CHANNEL" value="null" force="true"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
+        <!-- Паралельний запуск Pest: кожен процес створює власну nails_test_N з шаблону (tests/Support/TestDatabase.php),
+             тож вбудоване створення БД Laravel вимкнено. Суперкористувач - лише dev/CI-кластера. -->
+        <server name="LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES" value="1"/>
+        <env name="DB_TEST_ADMIN_USERNAME" value="nails"/>
+        <env name="DB_TEST_ADMIN_PASSWORD" value="nails"/>
     </php>
 </phpunit>
