@@ -51,6 +51,19 @@
         <env name="CREDITS_DEFAULT_MONTHLY_USD" value="10" force="true"/>
         <env name="CREDITS_DEFAULT_DAILY_AI_USD" value="3" force="true"/>
         <env name="OPS_ALERT_EMAIL" value="" force="true"/>
+        <!-- Шлюз OpenRouter (задача 1.5.2): справжній драйвер з тестовим ключем — HTTP підмінює Http::fake(); Management API
+             і хеші ключів — лише якщо тест задасть. AI_DRIVER=stub з dev.env у тести не потрапляє. -->
+        <env name="AI_DRIVER" value="openrouter" force="true"/>
+        <env name="OPENROUTER_API_KEY" value="sk-or-v1-test" force="true"/>
+        <env name="OPENROUTER_KEY_NAME" value="prod" force="true"/>
+        <env name="OPENROUTER_MANAGEMENT_KEY" value="" force="true"/>
+        <env name="OPENROUTER_KEY_HASH_PROD" value="" force="true"/>
+        <env name="OPENROUTER_KEY_HASH_NONPROD" value="" force="true"/>
+        <env name="OPENROUTER_KEY_HASH_BENCH" value="" force="true"/>
+        <env name="OPENROUTER_BENCH_API_KEY" value="" force="true"/>
+        <env name="AI_USER_HASH_KEY" value="test-user-hash-key" force="true"/>
+        <env name="AI_STUB_TRANSCRIPT" value="" force="true"/>
+        <env name="AI_PAYLOADS_ENABLED" value="true" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
         <!-- Публічні посилання й Turnstile (задача 1.1.6): офіційні тестові ключі Cloudflare; siteverify у тестах підмінено Http::fake. -->

@@ -84,3 +84,28 @@ it('sets the permanent demo login code only in the dev environment file', functi
         expect($env($file))->not->toContain('LOCAL_LOGIN_');
     }
 });
+
+it('checks the AI model chains on the live catalog when the scheduler starts', function () {
+    // Арх. 8.2, задача 1.5.2: «на старті застосунку й після щоденної синхронізації» — алерт власнику, планувальник іде далі.
+    $scheduler = composeService('compose.yaml', 'scheduler');
+
+    expect($scheduler)->toContain('php artisan openrouter:sync-models; php artisan ai:check-model-params --alert; exec php artisan schedule:work');
+});
+
+it('loads the OpenRouter catalog snapshot into an empty dev database after the migrations', function () {
+    // Заглушка AI в dev без ключа рахує кредити за цінами знімка (задача 1.5.2).
+    $setup = composeService('compose.dev.yaml', 'setup');
+
+    expect($setup)->toContain('php artisan ai:catalog-snapshot --load')
+        ->and(strpos($setup, 'ai:catalog-snapshot'))->toBeGreaterThan(strrpos($setup, 'migrate --force'));
+});
+
+it('runs the AI stub only in the dev environment file', function () {
+    $dev = (string) file_get_contents(dirname(__DIR__, 2).'/deploy/env/dev.env');
+    $app = (string) file_get_contents(dirname(__DIR__, 2).'/deploy/env/app.env.example');
+
+    expect($dev)->toContain('AI_DRIVER=stub')
+        ->and($app)->toContain('AI_DRIVER=openrouter')
+        ->and($app)->not->toContain('AI_DRIVER=stub')
+        ->and($app)->not->toContain('OPENROUTER_BENCH_API_KEY');
+});

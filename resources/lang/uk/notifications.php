@@ -21,6 +21,13 @@ return [
         'usage_body' => "Тенант :slug (:tenant) використав :percent% кредитів за :period.\nЗвіт: credits:report --tenant=:slug",
         'daily_subject' => 'Денний ліміт AI тенанта :slug вичерпано',
         'daily_body' => "Тенант :slug (:tenant) вичерпав денний ліміт AI на :day.\nЗвіт: credits:report --tenant=:slug",
+        // Шлюз OpenRouter (задача 1.5.2, арх. 8.2, 9.3).
+        'model_params_subject' => 'AI: ланцюжки моделей непридатні для запитів',
+        'model_params_body' => "ai:check-model-params на живому каталозі OpenRouter знайшов проблеми:\n:problems\n\nЗапити ролей з цими моделями з require_parameters: true не пройдуть. Перевірте config/ai.php і ai_settings.model_overrides.",
+        'openrouter_credits_subject' => 'OpenRouter: баланс чи ліміт ключа :key вичерпано (402)',
+        'openrouter_credits_body' => "OpenRouter відповів 402 на запит ключа :key.\nAI-виклики не проходять, доки баланс не поповнено чи ліміт ключа не піднято (openrouter:set-key-limits).",
+        'reconcile_subject' => 'OpenRouter: витрата prod не збігається з обліком',
+        'reconcile_body' => "З :from до :to OpenRouter списав \$:openrouter, а usage_events — \$:recorded (різниця \$:diff).\nМожливі причини: падіння між викликом і записом, виклики поза CostMeter, затримка /generation.",
     ],
 
 ];

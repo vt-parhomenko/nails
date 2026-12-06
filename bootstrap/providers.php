@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Ai\AiServiceProvider;
 use App\Modules\Billing\BillingServiceProvider;
 use App\Modules\Booking\BookingServiceProvider;
 use App\Modules\Catalog\CatalogServiceProvider;
@@ -27,6 +28,7 @@ return [
     BookingServiceProvider::class,
     ReportingServiceProvider::class,
     BillingServiceProvider::class,
+    AiServiceProvider::class,
     NotificationsServiceProvider::class,
     OpsServiceProvider::class,
     AppServiceProvider::class,

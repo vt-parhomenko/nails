@@ -216,8 +216,45 @@ curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' http://
 Відмова перевірки через брак кредитів (чи денного ліміту AI) — «вичерпано» для майстра й `GET /usage` лише тоді, коли лишилося
 не більше 5 %; відмова з більшим залишком означає завелику оцінку одного виклику: сповіщень немає, відсотки фактичні (арх. 8.11).
 
-Справжніх платних викликів ще немає (ключ OpenRouter — задача 1.5.2): облік перевірено тестами на штучних фактах
+Справжніх платних викликів ще не було (ключа OpenRouter немає, Z5; шлюз — розділ «Шлюз OpenRouter (AI)»): облік перевірено тестами на штучних фактах
 (`tests/Feature/Billing`, гонка — `CostMeterRaceTest` з окремими процесами).
+
+## Шлюз OpenRouter (AI)
+
+Модуль `app/Modules/Ai` (арх. 8.2–8.4, задача 1.5.2): контракти `AgentGateway` (хід агента з інструментами чи перевірка
+охоронця) і `SttGateway` (розпізнавання мовлення), за ними — `laravel/ai` 1.5.0. Кожен запит: `models[]` ролі (основна й
+запасні), `provider {zdr: true, data_collection: deny, require_parameters: true, max_price}`, `user` — HMAC тенанта,
+`session_id` — хід. Параметри (`max_tokens` чи `max_completion_tokens`, `reasoning`, `seed`) бере `RequestParams` з
+каталогу `ai_models`: лише ті, що є хоча б в одному доступному ZDR-ендпоінті кожної моделі ланцюжка (акаунт у режимі
+«лише ZDR» — без Safety Retention); `temperature` не надсилається ніколи. Кожен крок LLM і кожна спроба STT — через
+`CostMeter` (перевірка лімітів → виклик → `usage.cost` у `usage_events`), бюджет ходу стереже `BudgetMiddleware`,
+один повтор на 5xx/429/з'єднання — `RetryPolicy`, сирі запити й відповіді — `ai_payloads` (30 днів).
+
+- **Dev без ключа** (`AI_DRIVER=stub` у `deploy/env/dev.env`): детермінована заглушка без мережі — стенограма й відповіді
+  з `resources/ai/stub-scenarios.json` (стенограму перекриває `AI_STUB_TRANSCRIPT`), облік кредитів — за цінами знімка
+  каталогу, який `setup` завантажує в порожню `ai_models` (`ai:catalog-snapshot --load`). Лише `APP_ENV` local/testing.
+- **Зі справжнім ключем** (Z5): у `.env` — `AI_DRIVER=openrouter`, `OPENROUTER_API_KEY=<ключ nonprod>`,
+  `OPENROUTER_KEY_NAME=nonprod`, далі `dc restart app horizon scheduler`. Ключ bench (`OPENROUTER_BENCH_API_KEY`) — лише
+  для бенчу STT (1.5.4).
+- Моделі ролей — `config/ai.php`, перевизначення для тенанта — `ai_settings.model_overrides`. Після зміни моделей:
+  `openrouter:sync-models`, `ai:check-model-params`, `ai:catalog-snapshot` і коміт `resources/ai/catalog-snapshot.json`
+  (CI перевіряє ланцюжки на ньому: `ai:check-model-params --snapshot`).
+
+```sh
+dc exec app php artisan ai:check-model-params            # ланцюжки ролей на живому ai_models (+ перевизначення тенантів)
+dc exec app php artisan ai:check-model-params --snapshot # те саме на знімку, без БД (як у CI)
+dc exec app php artisan ai:catalog-snapshot              # знімок моделей config/ai.php з ai_models
+dc exec app php artisan openrouter:set-key-limits --dry-run   # денні ліміти ключів prod (1,5 × ліміти тенантів), nonprod, bench
+```
+
+Планувальник (за Києвом): `openrouter:set-key-limits` 00:15, `ai:prune-payloads` 00:20, `ai:reconcile-costs` 03:00 (оцінки
+без `usage.cost` → факт з `/generation`; витрата ключа prod проти `usage_events`), `ai:check-model-params --alert` 04:10 (після
+`openrouter:sync-models`), `openrouter:sync-key-usage` 09:00 (витрати nonprod і bench → `system_costs`). На старті
+`scheduler` (deploy/compose.yaml) теж синхронізує каталог і перевіряє ланцюжки з алертом власнику. Без Management-ключа
+(`OPENROUTER_MANAGEMENT_KEY`) і хешів ключів команди ключів лише попереджають.
+
+Справжніх викликів OpenRouter ще не було (ключа немає, Z5): шлюз перевірено тестами на фейковому HTTP-транспорті з
+відповідями за документацією OpenRouter (`tests/Feature/Ai`), спайк 1.1.S2 без ключа — [`docs/spike-1.1.S2.md`](docs/spike-1.1.S2.md).
 
 ## Realtime
 
@@ -373,6 +410,7 @@ export CI_IMAGE=nails-server-ci:local
 # quality
 docker run --rm "$CI_IMAGE" composer lint
 docker run --rm "$CI_IMAGE" composer analyse
+docker run --rm "$CI_IMAGE" php artisan ai:check-model-params --snapshot
 docker run --rm "$CI_IMAGE" composer audit --locked
 docker run --rm "$CI_IMAGE" npm run lint
 docker run --rm "$CI_IMAGE" npm run typecheck

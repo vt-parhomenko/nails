@@ -154,6 +154,14 @@
   змінюються лише Actions модуля Billing (`credit_ledger` і `credit_allowances` — append-only, баланс — під
   `CreditBalances::lock()`, він же робить перехід періоду). Суми — цілі мікродолари/кредити, десяткові рядки — `Support\Decimal`,
   без float. Майстру — лише відсотки (`CreditUsage`), ніяких сум у текстах сповіщень і в API майстра.
+- AI (арх. 8.2–8.4, задача 1.5.2): виклики LLM і STT — лише через `Ai\Contracts\AgentGateway` / `SttGateway` (SDK `laravel/ai`
+  поза модулем Ai не використовуйте; інструменти агента — `Ai\Contracts\AgentTool`). Моделі ролей — `config/ai.php`
+  (`ai.roles.*`), а не в коді; параметри запиту — лише з каталогу через `RequestParams` (`required`/`optional` ролі,
+  `temperature`/`top_p` заборонені). Після зміни моделей — `ai:check-model-params`, `ai:catalog-snapshot` і коміт
+  `resources/ai/catalog-snapshot.json` (CI перевіряє ланцюжки на ньому). Акаунт OpenRouter — «лише ZDR»: ендпоінти з
+  `safety_retention` не рахуються. Ключі — лише з оточення; заглушка `AI_DRIVER=stub` — лише local/testing (`AiDriver`).
+  Тести шлюзу — фейковий HTTP-транспорт `Tests\Support\Ai\OpenRouterFake` (відповіді за документацією OpenRouter) і
+  `Sleep::fake()` для пауз повтору; каталог моделей у тестовій БД — `OpenRouterFake::catalog()`.
 - Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (стрічка `staff_notifications` у транзакції тенанта,
   push через `StaffPush` після коміту); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
   (журнал і пошта), без ПД.

@@ -47,7 +47,9 @@ function openRouterStt(): array
     return ['data' => [
         ['id' => 'elevenlabs/scribe-v2', 'name' => 'ElevenLabs: Scribe v2', 'output_modalities' => [['type' => 'transcription', 'supported_parameters' => [
             'response_format' => ['type' => 'enum'], 'timestamp_granularities' => ['type' => 'array'], 'keyterms' => ['type' => 'array', 'max_items' => 1000],
-        ]]]],
+        ]]], 'endpoints' => [['provider_name' => 'ElevenLabs', 'provider_slug' => 'elevenlabs', 'output_modalities' => [['type' => 'transcription', 'supported_parameters' => [
+            'response_format' => ['type' => 'enum'], 'keyterms' => ['type' => 'array', 'max_items' => 1000],
+        ]]]]]],
         ['id' => 'deepgram/nova-3', 'name' => 'Deepgram: Nova-3', 'output_modalities' => [['type' => 'transcription', 'supported_parameters' => ['keyterms' => []]]]],
     ]];
 }
@@ -56,11 +58,11 @@ function openRouterStt(): array
 function openRouterZdr(): array
 {
     return ['data' => [
-        ['model_id' => 'anthropic/claude-haiku-5.5', 'provider_name' => 'Google', 'tag' => 'google-vertex/global', 'context_length' => 1_000_000,
+        ['model_id' => 'anthropic/claude-haiku-5.5', 'provider_name' => 'Google', 'tag' => 'google-vertex/global', 'context_length' => 1_000_000, 'safety_retention' => false,
             'pricing' => ['prompt' => '0.0000001', 'completion' => '0.0000005'], 'supported_parameters' => ['max_tokens', 'reasoning', 'tools', 'tool_choice', 'response_format']],
         ['model_id' => 'anthropic/claude-haiku-5.5', 'provider_name' => 'Amazon Bedrock', 'tag' => 'amazon-bedrock',
             'pricing' => ['prompt' => '0.0000001', 'completion' => '0.0000005'], 'supported_parameters' => ['max_tokens', 'tools']],
-        ['model_id' => 'openai/gpt-6-luna', 'provider_name' => 'OpenAI', 'tag' => 'openai',
+        ['model_id' => 'openai/gpt-6-luna', 'provider_name' => 'OpenAI', 'tag' => 'openai', 'safety_retention' => true,
             'pricing' => ['prompt' => '0.0000001', 'completion' => '0.0000005'], 'supported_parameters' => ['max_tokens', 'seed']],
         ['model_id' => 'openai/gpt-6-luna', 'provider_name' => 'OpenAI', 'tag' => 'openai/fast',
             'pricing' => ['prompt' => '0.0000002', 'completion' => '0.000001'], 'supported_parameters' => ['max_tokens', 'seed']],
@@ -103,6 +105,12 @@ it('syncs LLM and STT models with prices, parameters and ZDR endpoints', functio
         // На ZDR-ендпоінтах Haiku temperature немає (арх. 8.2): саме з цього 1.5.2 будує параметри запиту.
         ->and($haiku->zdrEndpoints[0]['supported_parameters'])->not->toContain('temperature')
         ->and($haiku->pricing['overrides'][0]['min_prompt_tokens'])->toBe(100_000)
+        // 1.5.2: Safety Retention ендпоінта (немає поля — вважаємо, що є) і параметри STT-ендпоінта з каталогу STT за тегом.
+        ->and(array_column($haiku->zdrEndpoints, 'safety_retention'))->toBe([false, true])
+        ->and(array_column($haiku->routableEndpoints(false), 'tag'))->toBe(['google-vertex/global'])
+        ->and(array_column($catalog->model('openai/gpt-6-luna')->routableEndpoints(false), 'tag'))->toBe([])
+        ->and(array_column($catalog->model('openai/gpt-6-luna')->routableEndpoints(true), 'tag'))->toBe(['openai', 'openai/fast'])
+        ->and($scribe->zdrEndpoints[0]['supported_parameters'])->toBe(['response_format', 'keyterms'])
         ->and($scribe->kind->value)->toBe('stt')
         ->and($scribe->priceAudioSecond)->toBe('0.0000611111111111')
         ->and($scribe->supportedParameters)->toBe(['response_format', 'timestamp_granularities', 'keyterms'])

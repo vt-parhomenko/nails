@@ -43,6 +43,8 @@ final class RlsCatalog
         'fx_rates',
         'provider_prices',
         'system_costs',
+        // Шлюз OpenRouter (1.5.2, арх. 4.1): знімки накопиченої витрати ключів prod, nonprod і bench (лише додаються).
+        'ai_key_usage_snapshots',
         // Лише в тестових БД: зразок глобального довідника (tests/database/migrations).
         'rls_probe_dictionary',
     ];

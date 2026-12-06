@@ -2,6 +2,7 @@
 
 namespace Tests\Support\Isolation;
 
+use App\Modules\Ai\Actions\StoreAiPayload;
 use App\Modules\Billing\Actions\RecordUsage;
 use App\Modules\Billing\Actions\SetCreditAllowance;
 use App\Modules\Billing\Data\AllowanceSettings;
@@ -208,14 +209,15 @@ final readonly class TenantFixture
 
     /**
      * Облік витрат (1.5.1): ліміт (credit_allowances, credit_balances, grant у credit_ledger), факт LLM (usage_events,
-     * usage у журналі, credit_daily_usage) і запис стрічки сповіщень власниці — тими самими Actions, що й у роботі.
+     * usage у журналі, credit_daily_usage) і запис стрічки сповіщень власниці — тими самими Actions, що й у роботі;
+     * шлюз OpenRouter (1.5.2): ai_payloads цього факту й ai_settings.
      */
     private static function credits(string $tenant): void
     {
         app(TenantDb::class)->run($tenant, function (Connection $db) use ($tenant): void {
             $now = CarbonImmutable::now();
             app(SetCreditAllowance::class)->handle($db, $tenant, AllowanceSettings::defaults(), 'isolation', null, $now);
-            app(RecordUsage::class)->handle($db, new UsageRecord(
+            $usage = app(RecordUsage::class)->handle($db, new UsageRecord(
                 tenantId: $tenant,
                 kind: UsageKind::Llm,
                 purpose: UsagePurpose::MasterAgent,
@@ -226,6 +228,12 @@ final readonly class TenantFixture
                 promptTokens: 900,
                 completionTokens: 120,
             ), $now);
+            // Шлюз OpenRouter (1.5.2): сирі запит і відповідь кроку LLM і налаштування AI тенанта з перевизначенням моделей.
+            app(StoreAiPayload::class)->handle($db, $tenant, $usage->usageEventId, ['models' => ['anthropic/claude-haiku-5.5']], ['id' => 'gen-x'], $now);
+            $db->table('ai_settings')->insert([
+                'tenant_id' => $tenant,
+                'model_overrides' => json_encode(['master_agent' => ['anthropic/claude-haiku-5.5', 'mistralai/mistral-large-4-0']]),
+            ]);
             app(NotifyTenantOwners::class)->handle($db, $tenant, new StaffNotice(
                 StaffNotificationType::UsageReport,
                 'Кредити AI і SMS: залишилось 99%',

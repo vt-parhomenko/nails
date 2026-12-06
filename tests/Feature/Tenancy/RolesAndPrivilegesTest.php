@@ -175,6 +175,15 @@ it('keeps the credit ledger and the allowance history append-only and lets nails
         expect(sqlStateAsApp("delete from {$table}"))->toBe('42501');
     }
 
+    // Шлюз OpenRouter (1.5.2): знімки витрат ключів і сирі запити LLM лише додаються (прострочені ai_payloads видаляє
+    // prune_ai_payloads()), налаштування AI тенанта не видаляються.
+    foreach (['ai_key_usage_snapshots' => 'usage_micros', 'ai_payloads' => 'request'] as $table => $column) {
+        expect(sqlStateAsApp("update {$table} set {$column} = {$column}"))->toBe('42501')
+            ->and(sqlStateAsApp("delete from {$table}"))->toBe('42501');
+    }
+
+    expect(sqlStateAsApp('delete from ai_settings'))->toBe('42501');
+
     $privileges = Probe::migrator()->selectOne(<<<'SQL'
         select has_table_privilege('nails_app', 'ai_models', 'INSERT, UPDATE') as models,
                has_table_privilege('nails_app', 'fx_rates', 'INSERT, UPDATE') as rates,

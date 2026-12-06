@@ -58,13 +58,18 @@ final readonly class DatabaseCostMeter implements CostMeter
 
         $this->check($tenantId, $charge);
         $result = $call();
+        $recorded = [];
 
         foreach ($result->usage as $usage) {
             if ($usage->tenantId !== $tenantId) {
                 throw new LogicException('A metered call recorded usage of another tenant.');
             }
 
-            $this->record($usage);
+            $recorded[] = $this->record($usage);
+        }
+
+        if ($result->recorded !== null) {
+            ($result->recorded)($recorded);
         }
 
         return $result->value;

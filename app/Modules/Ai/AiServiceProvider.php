@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Modules\Ai;
+
+use App\Modules\Ai\Console\CatalogSnapshotCommand;
+use App\Modules\Ai\Console\CheckModelParamsCommand;
+use App\Modules\Ai\Console\PrunePayloadsCommand;
+use App\Modules\Ai\Console\ReconcileCostsCommand;
+use App\Modules\Ai\Console\SetKeyLimitsCommand;
+use App\Modules\Ai\Console\SmokeCommand;
+use App\Modules\Ai\Console\SyncKeyUsageCommand;
+use App\Modules\Ai\Contracts\AgentGateway;
+use App\Modules\Ai\Contracts\SttGateway;
+use App\Modules\Ai\OpenRouter\NailsOpenRouterGateway;
+use App\Modules\Ai\Stub\StubTextGateway;
+use App\Modules\Ai\Stub\StubTranscriptionGateway;
+use App\Modules\Ai\Support\OpenRouterAgentGateway;
+use App\Modules\Ai\Support\OpenRouterSttGateway;
+use App\Modules\Billing\Contracts\ModelCatalog;
+use Illuminate\Contracts\Events\Dispatcher;
+use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\ServiceProvider;
+use Laravel\Ai\AiManager;
+use Laravel\Ai\Providers\OpenRouterProvider;
+
+/**
+ * Модуль Ai (арх. 3.2, 8; задача 1.5.2 — шлюз OpenRouter): контракти AgentGateway і SttGateway з laravel/ai 1.5.0 за
+ * ними, драйвери SDK nails-openrouter (без власних повторів SDK, таймаут з'єднання) і nails-stub (детермінована
+ * заглушка для dev без ключа), команди каталогу, ключів і звірки витрат. Агент майстра, клієнтський агент і охоронець —
+ * задачі 1.5.5+, 2.5, 2.6.
+ */
+final class AiServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        // Без стану між викликами: новий на кожне отримання (арх. 3.2, правило 6), стан ходу — AgentRun.
+        $this->app->bind(AgentGateway::class, OpenRouterAgentGateway::class);
+        $this->app->bind(SttGateway::class, OpenRouterSttGateway::class);
+    }
+
+    public function boot(): void
+    {
+        $this->callAfterResolving(AiManager::class, function (AiManager $manager): void {
+            $manager->extend('nails-openrouter', function (Application $app, array $config): OpenRouterProvider {
+                $events = $app->make(Dispatcher::class);
+                $gateway = new NailsOpenRouterGateway($events);
+                $provider = new OpenRouterProvider($config, $events);
+                $provider->useTextGateway($gateway);
+                $provider->useTranscriptionGateway($gateway);
+
+                return $provider;
+            });
+
+            $manager->extend('nails-stub', function (Application $app, array $config): OpenRouterProvider {
+                $events = $app->make(Dispatcher::class);
+                $catalog = $app->make(ModelCatalog::class);
+
+                $provider = new OpenRouterProvider($config, $events);
+                $provider->useTextGateway(new StubTextGateway($catalog));
+                $provider->useTranscriptionGateway(new StubTranscriptionGateway($catalog));
+
+                return $provider;
+            });
+        });
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                CheckModelParamsCommand::class,
+                CatalogSnapshotCommand::class,
+                SyncKeyUsageCommand::class,
+                SetKeyLimitsCommand::class,
+                ReconcileCostsCommand::class,
+                PrunePayloadsCommand::class,
+                SmokeCommand::class,
+            ]);
+        }
+    }
+}

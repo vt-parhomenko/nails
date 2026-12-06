@@ -1,0 +1,945 @@
+{
+    "_comment": "Знімок каталогу OpenRouter для моделей config/ai.php (ai:catalog-snapshot після openrouter:sync-models). Не редагувати вручну.",
+    "generated_at": "2026-12-06T23:31:11+00:00",
+    "models": [
+        {
+            "model_id": "anthropic/claude-haiku-5.5",
+            "kind": "llm",
+            "name": "Anthropic: Claude Haiku 5.5",
+            "price_prompt": "0.0000001",
+            "price_completion": "0.0000005",
+            "price_request": null,
+            "price_cache_read": "0.00000001",
+            "price_audio_second": null,
+            "pricing": {
+                "prompt": "0.0000001",
+                "overrides": [
+                    {
+                        "prompt": "0.0000005",
+                        "completion": "0.0000025",
+                        "input_cache_read": "0.00000005",
+                        "input_cache_write": "0.000000625",
+                        "min_prompt_tokens": 100000,
+                        "input_cache_write_1h": "0.000001"
+                    }
+                ],
+                "completion": "0.0000005",
+                "web_search": "0.01",
+                "input_cache_read": "0.00000001",
+                "input_cache_write": "0.000000125",
+                "input_cache_write_1h": "0.0000002"
+            },
+            "context_length": 1000000,
+            "supported_parameters": [
+                "include_reasoning",
+                "max_completion_tokens",
+                "max_tokens",
+                "reasoning",
+                "reasoning_effort",
+                "response_format",
+                "stop",
+                "structured_outputs",
+                "tool_choice",
+                "tools",
+                "verbosity"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "google-vertex/global",
+                    "provider": "Google",
+                    "price_prompt": "0.0000001",
+                    "context_length": 1000000,
+                    "price_completion": "0.0000005",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "response_format",
+                        "tool_choice",
+                        "tools",
+                        "verbosity",
+                        "structured_outputs",
+                        "stop",
+                        "reasoning_effort"
+                    ]
+                },
+                {
+                    "tag": "amazon-bedrock",
+                    "provider": "Amazon Bedrock",
+                    "price_prompt": "0.0000001",
+                    "context_length": 1000000,
+                    "price_completion": "0.0000005",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "stop",
+                        "tool_choice",
+                        "tools",
+                        "response_format",
+                        "verbosity",
+                        "reasoning_effort"
+                    ]
+                }
+            ]
+        },
+        {
+            "model_id": "deepgram/nova-3",
+            "kind": "stt",
+            "name": "Deepgram: Nova-3",
+            "price_prompt": null,
+            "price_completion": null,
+            "price_request": null,
+            "price_cache_read": null,
+            "price_audio_second": "0.0000716666666667",
+            "pricing": {},
+            "context_length": null,
+            "supported_parameters": [
+                "response_format",
+                "diarize",
+                "keyterms"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "deepgram",
+                    "provider": "Deepgram",
+                    "price_prompt": "0.0000716666666667",
+                    "context_length": 0,
+                    "price_completion": "0",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "response_format",
+                        "diarize",
+                        "keyterms"
+                    ]
+                }
+            ]
+        },
+        {
+            "model_id": "elevenlabs/scribe-v2",
+            "kind": "stt",
+            "name": "ElevenLabs: Scribe v2",
+            "price_prompt": null,
+            "price_completion": null,
+            "price_request": null,
+            "price_cache_read": null,
+            "price_audio_second": "0.0000611111111111",
+            "pricing": {},
+            "context_length": null,
+            "supported_parameters": [
+                "response_format",
+                "timestamp_granularities",
+                "diarize",
+                "keyterms"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "elevenlabs",
+                    "provider": "ElevenLabs",
+                    "price_prompt": "0.0000611111111111",
+                    "context_length": 0,
+                    "price_completion": "0",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "response_format",
+                        "timestamp_granularities",
+                        "diarize",
+                        "keyterms"
+                    ]
+                }
+            ]
+        },
+        {
+            "model_id": "google/gemma-4-31b-it",
+            "kind": "llm",
+            "name": "Google: Gemma 4 31B",
+            "price_prompt": "0.0000002",
+            "price_completion": "0.0000004",
+            "price_request": null,
+            "price_cache_read": null,
+            "price_audio_second": null,
+            "pricing": {
+                "prompt": "0.0000002",
+                "completion": "0.0000004"
+            },
+            "context_length": 262144,
+            "supported_parameters": [
+                "frequency_penalty",
+                "include_reasoning",
+                "logit_bias",
+                "logprobs",
+                "max_completion_tokens",
+                "max_tokens",
+                "min_p",
+                "presence_penalty",
+                "reasoning",
+                "repetition_penalty",
+                "response_format",
+                "seed",
+                "stop",
+                "structured_outputs",
+                "temperature",
+                "tool_choice",
+                "tools",
+                "top_k",
+                "top_logprobs",
+                "top_p"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "makora/fp8",
+                    "provider": "Makora",
+                    "price_prompt": "0.00000012",
+                    "context_length": 262144,
+                    "price_completion": "0.00000034",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "temperature",
+                        "top_p",
+                        "top_k",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "repetition_penalty",
+                        "stop",
+                        "max_tokens",
+                        "seed",
+                        "min_p",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "logprobs",
+                        "top_logprobs",
+                        "response_format"
+                    ]
+                },
+                {
+                    "tag": "open-inference/bf16",
+                    "provider": "OpenInference",
+                    "price_prompt": "0.0000001",
+                    "context_length": 65536,
+                    "price_completion": "0.00000034",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "temperature",
+                        "max_tokens",
+                        "stop",
+                        "seed",
+                        "top_p"
+                    ]
+                },
+                {
+                    "tag": "modal",
+                    "provider": "Modal",
+                    "price_prompt": "0.00000034",
+                    "context_length": 131072,
+                    "price_completion": "0.0000001",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "temperature",
+                        "top_p",
+                        "top_k",
+                        "stop",
+                        "max_tokens",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "logprobs",
+                        "top_logprobs"
+                    ]
+                },
+                {
+                    "tag": "nextbit/fp4",
+                    "provider": "NextBit",
+                    "price_prompt": "0.000000125",
+                    "context_length": 262144,
+                    "price_completion": "0.00000034",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "response_format",
+                        "structured_outputs",
+                        "repetition_penalty",
+                        "seed",
+                        "logprobs",
+                        "top_logprobs",
+                        "tools",
+                        "tool_choice"
+                    ]
+                },
+                {
+                    "tag": "primeintellect/fp8",
+                    "provider": "PrimeIntellect",
+                    "price_prompt": "0.000000189",
+                    "context_length": 262144,
+                    "price_completion": "0.000000317",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "temperature",
+                        "top_p",
+                        "top_k",
+                        "min_p",
+                        "presence_penalty",
+                        "frequency_penalty",
+                        "repetition_penalty",
+                        "seed",
+                        "stop",
+                        "max_tokens",
+                        "max_completion_tokens",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "logprobs",
+                        "top_logprobs"
+                    ]
+                },
+                {
+                    "tag": "deepinfra/fp8/priority",
+                    "provider": "DeepInfra",
+                    "price_prompt": "0.0000003",
+                    "context_length": 262144,
+                    "price_completion": "0.0000006",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "repetition_penalty",
+                        "top_k",
+                        "seed",
+                        "min_p",
+                        "logit_bias",
+                        "response_format",
+                        "structured_outputs"
+                    ]
+                },
+                {
+                    "tag": "deepinfra/fp8/flex",
+                    "provider": "DeepInfra",
+                    "price_prompt": "0.00000016",
+                    "context_length": 262144,
+                    "price_completion": "0.00000032",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "repetition_penalty",
+                        "top_k",
+                        "seed",
+                        "min_p",
+                        "logit_bias",
+                        "response_format",
+                        "structured_outputs"
+                    ]
+                },
+                {
+                    "tag": "coreweave/fp4",
+                    "provider": "CoreWeave",
+                    "price_prompt": "0.0000001",
+                    "context_length": 262144,
+                    "price_completion": "0.00000034",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "top_k",
+                        "repetition_penalty",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "stop",
+                        "seed",
+                        "response_format",
+                        "structured_outputs",
+                        "logprobs",
+                        "top_logprobs",
+                        "tools",
+                        "tool_choice"
+                    ]
+                },
+                {
+                    "tag": "crusoe",
+                    "provider": "Crusoe",
+                    "price_prompt": "0.00000014",
+                    "context_length": 260079,
+                    "price_completion": "0.0000004",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "seed",
+                        "min_p",
+                        "repetition_penalty",
+                        "top_k",
+                        "logit_bias",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice"
+                    ]
+                },
+                {
+                    "tag": "friendli/zdr",
+                    "provider": "Friendli",
+                    "price_prompt": "0.00000014",
+                    "context_length": 262144,
+                    "price_completion": "0.0000004",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "seed",
+                        "top_k",
+                        "min_p",
+                        "repetition_penalty",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice"
+                    ]
+                },
+                {
+                    "tag": "sambanova",
+                    "provider": "SambaNova",
+                    "price_prompt": "0.00000038",
+                    "context_length": 131072,
+                    "price_completion": "0.00000115",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "top_k",
+                        "stop",
+                        "tools",
+                        "tool_choice"
+                    ]
+                },
+                {
+                    "tag": "deepinfra/turbo",
+                    "provider": "DeepInfra",
+                    "price_prompt": "0.000000135",
+                    "context_length": 262144,
+                    "price_completion": "0.00000051",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "repetition_penalty",
+                        "top_k",
+                        "seed",
+                        "min_p",
+                        "structured_outputs",
+                        "logit_bias",
+                        "response_format",
+                        "tools",
+                        "tool_choice"
+                    ]
+                },
+                {
+                    "tag": "deepinfra/fp8",
+                    "provider": "DeepInfra",
+                    "price_prompt": "0.0000002",
+                    "context_length": 262144,
+                    "price_completion": "0.0000004",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "repetition_penalty",
+                        "top_k",
+                        "seed",
+                        "min_p",
+                        "tool_choice",
+                        "tools",
+                        "response_format",
+                        "structured_outputs",
+                        "logit_bias"
+                    ]
+                },
+                {
+                    "tag": "venice/fp4",
+                    "provider": "Venice",
+                    "price_prompt": "0.00000012",
+                    "context_length": 256000,
+                    "price_completion": "0.00000036",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "top_k",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "logprobs",
+                        "top_logprobs"
+                    ]
+                },
+                {
+                    "tag": "parasail/fp8",
+                    "provider": "Parasail",
+                    "price_prompt": "0.00000015",
+                    "context_length": 262144,
+                    "price_completion": "0.0000004",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "repetition_penalty",
+                        "seed",
+                        "stop",
+                        "top_k",
+                        "logit_bias",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "logprobs",
+                        "top_logprobs"
+                    ]
+                }
+            ]
+        },
+        {
+            "model_id": "microsoft/mai-transcribe-2.5",
+            "kind": "stt",
+            "name": "Microsoft AI: MAI-Transcribe 2.5",
+            "price_prompt": null,
+            "price_completion": null,
+            "price_request": null,
+            "price_cache_read": null,
+            "price_audio_second": "0.1",
+            "pricing": {},
+            "context_length": null,
+            "supported_parameters": [
+                "response_format",
+                "timestamp_granularities",
+                "diarize",
+                "keyterms"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "azure",
+                    "provider": "Azure",
+                    "price_prompt": "0.1",
+                    "context_length": 0,
+                    "price_completion": "0",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "response_format",
+                        "timestamp_granularities",
+                        "diarize",
+                        "keyterms"
+                    ]
+                }
+            ]
+        },
+        {
+            "model_id": "mistralai/mistral-large-4-0",
+            "kind": "llm",
+            "name": "Mistral: Mistral Large 4",
+            "price_prompt": "0.0000007",
+            "price_completion": "0.0000021",
+            "price_request": null,
+            "price_cache_read": "0.00000007",
+            "price_audio_second": null,
+            "pricing": {
+                "prompt": "0.0000007",
+                "completion": "0.0000021",
+                "input_cache_read": "0.00000007"
+            },
+            "context_length": 1048576,
+            "supported_parameters": [
+                "frequency_penalty",
+                "include_reasoning",
+                "logprobs",
+                "max_tokens",
+                "presence_penalty",
+                "reasoning",
+                "reasoning_effort",
+                "response_format",
+                "seed",
+                "stop",
+                "structured_outputs",
+                "temperature",
+                "tool_choice",
+                "tools",
+                "top_logprobs",
+                "top_p"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "mistral/zdr",
+                    "provider": "Mistral",
+                    "price_prompt": "0.0000007",
+                    "context_length": 1048576,
+                    "price_completion": "0.0000021",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_tokens",
+                        "temperature",
+                        "top_p",
+                        "stop",
+                        "frequency_penalty",
+                        "presence_penalty",
+                        "seed",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "logprobs",
+                        "top_logprobs",
+                        "reasoning_effort"
+                    ]
+                }
+            ]
+        },
+        {
+            "model_id": "mistralai/voxtral-small-transcribe-3-0",
+            "kind": "stt",
+            "name": "Mistral: Voxtral Small Transcribe 3",
+            "price_prompt": null,
+            "price_completion": null,
+            "price_request": null,
+            "price_cache_read": null,
+            "price_audio_second": "0.0000666667",
+            "pricing": {},
+            "context_length": null,
+            "supported_parameters": [
+                "response_format",
+                "timestamp_granularities",
+                "keyterms"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "mistral/zdr",
+                    "provider": "Mistral",
+                    "price_prompt": "0.0000666667",
+                    "context_length": 65536,
+                    "price_completion": "0",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "response_format",
+                        "timestamp_granularities",
+                        "keyterms"
+                    ]
+                }
+            ]
+        },
+        {
+            "model_id": "openai/gpt-6-luna",
+            "kind": "llm",
+            "name": "OpenAI: GPT-6 Luna",
+            "price_prompt": "0.0000001",
+            "price_completion": "0.0000005",
+            "price_request": null,
+            "price_cache_read": "0.00000001",
+            "price_audio_second": null,
+            "pricing": {
+                "prompt": "0.0000001",
+                "overrides": [
+                    {
+                        "prompt": "0.0000002",
+                        "completion": "0.00000075",
+                        "input_cache_read": "0.00000002",
+                        "input_cache_write": "0.00000025",
+                        "min_prompt_tokens": 272000
+                    }
+                ],
+                "completion": "0.0000005",
+                "web_search": "0.01",
+                "input_cache_read": "0.00000001",
+                "input_cache_write": "0.000000125"
+            },
+            "context_length": 1050000,
+            "supported_parameters": [
+                "include_reasoning",
+                "max_completion_tokens",
+                "max_tokens",
+                "reasoning",
+                "reasoning_effort",
+                "response_format",
+                "seed",
+                "structured_outputs",
+                "tool_choice",
+                "tools",
+                "verbosity"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "openai",
+                    "provider": "OpenAI",
+                    "price_prompt": "0.0000001",
+                    "context_length": 1050000,
+                    "price_completion": "0.0000005",
+                    "safety_retention": true,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "seed",
+                        "max_tokens",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "verbosity",
+                        "reasoning_effort"
+                    ]
+                },
+                {
+                    "tag": "openai/flex",
+                    "provider": "OpenAI",
+                    "price_prompt": "0.00000005",
+                    "context_length": 1050000,
+                    "price_completion": "0.00000025",
+                    "safety_retention": true,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "seed",
+                        "max_tokens",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "verbosity",
+                        "reasoning_effort"
+                    ]
+                },
+                {
+                    "tag": "openai/fast",
+                    "provider": "OpenAI",
+                    "price_prompt": "0.0000002",
+                    "context_length": 1050000,
+                    "price_completion": "0.000001",
+                    "safety_retention": true,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "seed",
+                        "max_tokens",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "verbosity",
+                        "reasoning_effort"
+                    ]
+                },
+                {
+                    "tag": "azure",
+                    "provider": "Azure",
+                    "price_prompt": "0.0000001",
+                    "context_length": 1050000,
+                    "price_completion": "0.0000005",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_completion_tokens",
+                        "tools",
+                        "tool_choice",
+                        "seed",
+                        "response_format",
+                        "structured_outputs",
+                        "verbosity",
+                        "reasoning_effort"
+                    ]
+                }
+            ]
+        },
+        {
+            "model_id": "openai/gpt-6.1-terra",
+            "kind": "llm",
+            "name": "OpenAI: GPT-6.1 Terra",
+            "price_prompt": "0.000001",
+            "price_completion": "0.000005",
+            "price_request": null,
+            "price_cache_read": "0.00000005",
+            "price_audio_second": null,
+            "pricing": {
+                "prompt": "0.000001",
+                "overrides": [
+                    {
+                        "prompt": "0.000002",
+                        "completion": "0.0000075",
+                        "input_cache_read": "0.0000001",
+                        "input_cache_write": "0.0000025",
+                        "min_prompt_tokens": 272000
+                    }
+                ],
+                "completion": "0.000005",
+                "web_search": "0.01",
+                "input_cache_read": "0.00000005",
+                "input_cache_write": "0.00000125"
+            },
+            "context_length": 1050000,
+            "supported_parameters": [
+                "include_reasoning",
+                "max_completion_tokens",
+                "max_tokens",
+                "reasoning",
+                "reasoning_effort",
+                "response_format",
+                "seed",
+                "structured_outputs",
+                "tool_choice",
+                "tools",
+                "verbosity"
+            ],
+            "zdr_endpoints": [
+                {
+                    "tag": "azure",
+                    "provider": "Azure",
+                    "price_prompt": "0.000001",
+                    "context_length": 1050000,
+                    "price_completion": "0.000005",
+                    "safety_retention": false,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "max_completion_tokens",
+                        "tools",
+                        "tool_choice",
+                        "verbosity",
+                        "response_format",
+                        "seed",
+                        "structured_outputs",
+                        "reasoning_effort"
+                    ]
+                },
+                {
+                    "tag": "openai/fast",
+                    "provider": "OpenAI",
+                    "price_prompt": "0.000002",
+                    "context_length": 1050000,
+                    "price_completion": "0.00001",
+                    "safety_retention": true,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "seed",
+                        "max_tokens",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "verbosity",
+                        "reasoning_effort"
+                    ]
+                },
+                {
+                    "tag": "openai/flex",
+                    "provider": "OpenAI",
+                    "price_prompt": "0.0000005",
+                    "context_length": 1050000,
+                    "price_completion": "0.0000025",
+                    "safety_retention": true,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "seed",
+                        "max_tokens",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "verbosity",
+                        "reasoning_effort"
+                    ]
+                },
+                {
+                    "tag": "openai",
+                    "provider": "OpenAI",
+                    "price_prompt": "0.000001",
+                    "context_length": 1050000,
+                    "price_completion": "0.000005",
+                    "safety_retention": true,
+                    "supported_parameters": [
+                        "reasoning",
+                        "include_reasoning",
+                        "seed",
+                        "max_tokens",
+                        "response_format",
+                        "structured_outputs",
+                        "tools",
+                        "tool_choice",
+                        "verbosity",
+                        "reasoning_effort"
+                    ]
+                }
+            ]
+        }
+    ]
+}

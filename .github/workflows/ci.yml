@@ -74,6 +74,11 @@ jobs:
       - name: Larastan
         run: docker run --rm "$CI_IMAGE" composer analyse
 
+      # Ланцюжки моделей AI-ролей на знімку каталогу OpenRouter (арх. 8.2, задача 1.5.2): кожна модель і fallback мають
+      # ZDR-ендпоінт з усіма параметрами, що ми надсилаємо; без БД і мережі.
+      - name: AI model params
+        run: docker run --rm "$CI_IMAGE" php artisan ai:check-model-params --snapshot
+
       - name: Composer audit
         run: docker run --rm "$CI_IMAGE" composer audit --locked
 

@@ -70,9 +70,11 @@ services:
       retries: 3
     mem_limit: 2g
 
+  # На старті — каталог OpenRouter і перевірка ланцюжків моделей ролей з алертом власнику (арх. 8.2, задача 1.5.2);
+  # їхня помилка не зупиняє планувальник.
   scheduler:
     <<: *app
-    command: ["php", "artisan", "schedule:work"]
+    command: ["sh", "-c", "php artisan openrouter:sync-models; php artisan ai:check-model-params --alert; exec php artisan schedule:work"]
     mem_limit: 512m
 
   # Одноразові міграції під роллю мігратора: docker compose run --rm migrate

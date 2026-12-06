@@ -1,0 +1,206 @@
+<?php
+
+/*
+ * AI-підсистема (арх. 8; задача 1.5.2 — шлюз OpenRouter). Файл має дві частини:
+ *
+ * 1. Ключі laravel/ai 1.5.0 (default, default_for_transcription, providers): SDK сховано за App\Modules\Ai\Contracts
+ *    (AgentGateway, SttGateway), провайдери — лише наші: openrouter (ключ оточення: prod на продакшні, nonprod на
+ *    staging і в CI), openrouter-bench (ключ bench лише для ai:stt-bench) і stub — детермінована локальна заглушка для
+ *    dev без ключа (лише APP_ENV local/testing). Решту ключів SDK бере з власного конфігу (mergeConfigFrom).
+ * 2. Наші налаштування: ролі й ланцюжки моделей (арх. 8.4), STT (8.3), ключі OpenRouter і їхні ліміти (8.2), повтори й
+ *    таймаути (8.2), сирі запити (4.8, 9.6).
+ *
+ * Параметри запиту ролі не задаються вручну: RequestParams бере з каталогу (ai_models) лише ті, які підтримує хоча б один
+ * доступний ZDR-ендпоінт кожної моделі ланцюжка (арх. 8.2). temperature, top_p та інші параметри семплінгу заборонені.
+ * Моделі — ідентифікатори каталогу OpenRouter, перевірені 07.12.2026 (GET /api/v1/models, /endpoints/zdr,
+ * /audio/transcriptions/models); ai:check-model-params стежить, щоб вони лишалися придатними.
+ */
+
+$driver = env('AI_DRIVER', 'openrouter') === 'stub' ? 'stub' : 'openrouter';
+$baseUrl = rtrim((string) env('OPENROUTER_BASE_URL', 'https://openrouter.ai/api/v1'), '/');
+
+return [
+
+    'default' => $driver,
+    'default_for_transcription' => $driver,
+
+    'providers' => [
+        'openrouter' => [
+            'driver' => 'nails-openrouter',
+            'key' => env('OPENROUTER_API_KEY'),
+            'url' => $baseUrl,
+            'x_title' => 'Nails',
+        ],
+        'openrouter-bench' => [
+            'driver' => 'nails-openrouter',
+            'key' => env('OPENROUTER_BENCH_API_KEY'),
+            'url' => $baseUrl,
+            'x_title' => 'Nails bench',
+        ],
+        'stub' => [
+            'driver' => 'nails-stub',
+        ],
+    ],
+
+    /*
+     * openrouter — справжні виклики (потрібен OPENROUTER_API_KEY), stub — заглушка (dev без ключа, деякі тести).
+     */
+    'driver' => $driver,
+
+    'openrouter' => [
+        'base_url' => $baseUrl,
+        // Акаунт у режимі «лише ZDR» (арх. 8.2): ендпоінти з Safety Retention недоступні, тож RequestParams і
+        // ai:check-model-params їх не рахують. Змінювати лише разом із налаштуванням акаунта (Z5).
+        'allow_safety_retention' => false,
+        // Який ключ у OPENROUTER_API_KEY цього оточення: prod (продакшн) чи nonprod (staging, CI) — для алертів і звірки.
+        'key_name' => (string) env('OPENROUTER_KEY_NAME', 'prod'),
+        // Ключ Management API (ліміти й витрати ключів, арх. 8.2) — лише на продакшні в env/app.env (Z5).
+        'management_key' => env('OPENROUTER_MANAGEMENT_KEY'),
+        // Хеші ключів (поле hash з GET /api/v1/keys) і щоденні ліміти nonprod і bench у доларах [П].
+        // Ліміт prod рахується: prod_limit_factor × сума денних лімітів AI активних тенантів (openrouter:set-key-limits).
+        'keys' => [
+            'prod' => ['hash' => env('OPENROUTER_KEY_HASH_PROD')],
+            'nonprod' => ['hash' => env('OPENROUTER_KEY_HASH_NONPROD'), 'daily_limit_usd' => (string) env('OPENROUTER_NONPROD_DAILY_LIMIT_USD', '5')],
+            'bench' => ['hash' => env('OPENROUTER_KEY_HASH_BENCH'), 'daily_limit_usd' => (string) env('OPENROUTER_BENCH_DAILY_LIMIT_USD', '2')],
+        ],
+        'prod_limit_factor' => '1.5',
+        // Розбіжність витрати prod за добу між OpenRouter і usage_events, після якої — алерт власнику (ai:reconcile-costs).
+        'reconcile_tolerance_usd' => '0.05',
+        'reconcile_tolerance_percent' => 5,
+    ],
+
+    /*
+     * Ролі (арх. 8.4). models — основна й запасні моделі в одному запиті (OpenRouter models[]): перехід на будь-яку помилку,
+     * платимо за ту, що відповіла. Ескалація агента майстра — окремий ланцюжок зі своєю перевіркою.
+     *
+     * required — параметри, без яких роль не працює (інструменти, структурована відповідь); optional — бажані, їх
+     * RequestParams надсилає лише тоді, коли весь ланцюжок їх підтримує (reasoning, seed). Обмеження виходу —
+     * max_tokens або max_completion_tokens: береться перше, яке підтримує весь ланцюжок (OpenAI через Azure знає лише
+     * max_completion_tokens). Ціни max_price — стеля ціни ендпоінта в доларах за 1M токенів (арх. 8.2).
+     *
+     * Ланцюжки з арх. 8.4 змінено в 1.5.2 за каталогом 07.12.2026 (арх. 8.4, 19): з «лише ZDR» у openai/gpt-6-luna і
+     * gpt-6.1-terra лишається тільки ендпоінт Azure без max_tokens, а в google/gemini-3.5-flash-lite і gemini-4-hydrogen —
+     * жодного ендпоінта. Тому запасна модель агента майстра — mistralai/mistral-large-4-0, охоронця —
+     * google/gemma-4-31b-it (кандидати до evals).
+     */
+    'roles' => [
+        'master_agent' => [
+            'models' => ['anthropic/claude-haiku-5.5', 'mistralai/mistral-large-4-0'],
+            'required' => ['tools', 'tool_choice'],
+            'optional' => ['reasoning'],
+            'max_tokens' => 1024,
+            'max_steps' => 8,
+            'step_timeout' => 25,
+            'run_timeout' => 45,
+            'reasoning_effort' => 'low',
+            'max_price' => ['prompt' => '2', 'completion' => '10'],
+        ],
+        'master_agent_escalation' => [
+            'models' => ['openai/gpt-6.1-terra'],
+            'required' => ['tools', 'tool_choice'],
+            'optional' => ['reasoning'],
+            'max_tokens' => 1024,
+            'max_steps' => 8,
+            'step_timeout' => 25,
+            'run_timeout' => 45,
+            'reasoning_effort' => 'low',
+            'max_price' => ['prompt' => '2', 'completion' => '10'],
+        ],
+        'client_agent' => [
+            'models' => ['anthropic/claude-haiku-5.5', 'mistralai/mistral-large-4-0'],
+            'required' => ['tools', 'tool_choice'],
+            'optional' => ['reasoning'],
+            'max_tokens' => 500,
+            'max_steps' => 6,
+            'step_timeout' => 25,
+            'run_timeout' => 40,
+            'reasoning_effort' => 'low',
+            'max_price' => ['prompt' => '2', 'completion' => '10'],
+        ],
+        'guard_s1' => [
+            'models' => ['openai/gpt-6-luna', 'google/gemma-4-31b-it'],
+            'required' => ['response_format', 'structured_outputs'],
+            'optional' => ['seed'],
+            'max_tokens' => 300,
+            'max_steps' => 1,
+            'step_timeout' => 8,
+            'run_timeout' => 8,
+            'max_price' => ['prompt' => '2', 'completion' => '10'],
+        ],
+        'guard_s2' => [
+            'models' => ['openai/gpt-6.1-terra', 'google/gemma-4-31b-it'],
+            'required' => ['response_format', 'structured_outputs'],
+            'optional' => ['seed'],
+            'max_tokens' => 600,
+            'max_steps' => 1,
+            'step_timeout' => 20,
+            'run_timeout' => 20,
+            'max_price' => ['prompt' => '2', 'completion' => '10'],
+        ],
+    ],
+
+    // Відтворюваність охоронця (арх. 8.2): фіксований seed там, де його підтримує весь ланцюжок.
+    'seed' => 7,
+
+    // Сімейства (вендор до «/») охоронця й клієнтського агента не перетинаються за будь-якого fallback (арх. 8.4).
+    'guard' => [
+        'roles' => ['guard_s1', 'guard_s2'],
+        'disjoint_families_with' => 'client_agent',
+    ],
+
+    /*
+     * Розпізнавання мовлення (арх. 8.3): моделі по черзі — наступна на таймаут, 5xx, 429 або порожній текст (перемикає
+     * наш код, не models[]). Параметри кожної моделі — лише ті, що є в її ZDR-ендпоінті (у Nova-3 немає
+     * timestamp_granularities); temperature не надсилається. keyterms — ≤ 500 термінів по ≤ 50 символів, для Nova-3 —
+     * топ-100 (ліміт Deepgram не перевірено, арх. 8.3).
+     */
+    'stt' => [
+        'models' => ['elevenlabs/scribe-v2', 'deepgram/nova-3'],
+        'language' => 'uk',
+        'timeout' => 15,
+        'response_format' => 'verbose_json',
+        'timestamp_granularities' => ['word'],
+        'max_keyterms' => 500,
+        'max_keyterm_length' => 50,
+        'model_keyterms' => ['deepgram/nova-3' => 100],
+        // Кандидати бенчу (1.5.4): мають бути в каталозі й знімку, ai:check-model-params перевіряє і їх.
+        'bench_models' => ['mistralai/voxtral-small-transcribe-3-0', 'microsoft/mai-transcribe-2.5'],
+    ],
+
+    /*
+     * Повтори й таймаути (арх. 8.2): один повтор на помилку з'єднання, 5xx або 429 з паузою 0,5–1,5 с, якщо до межі
+     * ходу лишилося не менше min_remaining_seconds; 400, 401, 403 не повторюються; 402 — алерт власнику.
+     */
+    'retry' => [
+        'pause_ms' => [500, 1500],
+        'min_remaining_seconds' => 5,
+    ],
+    'http' => [
+        'connect_timeout' => 5,
+    ],
+
+    // Найгірша оцінка вхідних токенів кроку для бюджету (арх. 8.9): байти UTF-8 запиту / bytes_per_token.
+    'estimate' => [
+        'bytes_per_token' => 3,
+    ],
+
+    // Сирі запити й відповіді кроків LLM (ai_payloads, арх. 4.8, 9.6).
+    'payloads' => [
+        'enabled' => (bool) env('AI_PAYLOADS_ENABLED', true),
+        'ttl_days' => 30,
+    ],
+
+    // HMAC тенанта в полі user (арх. 8.2): ключ окремий від APP_KEY не обов'язковий, але й не ПД.
+    'user_hash_key' => (string) env('AI_USER_HASH_KEY', ''),
+
+    // Заглушка (AI_DRIVER=stub): сценарії відповідей і стенограм для dev без ключа.
+    'stub' => [
+        'scenarios' => resource_path('ai/stub-scenarios.json'),
+        // Стенограма будь-якого аудіо замість сценарію (перевірити в dev іншу фразу без перезбирання).
+        'transcript' => env('AI_STUB_TRANSCRIPT'),
+    ],
+
+    // Знімок каталогу OpenRouter для ai:check-model-params у CI і для dev без інтернету (ai:catalog-snapshot).
+    'catalog_snapshot' => resource_path('ai/catalog-snapshot.json'),
+
+];

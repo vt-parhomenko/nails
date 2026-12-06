@@ -27,7 +27,7 @@ final readonly class DatabaseModelCatalog implements ModelCatalog
 
         /** @var array<string, mixed> $pricing */
         $pricing = json_decode((string) $row->pricing, true, flags: JSON_THROW_ON_ERROR);
-        /** @var list<array{provider: string, tag: string, supported_parameters: list<string>, price_prompt: ?string, price_completion: ?string, context_length: ?int}> $endpoints */
+        /** @var list<array{provider: string, tag: string, supported_parameters: list<string>, price_prompt: ?string, price_completion: ?string, context_length: ?int, safety_retention?: bool}> $endpoints */
         $endpoints = json_decode((string) $row->zdr_endpoints, true, flags: JSON_THROW_ON_ERROR);
 
         return new AiModelInfo(

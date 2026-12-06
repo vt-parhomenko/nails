@@ -43,6 +43,7 @@ services:
         php artisan optimize:clear
         php artisan migrate --force --database=pgsql_migrator
         DB_DATABASE=nails_test php artisan migrate --force --database=pgsql_migrator
+        php artisan ai:catalog-snapshot --load
         php artisan demo:seed --owner-phone="$$LOCAL_LOGIN_PHONE" --appointments
         php artisan demo:seed --studio --slug=demo-studio --name=Демо-студія --owner-phone="$$DEMO_STUDIO_PHONE"
     restart: "no"
