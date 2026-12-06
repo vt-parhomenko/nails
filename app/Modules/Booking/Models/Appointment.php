@@ -4,6 +4,7 @@ namespace App\Modules\Booking\Models;
 
 use App\Modules\Booking\Enums\AppointmentSource;
 use App\Modules\Booking\Enums\AppointmentStatus;
+use App\Modules\Booking\Enums\CancelReason;
 use App\Modules\Booking\Enums\ReferralSource;
 use App\Platform\Audit\ActorKind;
 use App\Platform\Tenancy\Eloquent\BelongsToTenant;
@@ -47,7 +48,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $confirmed_at
  * @property Carbon|null $cancelled_at
  * @property ActorKind|null $cancelled_by
- * @property string|null $cancel_reason
+ * @property CancelReason|null $cancel_reason
  * @property int $version
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -83,6 +84,7 @@ final class Appointment extends Model
             'confirmed_at' => 'datetime',
             'cancelled_at' => 'datetime',
             'cancelled_by' => ActorKind::class,
+            'cancel_reason' => CancelReason::class,
             'version' => 'integer',
         ];
     }

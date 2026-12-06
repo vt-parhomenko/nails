@@ -27,7 +27,8 @@ use Laravel\Sanctum\Http\Middleware\CheckAbilities;
  * - abilities: 403 forbidden для токена без потрібної ability (арх. 7.3);
  * - tenant.slug: 404 not_found для невідомого чи неактивного тенанта (арх. 5.5, 7.5);
  * - idempotent: обов'язковий заголовок Idempotency-Key і 422 idempotency_key_reuse (арх. 7.8);
- * - if.match: обов'язковий заголовок If-Match з версією, 428 precondition_required і 412 version_mismatch (арх. 7.1).
+ * - if.match: обов'язковий заголовок If-Match з версією, 428 precondition_required і 412 version_mismatch (арх. 7.1);
+ *   if.match:optional — те саме, але заголовок необов'язковий (дії із записом, задача 1.2.5).
  *
  * 429 для throttle Scramble документує сам (ThrottleRequestsException → ProblemResponses).
  */
@@ -80,17 +81,21 @@ final class MiddlewareResponses extends OperationExtension
             ));
         }
 
-        if ($this->uses($middleware, ['if.match', RequireIfMatch::class])) {
+        $optionalIfMatch = $this->uses($middleware, ['if.match:'.RequireIfMatch::OPTIONAL, RequireIfMatch::class.':'.RequireIfMatch::OPTIONAL]);
+
+        if ($optionalIfMatch || $this->uses($middleware, ['if.match', RequireIfMatch::class])) {
             $operation->addParameters([
                 Parameter::make(RequireIfMatch::HEADER, 'header')
-                    ->required(true)
+                    ->required(! $optionalIfMatch)
                     ->setSchema(Schema::fromType((new IntegerType)->example(1)))
-                    ->description('Поле `version` останньої відповіді з цим ресурсом. Якщо ресурс тим часом змінили — 412 `version_mismatch`: перечитайте його.'),
+                    ->description($optionalIfMatch
+                        ? 'Необов\'язковий: поле `version` останньої відповіді з цим ресурсом. Якщо його передано, а ресурс тим часом змінили — 412 `version_mismatch`: перечитайте його.'
+                        : 'Поле `version` останньої відповіді з цим ресурсом. Якщо ресурс тим часом змінили — 412 `version_mismatch`: перечитайте його.'),
             ]);
             $operation->addResponse(ProblemSchema::response(
                 $components,
                 IfMatchRequired::STATUS,
-                ProblemDetails::title(IfMatchRequired::CODE).' Немає заголовка If-Match або він не число',
+                ProblemDetails::title(IfMatchRequired::CODE).($optionalIfMatch ? ' Заголовок If-Match не число' : ' Немає заголовка If-Match або він не число'),
                 [IfMatchRequired::CODE],
             ));
             $operation->addResponse(ProblemSchema::response(

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Booking\Http\Controllers\AppointmentActionController;
 use App\Modules\Booking\Http\Controllers\AppointmentController;
 use App\Modules\Booking\Http\Controllers\PublicBookingController;
 use App\Modules\Catalog\Http\Controllers\CatalogController;
@@ -17,6 +18,7 @@ use App\Modules\Scheduling\Http\Controllers\ScheduleExceptionController;
 use App\Modules\Scheduling\Http\Controllers\ScheduleTemplateController;
 use App\Modules\Scheduling\Http\Controllers\StaffAvailabilityController;
 use App\Modules\Tenants\Http\Controllers\TenantController;
+use App\Platform\Http\Middleware\RequireIfMatch;
 use App\Platform\Http\RateLimits;
 use App\Platform\Http\RoutePatterns;
 use Illuminate\Support\Facades\Route;
@@ -31,7 +33,8 @@ use Illuminate\Support\Facades\Route;
  * - tenant.token — тенант із токена, активне членство й транзакція тенанта на весь запит (арх. 5.5);
  * - idempotent:{scope} — на створенні даних з арх. 7.8 (запис майстром, відповідь у розмові, план агента);
  *   перелік закріплено тестом tests/Feature/Api/RouteConventionsTest.php;
- * - if.match — на PATCH: If-Match з версією ресурсу, інакше 428; розбіжність — 412 (арх. 7.1);
+ * - if.match — на PATCH: If-Match з версією ресурсу, інакше 428; розбіжність — 412 (арх. 7.1); if.match:optional — на
+ *   діях із записом: заголовок можна не передавати, переданий перевіряється;
  * - ідентифікатори в шляху — UUID у нижньому регістрі, як їх віддає API (RoutePatterns::UUID); інше — 404.
  *
  * /api/public/v1/{slug} — публічний API сторінки запису (хост example.ua, арх. 7.5), без автентифікації й cookies:
@@ -54,6 +57,20 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
         Route::middleware('tenant.token')->group(function () {
             Route::get('me', MeController::class)->name('me');
             Route::get('appointments', [AppointmentController::class, 'index'])->name('appointments.index');
+            Route::post('appointments', [AppointmentController::class, 'store'])->middleware('idempotent:staff_appointment')->name('appointments.store');
+            Route::prefix('appointments/{appointment}')->where(['appointment' => RoutePatterns::UUID])->name('appointments.')->group(function () {
+                Route::get('/', [AppointmentController::class, 'show'])->name('show');
+                Route::patch('/', [AppointmentController::class, 'update'])->middleware('if.match')->name('update');
+                // Дії із записом: If-Match необов'язковий (перехід статусу захищає сам себе), переданий — перевіряється.
+                Route::middleware('if.match:'.RequireIfMatch::OPTIONAL)->group(function () {
+                    Route::post('confirm', [AppointmentActionController::class, 'confirm'])->name('confirm');
+                    Route::post('decline', [AppointmentActionController::class, 'decline'])->name('decline');
+                    Route::post('cancel', [AppointmentActionController::class, 'cancel'])->name('cancel');
+                    Route::post('complete', [AppointmentActionController::class, 'complete'])->name('complete');
+                    Route::post('no-show', [AppointmentActionController::class, 'noShow'])->name('no-show');
+                    Route::post('reschedule', [AppointmentActionController::class, 'reschedule'])->name('reschedule');
+                });
+            });
             Route::get('calendar', CalendarController::class)->name('calendar');
             Route::get('availability', StaffAvailabilityController::class)->name('availability');
 

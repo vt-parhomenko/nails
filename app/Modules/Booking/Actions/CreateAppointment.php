@@ -2,12 +2,17 @@
 
 namespace App\Modules\Booking\Actions;
 
+use App\Modules\Booking\Data\AppointmentActor;
 use App\Modules\Booking\Data\CreatedAppointment;
 use App\Modules\Booking\Data\NewAppointment;
-use App\Modules\Booking\Data\SlotOption;
+use App\Modules\Booking\Enums\AppointmentEventType;
 use App\Modules\Booking\Enums\AppointmentStatus;
+use App\Modules\Booking\Exceptions\OutsideWorkingHours;
 use App\Modules\Booking\Exceptions\SlotUnavailable;
+use App\Modules\Booking\Support\AppointmentRows;
+use App\Modules\Booking\Support\AppointmentSideEffects;
 use App\Modules\Booking\Support\ManageCode;
+use App\Modules\Booking\Support\SlotAlternatives;
 use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Scheduling\Contracts\Availability;
 use App\Modules\Scheduling\Contracts\BookingRules;
@@ -15,20 +20,20 @@ use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Modules\Scheduling\Data\ServiceSpec;
 use App\Modules\Scheduling\Enums\Audience;
 use App\Modules\Scheduling\Enums\ConfirmationMode;
-use App\Modules\Tenants\Actions\BumpCalendarVersion;
 use App\Modules\Tenants\Contracts\TenantDirectory;
-use App\Platform\Audit\ActionLog;
 use App\Platform\Tenancy\TenantLocks;
 use Carbon\CarbonImmutable;
 use Illuminate\Container\Attributes\Scoped;
 use Illuminate\Database\Connection;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use LogicException;
 
 /**
- * Створення запису із захистом від подвійного бронювання (арх. 6.5, кроки 4–8), поки — клієнтський запис (CLIENT).
+ * Створення запису із захистом від подвійного бронювання (арх. 6.5, кроки 4–8).
  *
+ * Клієнтський запис (CLIENT):
  * 1. Кандидати: вказаний майстер або для «будь-якого» — усі, хто може виконати вибір (Availability::candidates).
  * 2. Lock-и в єдиному порядку (TenantLocks::forBooking): спільний rules → для кожного кандидата за staff_id спільний
  *    schedule і ексклюзивний майстер-день. Паралельні записи на тих самих майстрів і дату серіалізуються тут, до
@@ -40,92 +45,79 @@ use LogicException;
  *    майстер. Ніхто не підійшов — SlotUnavailable з альтернативами. Транзакція лишається робочою, тож альтернативи
  *    рахуються в ній самій.
  * 5. Статус за правилами дати: auto → confirmed, manual → pending (pending теж займає слот).
- * 6. appointment_events (created), action_log (appointment.create), calendar_version++ — у тій самій транзакції.
  *
- * Працює на з'єднанні й у транзакції тенанта викликача (tenant.slug / TenantDb::run). Outbox клієнту (етап 2),
- * доменна подія AppointmentBooked (push майстру, Mercure) і запис майстром (STAFF, outside_hours) — задачі 1.2.5,
- * 1.2.11 і етап 2.
+ * Запис майстром (STAFF, задача 1.2.5): майстер обов'язковий; мінімальний час, горизонт, ущільнення й сітка не діють —
+ * час довільний (від STAFF_PAST_DAYS днів тому до STAFF_FUTURE_DAYS уперед). Під тими самими lock-ами: serviceSpec
+ * майстра на дату, ядро запису — у робочому часі (Availability::withinWorkingHours), інакше лише з явним
+ * outside_hours (OutsideWorkingHours → 422); перетин відсікає EXCLUDE (23P01 → 409 з альтернативами з усієї сітки
+ * майстра). Статус — завжди confirmed (арх. 6.5, крок 7).
+ *
+ * Далі для обох: appointment_events (created), action_log (appointment.create), calendar_version++ і подія
+ * AppointmentChanged — у тій самій транзакції (AppointmentSideEffects).
+ *
+ * Працює на з'єднанні й у транзакції тенанта викликача (tenant.slug / tenant.token / TenantDb::run). Outbox клієнту
+ * (етап 2) і push майстру (1.4.6) — пізніше; «повідомити клієнта» поки лише зберігається в події created.
  */
 #[Scoped]
 final readonly class CreateAppointment
 {
-    /** Скільки альтернатив пропонувати на 409 (арх. 6.5, крок 6). */
-    public const int ALTERNATIVES = 3;
+    /** Найдавніший момент запису майстром (днів тому): внести візит, що вже відбувся. */
+    public const int STAFF_PAST_DAYS = 31;
 
-    /** У скількох днях від обраної дати шукати альтернативи (у межах горизонту запису). */
-    public const int ALTERNATIVES_SEARCH_DAYS = 14;
+    /** Найпізніша дата запису майстром (днів уперед), як і для змін розкладу (арх. 7.17). */
+    public const int STAFF_FUTURE_DAYS = 730;
 
     public function __construct(
         private TenantLocks $locks,
         private Availability $availability,
         private BookingRules $rules,
         private TenantDirectory $tenants,
-        private BumpCalendarVersion $calendarVersion,
+        private SlotAlternatives $alternatives,
+        private AppointmentSideEffects $effects,
     ) {}
 
     /**
      * @throws SlotUnavailable
+     * @throws OutsideWorkingHours
+     * @throws ValidationException
      */
     public function handle(Connection $db, string $tenantId, NewAppointment $data): CreatedAppointment
     {
         $timezone = $this->tenants->timezone($tenantId) ?? throw new LogicException('The tenant is not visible.');
         $start = $data->start->setTimezone('UTC');
         $date = $start->setTimezone($timezone)->toDateString();
-        $query = $this->query($data, $date, CarbonImmutable::now());
+        $now = CarbonImmutable::now();
+        $query = new AvailabilityQuery(
+            staffId: $data->staffId,
+            serviceId: $data->serviceId,
+            from: $date,
+            to: $date,
+            audience: $data->audience,
+            now: $now,
+            addonIds: $data->addonIds,
+        );
 
-        $candidates = $data->staffId === null ? $this->availability->candidates($query) : [$data->staffId];
-
-        if ($candidates === [] || ! $this->lock($db, $candidates, $date)) {
-            throw new SlotUnavailable($this->alternatives($query, $start, $timezone));
-        }
-
-        $checked = $data->staffId === null ? $query->restrictedTo($candidates) : $query;
-        $day = $this->availability->slots($checked)[0] ?? null;
-        $slot = $day?->slotAt($start);
-
-        if ($day === null || $slot === null) {
-            throw new SlotUnavailable($this->alternatives($query, $start, $timezone));
-        }
-
-        $status = $this->rules->confirmationMode($date) === ConfirmationMode::Auto
-            ? AppointmentStatus::Confirmed
-            : AppointmentStatus::Pending;
-        $created = null;
-
-        foreach ($slot->staffIds() as $staffId) {
-            $created = $this->insert($db, $tenantId, $data, $staffId, $day->specs[$staffId], $start, $status);
-
-            if ($created !== null) {
-                break;
-            }
-        }
-
-        if ($created === null) {
-            throw new SlotUnavailable($this->alternatives($query, $start, $timezone));
-        }
+        [$created, $status, $outsideHours] = $data->audience === Audience::Staff
+            ? $this->createForStaff($db, $tenantId, $data, $query, $start, $timezone)
+            : $this->createForClient($db, $tenantId, $data, $query, $start, $timezone);
 
         [$id, $publicId, $manageCode, $staffId, $spec] = $created;
         $endsAt = $start->addMinutes($spec->durationMin);
+        $eventData = ['status' => $status->value, 'source' => $data->source->value];
 
-        $db->table('appointment_events')->insert([
-            'id' => (string) Str::uuid7(),
-            'tenant_id' => $tenantId,
-            'appointment_id' => $id,
-            'event' => 'created',
-            'actor_type' => $data->actor->value,
-            'actor_id' => $data->actorId,
-            'data' => json_encode(['status' => $status->value, 'source' => $data->source->value], JSON_THROW_ON_ERROR),
-            'created_at' => $db->raw('now()'),
-        ]);
+        if ($data->audience === Audience::Staff) {
+            $eventData += ['notify_client' => $data->notifyClient, 'outside_hours' => $outsideHours];
+        }
 
-        ActionLog::record(
+        $calendarVersion = (int) $this->effects->changed(
             $db,
             $tenantId,
-            $data->actor,
-            $data->actorId,
-            entityType: 'appointment',
-            entityId: $id,
-            operation: 'appointment.create',
+            $id,
+            AppointmentEventType::Created,
+            'appointment.create',
+            new AppointmentActor($data->actor, $data->actorId, $data->userId),
+            $eventData,
+            before: null,
             after: [
                 'status' => $status->value,
                 'source' => $data->source->value,
@@ -138,11 +130,12 @@ final readonly class CreateAppointment
                 'buffer_before_min' => $spec->bufferBeforeMin,
                 'buffer_after_min' => $spec->bufferAfterMin,
                 'total_price_amount' => $spec->priceAmount,
+                'outside_hours' => $outsideHours,
             ],
             versionAfter: 1,
+            staffIds: [$staffId],
+            dates: [$start->setTimezone($timezone)->toDateString()],
         );
-
-        $calendarVersion = $this->calendarVersion->handle($db, $tenantId);
 
         return new CreatedAppointment(
             id: $id,
@@ -157,6 +150,91 @@ final readonly class CreateAppointment
             manageCode: $manageCode,
             calendarVersion: $calendarVersion,
         );
+    }
+
+    /**
+     * @return array{array{string, string, string, string, ServiceSpec}, AppointmentStatus, bool}
+     *
+     * @throws SlotUnavailable
+     */
+    private function createForClient(Connection $db, string $tenantId, NewAppointment $data, AvailabilityQuery $query, CarbonImmutable $start, string $timezone): array
+    {
+        $date = $query->from;
+        $candidates = $data->staffId === null ? $this->availability->candidates($query) : [$data->staffId];
+
+        if ($candidates === [] || ! $this->lock($db, $candidates, $date)) {
+            throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
+        }
+
+        $checked = $data->staffId === null ? $query->restrictedTo($candidates) : $query;
+        $day = $this->availability->slots($checked)[0] ?? null;
+        $slot = $day?->slotAt($start);
+
+        if ($day === null || $slot === null) {
+            throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
+        }
+
+        $status = $this->rules->confirmationMode($date) === ConfirmationMode::Auto
+            ? AppointmentStatus::Confirmed
+            : AppointmentStatus::Pending;
+
+        foreach ($slot->staffIds() as $staffId) {
+            $created = $this->insert($db, $tenantId, $data, $staffId, $day->specs[$staffId], $start, $status, outsideHours: false);
+
+            if ($created !== null) {
+                return [$created, $status, false];
+            }
+        }
+
+        throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
+    }
+
+    /**
+     * @return array{array{string, string, string, string, ServiceSpec}, AppointmentStatus, bool}
+     *
+     * @throws SlotUnavailable
+     * @throws OutsideWorkingHours
+     * @throws ValidationException
+     */
+    private function createForStaff(Connection $db, string $tenantId, NewAppointment $data, AvailabilityQuery $query, CarbonImmutable $start, string $timezone): array
+    {
+        $staffId = $data->staffId ?? throw new LogicException('A staff booking needs a staff member.');
+        self::assertStaffWindow($start, $query->now, $timezone);
+
+        if (! $this->lock($db, [$staffId], $query->from)) {
+            throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
+        }
+
+        // Під lock-ами: послугу чи майстра могли щойно вимкнути — тоді вікон немає, як і для клієнта.
+        $spec = $this->availability->serviceSpec($query)
+            ?? throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
+        $withinHours = $this->availability->withinWorkingHours($staffId, $start, $spec->durationMin);
+
+        if (! $withinHours && ! $data->outsideHoursConfirmed) {
+            throw new OutsideWorkingHours;
+        }
+
+        $created = $this->insert($db, $tenantId, $data, $staffId, $spec, $start, AppointmentStatus::Confirmed, outsideHours: ! $withinHours)
+            ?? throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
+
+        return [$created, AppointmentStatus::Confirmed, ! $withinHours];
+    }
+
+    /**
+     * Запис майстром — від STAFF_PAST_DAYS днів тому (внести візит, що вже був) до STAFF_FUTURE_DAYS днів уперед.
+     *
+     * @throws ValidationException
+     */
+    public static function assertStaffWindow(CarbonImmutable $start, CarbonImmutable $now, string $timezone): void
+    {
+        $date = $start->setTimezone($timezone)->toDateString();
+        $today = $now->setTimezone($timezone)->startOfDay();
+
+        if ($start->lessThan($now->subDays(self::STAFF_PAST_DAYS)) || $date > $today->addDays(self::STAFF_FUTURE_DAYS)->toDateString()) {
+            throw ValidationException::withMessages([
+                'start' => __('appointments.start_out_of_range', ['past' => self::STAFF_PAST_DAYS, 'future' => self::STAFF_FUTURE_DAYS]),
+            ]);
+        }
     }
 
     /**
@@ -193,7 +271,7 @@ final readonly class CreateAppointment
      *
      * @return array{string, string, string, string, ServiceSpec}|null [id, public_id, код керування, майстер, serviceSpec]
      */
-    private function insert(Connection $db, string $tenantId, NewAppointment $data, string $staffId, ServiceSpec $spec, CarbonImmutable $start, AppointmentStatus $status): ?array
+    private function insert(Connection $db, string $tenantId, NewAppointment $data, string $staffId, ServiceSpec $spec, CarbonImmutable $start, AppointmentStatus $status, bool $outsideHours): ?array
     {
         $id = (string) Str::uuid7();
         $publicId = (string) Str::uuid();
@@ -208,38 +286,30 @@ final readonly class CreateAppointment
                 'tenant_id' => $tenantId,
                 'public_id' => $publicId,
                 'manage_code_hash' => ManageCode::hash($manageCode),
-                'manage_code_expires_at' => self::moment($endsAt->addDays(ManageCode::VALID_DAYS_AFTER_VISIT)),
+                'manage_code_expires_at' => AppointmentRows::moment($endsAt->addDays(ManageCode::VALID_DAYS_AFTER_VISIT)),
                 'staff_id' => $staffId,
                 'client_id' => $data->clientId,
                 'status' => $status->value,
                 'source' => $data->source->value,
                 'referral_src' => $data->referral?->value,
-                'starts_at' => self::moment($start),
-                'ends_at' => self::moment($endsAt),
+                'starts_at' => AppointmentRows::moment($start),
+                'ends_at' => AppointmentRows::moment($endsAt),
                 'buffer_before_min' => $spec->bufferBeforeMin,
                 'buffer_after_min' => $spec->bufferAfterMin,
                 'total_duration_min' => $spec->durationMin,
                 'total_price_amount' => $spec->priceAmount,
                 'client_name_snapshot' => $data->clientName,
                 'client_phone_snapshot' => $data->clientPhoneE164,
+                'staff_note' => $data->staffNote,
+                'outside_hours' => $outsideHours,
                 'created_by_type' => $data->actor->value,
+                'created_by_user_id' => $data->userId,
                 'confirmed_at' => $status === AppointmentStatus::Confirmed ? $db->raw('now()') : null,
                 'created_at' => $db->raw('now()'),
                 'updated_at' => $db->raw('now()'),
             ]);
 
-            // Позиції: основна послуга чи комбо (одна позиція з власними ціною й тривалістю), далі додаткові.
-            $db->table('appointment_items')->insert(array_map(static fn (ServiceDetails $service, int $position): array => [
-                'id' => (string) Str::uuid7(),
-                'tenant_id' => $tenantId,
-                'appointment_id' => $id,
-                'service_id' => $service->id,
-                'kind' => $service->kind->value,
-                'name_snapshot' => $service->name,
-                'duration_min' => $service->durationMin,
-                'price_amount' => $service->priceAmount,
-                'position' => $position,
-            ], $spec->services, array_keys($spec->services)));
+            self::insertItems($db, $tenantId, $id, $spec);
 
             $db->statement('release savepoint create_appointment');
         } catch (QueryException $e) {
@@ -256,54 +326,21 @@ final readonly class CreateAppointment
     }
 
     /**
-     * Найближчі за часом вільні вікна того самого вибору й майстра (для «будь-якого» — будь-якого з майстрів): від
-     * обраної дати на ALTERNATIVES_SEARCH_DAYS днів (рушій сам обріже до горизонту, мінімального часу й ущільнення),
-     * ближчі до обраного моменту першими, у відповіді — за часом.
-     *
-     * @return list<SlotOption>
+     * Позиції запису: основна послуга чи комбо (одна позиція з власними ціною й тривалістю), далі додаткові — усе так,
+     * як виконує майстер (ServiceSpec::$services).
      */
-    private function alternatives(AvailabilityQuery $query, CarbonImmutable $start, string $timezone): array
+    public static function insertItems(Connection $db, string $tenantId, string $appointmentId, ServiceSpec $spec): void
     {
-        $from = $start->setTimezone($timezone);
-        $days = $this->availability->slots($query->forDates(
-            $from->toDateString(),
-            $from->addDays(self::ALTERNATIVES_SEARCH_DAYS - 1)->toDateString(),
-        ));
-
-        $candidates = [];
-
-        foreach ($days as $day) {
-            foreach ($day->slots as $slot) {
-                if ($slot->start->getTimestamp() !== $start->getTimestamp()) {
-                    $candidates[] = new SlotOption($slot->start, $day->endOf($slot), $slot->staffId());
-                }
-            }
-        }
-
-        $distance = static fn (SlotOption $o): int => abs($o->start->getTimestamp() - $start->getTimestamp());
-        usort($candidates, static fn (SlotOption $a, SlotOption $b): int => [$distance($a), $a->start->getTimestamp()] <=> [$distance($b), $b->start->getTimestamp()]);
-        $nearest = array_slice($candidates, 0, self::ALTERNATIVES);
-        usort($nearest, static fn (SlotOption $a, SlotOption $b): int => $a->start->getTimestamp() <=> $b->start->getTimestamp());
-
-        return $nearest;
-    }
-
-    private function query(NewAppointment $data, string $date, CarbonImmutable $now): AvailabilityQuery
-    {
-        return new AvailabilityQuery(
-            staffId: $data->staffId,
-            serviceId: $data->serviceId,
-            from: $date,
-            to: $date,
-            audience: Audience::Client,
-            now: $now,
-            addonIds: $data->addonIds,
-        );
-    }
-
-    /** Момент для запиту до БД: рядком зі зсувом, а не об'єктом Carbon (не залежить від поясу сесії). */
-    private static function moment(CarbonImmutable $moment): string
-    {
-        return $moment->setTimezone('UTC')->format('Y-m-d H:i:sP');
+        $db->table('appointment_items')->insert(array_map(static fn (ServiceDetails $service, int $position): array => [
+            'id' => (string) Str::uuid7(),
+            'tenant_id' => $tenantId,
+            'appointment_id' => $appointmentId,
+            'service_id' => $service->id,
+            'kind' => $service->kind->value,
+            'name_snapshot' => $service->name,
+            'duration_min' => $service->durationMin,
+            'price_amount' => $service->priceAmount,
+            'position' => $position,
+        ], $spec->services, array_keys($spec->services)));
     }
 }

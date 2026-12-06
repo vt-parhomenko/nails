@@ -54,7 +54,8 @@ final class AppointmentResource extends JsonResource
             ],
             /** Ім'я з форми запису на момент запису (арх. 4.5). */
             'client_name_snapshot' => $appointment->client_name_snapshot,
-            'items' => $appointment->items->map(static fn (AppointmentItem $item): array => [
+            /** Позиції запису за порядком: основна послуга чи комбо, далі додаткові — знімок на момент запису. */
+            'items' => collect($appointment->items->all())->map(fn (AppointmentItem $item): array => [
                 'service_id' => $item->service_id,
                 'name' => $item->name_snapshot,
                 'kind' => $item->kind,
@@ -70,6 +71,26 @@ final class AppointmentResource extends JsonResource
             'currency' => $this->presentation->currency,
             'client_comment' => $appointment->client_comment,
             'staff_note' => $appointment->staff_note,
+            /** Запис поставлено поза графіком майстра (з явним підтвердженням). */
+            'outside_hours' => $appointment->outside_hours,
+            /** Мітка посилання, з якого прийшов клієнт (`link`, `qr`, `ig`, `tg`), або `null`. */
+            'referral_src' => $appointment->referral_src,
+            /**
+             * Коли запис підтверджено.
+             *
+             * @format date-time
+             */
+            'confirmed_at' => $appointment->confirmed_at === null ? null : $this->presentation->moment($appointment->confirmed_at),
+            /**
+             * Коли запис скасовано.
+             *
+             * @format date-time
+             */
+            'cancelled_at' => $appointment->cancelled_at === null ? null : $this->presentation->moment($appointment->cancelled_at),
+            /** Хто скасував: `staff`, `client_web`, `master_agent`… */
+            'cancelled_by' => $appointment->cancelled_by,
+            /** Причина скасування: `client_cancelled`, `master_unavailable`, `other`, `undo`. */
+            'cancel_reason' => $appointment->cancel_reason,
             /** Версія для `If-Match` у змінах запису (арх. 7.1). */
             'version' => $appointment->version,
         ];

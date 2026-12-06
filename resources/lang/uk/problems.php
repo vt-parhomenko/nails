@@ -35,6 +35,8 @@ return [
     'version_mismatch' => 'Дані вже змінилися. Оновіть екран і спробуйте ще раз.',
     'precondition_required' => 'Потрібна версія ресурсу.',
     'service_in_use' => 'Послуга входить до комбо.',
+    'outside_hours_confirmation_required' => 'Запис поза графіком потребує підтвердження.',
+    'invalid_status_transition' => 'Дію не можна виконати із записом у цьому статусі.',
 
     // Тексти detail (не коди).
     'details' => [

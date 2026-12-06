@@ -68,8 +68,9 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 
 ## API майстра
 
-`/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.12, 7.15–7.18): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
-`GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника), `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»),
+`/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.12, 7.15–7.19): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
+`GET|PATCH appointments/{id}`, `POST appointments` (запис майстром: будь-який час, поза графіком — з `outside_hours: true`),
+`POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника), `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»),
 `GET catalog/services` (стандартний довідник), `GET|POST services`, `GET|PATCH|DELETE services/{id}`,
 `PUT services/{id}/combo-items|addons|aliases`, `GET|PUT staff/{id}/services` (ціна й тривалість майстра),
 `GET|PUT staff/{id}/schedule/templates` (тижневий шаблон з дати), `GET|POST staff/{id}/schedule/exceptions`,
@@ -111,6 +112,13 @@ curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Au
   http://localhost:8080/api/v1/booking-rules/periods
 curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' \
   'http://localhost:8080/api/v1/availability?service=<service_id>&from=2026-12-08&to=2026-12-12&staff=any'
+curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"client":{"name":"Лена","phone":"0671234567"},"service_id":"<service_id>","start":"2026-12-08T10:15:00+02:00","notify_client":true}' \
+  http://localhost:8080/api/v1/appointments
+curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' \
+  -d '{"start":"2026-12-08T13:00:00+02:00","outside_hours":true}' http://localhost:8080/api/v1/appointments/<id>/reschedule
+curl -s -X POST -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' -H 'If-Match: <version>' \
+  -d '{"reason":"client_cancelled"}' http://localhost:8080/api/v1/appointments/<id>/cancel
 ```
 
 Після зміни профілю чи послуг задача `PurgeEdgeCache` (черга `default`) інвалідує HTML сторінок тенанта на Cloudflare, якщо задано
@@ -121,6 +129,13 @@ curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' \
 «як у загальних»), а зміна правил чистить кеш `/{slug}/book` і `/{slug}/tg`. Ущільнення (`compaction_enabled`, `compaction_slots`)
 і «будь-який вільний» (`allow_any_staff`, лише студія) — теж правила дати: клієнт бачить N вікон, найближчих до наявних записів
 (у порожній день — перші N), а майстер — усю сітку з прапорцем `recommended` (арх. 6.2–6.4, 6.8).
+Записи (арх. 7.19): майстер ставить запис на будь-який час (одразу `confirmed`); поза графіком — 422
+`outside_hours_confirmation_required`, доки не передано `outside_hours: true`; перетин з іншим записом — 409 `slot_taken`
+з альтернативами. Дії зі статусом дозволені лише за переходами арх. 4.6, решта — 422 `invalid_status_transition`;
+`If-Match` у діях необов'язковий, у PATCH — обов'язковий. Щогодини планувальник запускає `appointments:autocomplete`:
+`confirmed` через 12 год після кінця стає `completed`, а про `pending` понад 2 год майстру ставиться одне нагадування
+(подія `AppointmentPendingOverdue`; push — із задачею 1.4.6). Вручну: `dc exec app php artisan appointments:autocomplete`
+(задачі йдуть у чергу `default`, виконує Horizon).
 
 Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`; каталог кодів — арх. 7.11,
 тест `tests/Unit/Http/ProblemCatalogTest.php`). Мінімальна збірка Android — `MIN_APP_VERSION` (заголовок `X-App-Version`,
@@ -236,7 +251,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation`. Правила запису (арх. 7.18): `UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod` — lock правил, журнал, `calendar_version++`, подія `BookingRulesChanged` → purge; правила на дату — `Support/EffectiveRules` |
 | `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingTargets`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
 | `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |
-| `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и на всіх кандидатів, повторна перевірка без кешу, призначення майстра в `SAVEPOINT`, журнали) |
+| `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и на всіх кандидатів, повторна перевірка без кешу, призначення майстра в `SAVEPOINT`, журнали; аудиторія `STAFF` — робочий час або `outside_hours`); запис майстром `CreateStaffAppointment`; дії `Confirm|Decline|Cancel|Complete|Reschedule|Restore|UpdateAppointment`, `MarkAppointmentNoShow` (спільні кроки — `Support/{AppointmentRows,StatusTransition,AppointmentSideEffects,SlotAlternatives}`); планувальник — `AutocompleteAppointments`, `FlagOverduePendingAppointments`, команда `Console/AutocompleteAppointmentsCommand`, задачі `Jobs/` (арх. 7.19) |
 | `app/Modules/Catalog/` | Довідник і послуги (арх. 7.16): Actions `CreateService`, `UpdateService`, `DeleteService`, `Set{ComboItems,ServiceAddons,ServiceAliases,StaffServices}`, читання `Support/ServiceViews`, `ServiceDirectory::forStaff()` (serviceSpec майстра), подія `ServicesChanged` |
 | `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
 | `app/Platform/EdgeCache/` | Purge HTML публічних сторінок за URL: `CloudflareEdgeCache` / `NullEdgeCache`, задача `PurgeEdgeCache` |

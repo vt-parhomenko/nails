@@ -6,10 +6,10 @@ use App\Modules\Booking\Data\PublicBooking;
 use App\Modules\Booking\Enums\ReferralSource;
 use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Platform\Security\Turnstile\TurnstileVerifier;
+use App\Platform\Support\IsoMoment;
 use App\Platform\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
 use Closure;
-use DateTimeImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
 use LogicException;
@@ -24,7 +24,7 @@ final class CreatePublicBookingRequest extends FormRequest
     public const string NAME_PATTERN = "/^(?=.{2,40}$)\\p{L}[\\p{L}\\p{M} '’ʼ-]*$/u";
 
     /** Момент початку: ISO 8601 зі зсувом (`+02:00`, `+0200` або `Z`), із секундами або без. */
-    public const string START_PATTERN = '/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(Z|[+-]\d{2}:?\d{2})$/D';
+    public const string START_PATTERN = IsoMoment::PATTERN;
 
     protected function prepareForValidation(): void
     {
@@ -138,19 +138,6 @@ final class CreatePublicBookingRequest extends FormRequest
      */
     private static function parseStart(string $value): ?CarbonImmutable
     {
-        if (preg_match(self::START_PATTERN, $value) !== 1) {
-            return null;
-        }
-
-        // Шаблон гарантує щонайменше «YYYY-MM-DDTHH:MM» і зсув: двокрапка на позиції 16 — є секунди.
-        $format = $value[16] === ':' ? '!Y-m-d\TH:i:sP' : '!Y-m-d\TH:iP';
-        $parsed = DateTimeImmutable::createFromFormat($format, $value);
-        $errors = DateTimeImmutable::getLastErrors();
-
-        if ($parsed === false || ($errors !== false && ($errors['warning_count'] > 0 || $errors['error_count'] > 0))) {
-            return null;
-        }
-
-        return CarbonImmutable::instance($parsed)->setTimezone('UTC');
+        return IsoMoment::parse($value);
     }
 }

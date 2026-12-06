@@ -161,6 +161,56 @@ final class AvailabilityEngine implements Availability
         return $result;
     }
 
+    public function serviceSpec(AvailabilityQuery $query): ?ServiceSpec
+    {
+        $this->context->requireTenantId();
+
+        if ($query->staffId === null) {
+            throw new InvalidArgumentException('serviceSpec() needs a staff member.');
+        }
+
+        $date = self::date($query->from)->toDateString();
+        $rules = $this->rules->timeline($date, $date);
+
+        if ($rules === null) {
+            return null;
+        }
+
+        try {
+            $selection = $this->catalog->load($query->audience, $query->serviceId, $query->addonIds);
+        } catch (InvalidSelection) {
+            return null;
+        }
+
+        $services = $this->performers($query, $selection)[$query->staffId] ?? null;
+
+        return $services === null ? null : self::spec($services, $rules->for($date));
+    }
+
+    public function withinWorkingHours(string $staffId, CarbonImmutable $start, int $durationMin): bool
+    {
+        $tenantId = $this->context->requireTenantId();
+        $timezone = $this->tenants->timezone($tenantId);
+
+        if ($timezone === null || $durationMin < 1) {
+            return false;
+        }
+
+        $date = $start->setTimezone($timezone)->toDateString();
+        $next = self::date($date)->addDay()->toDateString();
+        $plans = $this->schedule->dayPlans([$staffId], [$date, $next], $timezone);
+        $work = Intervals::union([...$plans[$staffId][$date]['work'] ?? [], ...$plans[$staffId][$next]['work'] ?? []]);
+        [$lo, $hi] = [$start->getTimestamp(), $start->getTimestamp() + $durationMin * 60];
+
+        foreach ($work as [$from, $to]) {
+            if ($from <= $lo && $hi <= $to) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     /**
      * Вікна одного майстра на одну дату.
      *

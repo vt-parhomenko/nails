@@ -2,6 +2,7 @@
 
 use App\Modules\Booking\Enums\AppointmentSource;
 use App\Modules\Booking\Enums\AppointmentStatus;
+use App\Modules\Booking\Enums\CancelReason;
 use App\Modules\Booking\Enums\ReferralSource;
 use App\Modules\Booking\Models\Appointment;
 use App\Modules\Catalog\Enums\AliasSource;
@@ -369,6 +370,7 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [ReferralSource::class, 'appointments', 'appointments_referral_src_check'],
     [ActorKind::class, 'appointments', 'appointments_created_by_type_check'],
     [ActorKind::class, 'appointments', 'appointments_cancelled_by_check'],
+    [CancelReason::class, 'appointments', 'appointments_cancel_reason_check'],
     [ActorKind::class, 'appointment_events', 'appointment_events_actor_type_check'],
     [ActorKind::class, 'action_log', 'action_log_actor_type_check'],
     [IdempotencyStatus::class, 'idempotency_keys', 'idempotency_keys_status_check'],

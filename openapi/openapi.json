@@ -270,6 +270,1101 @@
                         }
                     }
                 }
+            },
+            "post": {
+                "operationId": "v1.appointments.store",
+                "description": "\u0417\u0430\u043f\u0438\u0441 \u043c\u0430\u0439\u0441\u0442\u0440\u043e\u043c: \u043d\u0430 \u0431\u0443\u0434\u044c-\u044f\u043a\u0438\u0439 \u0447\u0430\u0441 (\u0432\u0456\u043a\u043d\u0430 `GET /availability` \u2014 \u043f\u0456\u0434\u043a\u0430\u0437\u043a\u0430, \u0430 \u043d\u0435 \u043e\u0431\u043c\u0435\u0436\u0435\u043d\u043d\u044f), \u0441\u0442\u0430\u0442\u0443\u0441 \u043e\u0434\u0440\u0430\u0437\u0443\n`confirmed`. \u041a\u043b\u0456\u0454\u043d\u0442 \u2014 `client_id` \u0430\u0431\u043e \u043d\u043e\u0432\u0438\u0439 `client` \u0437 \u0456\u043c\u0435\u043d\u0435\u043c \u0456, \u0437\u0430 \u0431\u0430\u0436\u0430\u043d\u043d\u044f, \u0442\u0435\u043b\u0435\u0444\u043e\u043d\u043e\u043c. \u0427\u0430\u0441 \u043f\u043e\u0437\u0430 \u0433\u0440\u0430\u0444\u0456\u043a\u043e\u043c\n\u043c\u0430\u0439\u0441\u0442\u0440\u0430 \u2014 422 `outside_hours_confirmation_required`, \u0434\u043e\u043a\u0438 \u043d\u0435 \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e `outside_hours: true`. \u041f\u0435\u0440\u0435\u0442\u0438\u043d \u0437 \u0456\u043d\u0448\u0438\u043c\n\u0437\u0430\u043f\u0438\u0441\u043e\u043c \u043c\u0430\u0439\u0441\u0442\u0440\u0430 (\u0437 \u0431\u0443\u0444\u0435\u0440\u0430\u043c\u0438) \u2014 409 `slot_taken` \u0437 `alternatives`. \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a `Idempotency-Key` (UUID)\n\u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0438\u0439: \u043f\u043e\u0432\u0442\u043e\u0440 \u043f\u043e\u0432\u0435\u0440\u0442\u0430\u0454 \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u0443 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c. \u041c\u0430\u0439\u0441\u0442\u0435\u0440 \u0441\u0442\u0443\u0434\u0456\u0457 \u0437\u0430\u043f\u0438\u0441\u0443\u0454 \u043b\u0438\u0448\u0435 \u0434\u043e \u0441\u0435\u0431\u0435 (\u0447\u0443\u0436\u0438\u0439 `staff_id` \u2014 403).",
+                "summary": "\u0421\u0442\u0432\u043e\u0440\u0438\u0442\u0438 \u0437\u0430\u043f\u0438\u0441",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "\u041d\u043e\u0432\u0438\u0439 UUID \u0434\u043b\u044f \u043a\u043e\u0436\u043d\u043e\u0433\u043e \u043d\u043e\u0432\u043e\u0433\u043e \u0437\u0430\u043f\u0438\u0442\u0443; \u0442\u043e\u0439 \u0441\u0430\u043c\u0438\u0439 \u2014 \u0434\u043b\u044f \u043f\u043e\u0432\u0442\u043e\u0440\u0443 (\u043e\u0442\u0440\u0438\u043c\u0430\u0454\u0442\u0435 \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u0443 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c \u0437 `Idempotent-Replayed: true`).",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CreateAppointmentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "201": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "\u0417\u0430\u043f\u0438\u0441 \u043f\u043e\u0437\u0430 \u0433\u0440\u0430\u0444\u0456\u043a\u043e\u043c \u043f\u043e\u0442\u0440\u0435\u0431\u0443\u0454 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f. / \u041f\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u0432\u0432\u0435\u0434\u0435\u043d\u0456 \u0434\u0430\u043d\u0456. / \u0426\u0435\u0439 \u043a\u043b\u044e\u0447 Idempotency-Key \u0443\u0436\u0435 \u0432\u0438\u043a\u043e\u0440\u0438\u0441\u0442\u0430\u043d\u043e \u0437 \u0456\u043d\u0448\u0438\u043c \u0437\u0430\u043f\u0438\u0442\u043e\u043c. (`code`: `outside_hours_confirmation_required`, `validation_failed`, `idempotency_key_reuse`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/SlotTaken"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/appointments/{appointment}": {
+            "get": {
+                "operationId": "v1.appointments.show",
+                "description": "\u0423\u0441\u0456 \u0434\u0430\u043d\u0456 \u0437\u0430\u043f\u0438\u0441\u0443, \u0437\u043e\u043a\u0440\u0435\u043c\u0430 \u043f\u043e\u043b\u044f \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u043d\u043d\u044f \u0439 `version` \u0434\u043b\u044f `If-Match`. \u0421\u0442\u0430\u0442\u0443\u0441 \u043d\u0430\u0433\u0430\u0434\u0443\u0432\u0430\u043d\u043d\u044f \u0437'\u044f\u0432\u0438\u0442\u044c\u0441\u044f \u0440\u0430\u0437\u043e\u043c \u0456\u0437\n\u043d\u0430\u0433\u0430\u0434\u0443\u0432\u0430\u043d\u043d\u044f\u043c\u0438 (\u0435\u0442\u0430\u043f 2). \u0427\u0443\u0436\u0438\u0439 \u0437\u0430\u043f\u0438\u0441 \u0434\u043b\u044f \u043c\u0430\u0439\u0441\u0442\u0440\u0430 \u0441\u0442\u0443\u0434\u0456\u0457 \u2014 404.",
+                "summary": "\u0417\u0430\u043f\u0438\u0441",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "appointment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            "patch": {
+                "operationId": "v1.appointments.update",
+                "description": "\u041d\u043e\u0442\u0430\u0442\u043a\u0430 \u043c\u0430\u0439\u0441\u0442\u0440\u0430 (`staff_note`) \u0456 \u0444\u0430\u043a\u0442\u0438\u0447\u043d\u0430 \u0441\u0443\u043c\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u043e\u0433\u043e \u0437\u0430\u043f\u0438\u0441\u0443 (`final_price_amount`); \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u0456 \u043f\u043e\u043b\u044f\n\u0437\u043c\u0456\u043d\u044e\u044e\u0442\u044c\u0441\u044f, \u0440\u0435\u0448\u0442\u0430 \u043b\u0438\u0448\u0430\u0454\u0442\u044c\u0441\u044f. \u0427\u0430\u0441, \u043c\u0430\u0439\u0441\u0442\u0435\u0440 \u0456 \u043f\u043e\u0441\u043b\u0443\u0433\u0438 \u2014 `POST \u2026/reschedule`, \u0441\u0442\u0430\u0442\u0443\u0441 \u2014 \u0434\u0456\u0457 \u0437\u0430\u043f\u0438\u0441\u0443. \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a\n`If-Match` \u2014 `version` \u0437 \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456: \u044f\u043a\u0449\u043e \u0437\u0430\u043f\u0438\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`.",
+                "summary": "\u0417\u043c\u0456\u043d\u0438\u0442\u0438 \u0437\u0430\u043f\u0438\u0441",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "appointment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "required": true,
+                        "description": "\u041f\u043e\u043b\u0435 `version` \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 \u0437 \u0446\u0438\u043c \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u043c. \u042f\u043a\u0449\u043e \u0440\u0435\u0441\u0443\u0440\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`: \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0439\u043e\u0433\u043e.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdateAppointmentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "\u0414\u0430\u043d\u0456 \u0432\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0435\u043a\u0440\u0430\u043d \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437. (`code`: `version_mismatch`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/ConflictHttpException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "428": {
+                        "description": "\u041f\u043e\u0442\u0440\u0456\u0431\u043d\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u0440\u0435\u0441\u0443\u0440\u0441\u0443. \u041d\u0435\u043c\u0430\u0454 \u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043a\u0430 If-Match \u0430\u0431\u043e \u0432\u0456\u043d \u043d\u0435 \u0447\u0438\u0441\u043b\u043e (`code`: `precondition_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/appointments/{appointment}/confirm": {
+            "post": {
+                "operationId": "v1.appointments.confirm",
+                "description": "\u041b\u0438\u0448\u0435 \u0437\u0430\u043f\u0438\u0441, \u0449\u043e \u0447\u0435\u043a\u0430\u0454 \u0440\u0456\u0448\u0435\u043d\u043d\u044f (`pending`) \u2192 `confirmed`.",
+                "summary": "\u041f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0438 \u0437\u0430\u043f\u0438\u0441",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "appointment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "\u041d\u0435\u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0438\u0439: \u043f\u043e\u043b\u0435 `version` \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 \u0437 \u0446\u0438\u043c \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u043c. \u042f\u043a\u0449\u043e \u0439\u043e\u0433\u043e \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e, \u0430 \u0440\u0435\u0441\u0443\u0440\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`: \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0439\u043e\u0433\u043e.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AppointmentDecisionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "\u0414\u0456\u044e \u043d\u0435 \u043c\u043e\u0436\u043d\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u0442\u0438 \u0456\u0437 \u0437\u0430\u043f\u0438\u0441\u043e\u043c \u0443 \u0446\u044c\u043e\u043c\u0443 \u0441\u0442\u0430\u0442\u0443\u0441\u0456. / \u041f\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u0432\u0432\u0435\u0434\u0435\u043d\u0456 \u0434\u0430\u043d\u0456. (`code`: `invalid_status_transition`, `validation_failed`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "\u0414\u0430\u043d\u0456 \u0432\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0435\u043a\u0440\u0430\u043d \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437. (`code`: `version_mismatch`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/ConflictHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "428": {
+                        "description": "\u041f\u043e\u0442\u0440\u0456\u0431\u043d\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u0440\u0435\u0441\u0443\u0440\u0441\u0443. \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a If-Match \u043d\u0435 \u0447\u0438\u0441\u043b\u043e (`code`: `precondition_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/appointments/{appointment}/decline": {
+            "post": {
+                "operationId": "v1.appointments.decline",
+                "description": "\u041b\u0438\u0448\u0435 \u0437\u0430\u043f\u0438\u0441, \u0449\u043e \u0447\u0435\u043a\u0430\u0454 \u0440\u0456\u0448\u0435\u043d\u043d\u044f (`pending`) \u2192 `declined`; \u0447\u0430\u0441 \u0437\u0432\u0456\u043b\u044c\u043d\u044f\u0454\u0442\u044c\u0441\u044f.",
+                "summary": "\u0412\u0456\u0434\u0445\u0438\u043b\u0438\u0442\u0438 \u0437\u0430\u043f\u0438\u0441",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "appointment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "\u041d\u0435\u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0438\u0439: \u043f\u043e\u043b\u0435 `version` \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 \u0437 \u0446\u0438\u043c \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u043c. \u042f\u043a\u0449\u043e \u0439\u043e\u0433\u043e \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e, \u0430 \u0440\u0435\u0441\u0443\u0440\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`: \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0439\u043e\u0433\u043e.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/AppointmentDecisionRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "\u0414\u0456\u044e \u043d\u0435 \u043c\u043e\u0436\u043d\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u0442\u0438 \u0456\u0437 \u0437\u0430\u043f\u0438\u0441\u043e\u043c \u0443 \u0446\u044c\u043e\u043c\u0443 \u0441\u0442\u0430\u0442\u0443\u0441\u0456. / \u041f\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u0432\u0432\u0435\u0434\u0435\u043d\u0456 \u0434\u0430\u043d\u0456. (`code`: `invalid_status_transition`, `validation_failed`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "\u0414\u0430\u043d\u0456 \u0432\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0435\u043a\u0440\u0430\u043d \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437. (`code`: `version_mismatch`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/ConflictHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "428": {
+                        "description": "\u041f\u043e\u0442\u0440\u0456\u0431\u043d\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u0440\u0435\u0441\u0443\u0440\u0441\u0443. \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a If-Match \u043d\u0435 \u0447\u0438\u0441\u043b\u043e (`code`: `precondition_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/appointments/{appointment}/cancel": {
+            "post": {
+                "operationId": "v1.appointments.cancel",
+                "description": "`pending` \u0447\u0438 `confirmed` \u2192 `cancelled`; \u0447\u0430\u0441 \u0437\u0432\u0456\u043b\u044c\u043d\u044f\u0454\u0442\u044c\u0441\u044f. \u041f\u0440\u0438\u0447\u0438\u043d\u0430 \u2014 `reason`.",
+                "summary": "\u0421\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438 \u0437\u0430\u043f\u0438\u0441",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "appointment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "\u041d\u0435\u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0438\u0439: \u043f\u043e\u043b\u0435 `version` \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 \u0437 \u0446\u0438\u043c \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u043c. \u042f\u043a\u0449\u043e \u0439\u043e\u0433\u043e \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e, \u0430 \u0440\u0435\u0441\u0443\u0440\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`: \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0439\u043e\u0433\u043e.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CancelAppointmentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "\u0414\u0456\u044e \u043d\u0435 \u043c\u043e\u0436\u043d\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u0442\u0438 \u0456\u0437 \u0437\u0430\u043f\u0438\u0441\u043e\u043c \u0443 \u0446\u044c\u043e\u043c\u0443 \u0441\u0442\u0430\u0442\u0443\u0441\u0456. / \u041f\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u0432\u0432\u0435\u0434\u0435\u043d\u0456 \u0434\u0430\u043d\u0456. (`code`: `invalid_status_transition`, `validation_failed`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "\u0414\u0430\u043d\u0456 \u0432\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0435\u043a\u0440\u0430\u043d \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437. (`code`: `version_mismatch`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/ConflictHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "428": {
+                        "description": "\u041f\u043e\u0442\u0440\u0456\u0431\u043d\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u0440\u0435\u0441\u0443\u0440\u0441\u0443. \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a If-Match \u043d\u0435 \u0447\u0438\u0441\u043b\u043e (`code`: `precondition_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/appointments/{appointment}/complete": {
+            "post": {
+                "operationId": "v1.appointments.complete",
+                "description": "`confirmed` \u2192 `completed`, \u043b\u0438\u0448\u0435 \u043f\u0456\u0441\u043b\u044f \u043f\u043e\u0447\u0430\u0442\u043a\u0443 \u0437\u0430\u043f\u0438\u0441\u0443. `final_price_amount` \u2014 \u0444\u0430\u043a\u0442\u0438\u0447\u043d\u0430 \u0441\u0443\u043c\u0430 (\u0437\u0430 \u0437\u0430\u043c\u043e\u0432\u0447\u0443\u0432\u0430\u043d\u043d\u044f\u043c \u2014\n\u0441\u0443\u043c\u0430 \u0437\u0430\u043f\u0438\u0441\u0443); \u0437\u0430 \u043d\u0435\u044e \u0440\u0430\u0445\u0443\u0454\u0442\u044c\u0441\u044f \u0432\u0438\u0440\u0443\u0447\u043a\u0430. \u0427\u0435\u0440\u0435\u0437 12 \u0433\u043e\u0434 \u043f\u0456\u0441\u043b\u044f \u043a\u0456\u043d\u0446\u044f \u0437\u0430\u043f\u0438\u0441 \u0437\u0430\u0432\u0435\u0440\u0448\u0443\u0454\u0442\u044c\u0441\u044f \u0441\u0430\u043c.",
+                "summary": "\u041f\u043e\u0437\u043d\u0430\u0447\u0438\u0442\u0438 \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u0438\u043c",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "appointment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "\u041d\u0435\u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0438\u0439: \u043f\u043e\u043b\u0435 `version` \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 \u0437 \u0446\u0438\u043c \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u043c. \u042f\u043a\u0449\u043e \u0439\u043e\u0433\u043e \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e, \u0430 \u0440\u0435\u0441\u0443\u0440\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`: \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0439\u043e\u0433\u043e.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/CompleteAppointmentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "\u0414\u0456\u044e \u043d\u0435 \u043c\u043e\u0436\u043d\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u0442\u0438 \u0456\u0437 \u0437\u0430\u043f\u0438\u0441\u043e\u043c \u0443 \u0446\u044c\u043e\u043c\u0443 \u0441\u0442\u0430\u0442\u0443\u0441\u0456. / \u041f\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u0432\u0432\u0435\u0434\u0435\u043d\u0456 \u0434\u0430\u043d\u0456. (`code`: `invalid_status_transition`, `validation_failed`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "\u0414\u0430\u043d\u0456 \u0432\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0435\u043a\u0440\u0430\u043d \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437. (`code`: `version_mismatch`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/ConflictHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "428": {
+                        "description": "\u041f\u043e\u0442\u0440\u0456\u0431\u043d\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u0440\u0435\u0441\u0443\u0440\u0441\u0443. \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a If-Match \u043d\u0435 \u0447\u0438\u0441\u043b\u043e (`code`: `precondition_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/appointments/{appointment}/no-show": {
+            "post": {
+                "operationId": "v1.appointments.no-show",
+                "description": "`confirmed` \u2192 `no_show`, \u043b\u0438\u0448\u0435 \u043f\u0456\u0441\u043b\u044f \u043f\u043e\u0447\u0430\u0442\u043a\u0443 \u0437\u0430\u043f\u0438\u0441\u0443.",
+                "summary": "\u041a\u043b\u0456\u0454\u043d\u0442 \u043d\u0435 \u043f\u0440\u0438\u0439\u0448\u043e\u0432",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "appointment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "\u041d\u0435\u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0438\u0439: \u043f\u043e\u043b\u0435 `version` \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 \u0437 \u0446\u0438\u043c \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u043c. \u042f\u043a\u0449\u043e \u0439\u043e\u0433\u043e \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e, \u0430 \u0440\u0435\u0441\u0443\u0440\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`: \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0439\u043e\u0433\u043e.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/InvalidStatusTransitionProblem"
+                    },
+                    "412": {
+                        "description": "\u0414\u0430\u043d\u0456 \u0432\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0435\u043a\u0440\u0430\u043d \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437. (`code`: `version_mismatch`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "409": {
+                        "$ref": "#/components/responses/ConflictHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "428": {
+                        "description": "\u041f\u043e\u0442\u0440\u0456\u0431\u043d\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u0440\u0435\u0441\u0443\u0440\u0441\u0443. \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a If-Match \u043d\u0435 \u0447\u0438\u0441\u043b\u043e (`code`: `precondition_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/appointments/{appointment}/reschedule": {
+            "post": {
+                "operationId": "v1.appointments.reschedule",
+                "description": "\u041d\u043e\u0432\u0438\u0439 \u0447\u0430\u0441 \u0434\u043b\u044f `pending` \u0447\u0438 `confirmed` \u2014 \u0442\u043e\u0439 \u0441\u0430\u043c\u0438\u0439 \u0437\u0430\u043f\u0438\u0441 (\u0437 \u0432\u043b\u0430\u0441\u043d\u0438\u043c \u0441\u0442\u0430\u0440\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0432\u0456\u043d \u043d\u0435 \u043a\u043e\u043d\u0444\u043b\u0456\u043a\u0442\u0443\u0454). \u041c\u043e\u0436\u043d\u0430\n\u0437\u0430\u0440\u0430\u0437\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u0442\u0438 \u043c\u0430\u0439\u0441\u0442\u0440\u0430 (`staff_id`, \u043b\u0438\u0448\u0435 \u0432\u043b\u0430\u0441\u043d\u0438\u043a) \u0456 \u043f\u043e\u0441\u043b\u0443\u0433\u0438 (`service_id` + `addon_ids`): \u0442\u043e\u0434\u0456 \u0442\u0440\u0438\u0432\u0430\u043b\u0456\u0441\u0442\u044c \u0456\n\u0446\u0456\u043d\u0430 \u2014 \u044f\u043a \u0443 \u043d\u043e\u0432\u043e\u0433\u043e \u0432\u0438\u0431\u043e\u0440\u0443 \u0432 \u0446\u044c\u043e\u0433\u043e \u043c\u0430\u0439\u0441\u0442\u0440\u0430, \u0456\u043d\u0430\u043a\u0448\u0435 \u043b\u0438\u0448\u0430\u044e\u0442\u044c\u0441\u044f \u044f\u043a \u0431\u0443\u043b\u0438. \u0427\u0430\u0441 \u043f\u043e\u0437\u0430 \u0433\u0440\u0430\u0444\u0456\u043a\u043e\u043c \u2014 422\n`outside_hours_confirmation_required`, \u0434\u043e\u043a\u0438 \u043d\u0435 \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e `outside_hours: true`; \u043f\u0435\u0440\u0435\u0442\u0438\u043d \u0437 \u0456\u043d\u0448\u0438\u043c \u0437\u0430\u043f\u0438\u0441\u043e\u043c \u2014 409\n`slot_taken` \u0437 `alternatives`.",
+                "summary": "\u041f\u0435\u0440\u0435\u043d\u0435\u0441\u0442\u0438 \u0437\u0430\u043f\u0438\u0441",
+                "tags": [
+                    "Appointments"
+                ],
+                "parameters": [
+                    {
+                        "name": "appointment",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "description": "\u041d\u0435\u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0438\u0439: \u043f\u043e\u043b\u0435 `version` \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 \u0437 \u0446\u0438\u043c \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u043c. \u042f\u043a\u0449\u043e \u0439\u043e\u0433\u043e \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u043e, \u0430 \u0440\u0435\u0441\u0443\u0440\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`: \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0439\u043e\u0433\u043e.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/RescheduleAppointmentRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AppointmentResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AppointmentResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "\u0426\u0435\u0439 \u0447\u0430\u0441 \u0443\u0436\u0435 \u0437\u0430\u0439\u043d\u044f\u0442\u043e. / \u041a\u043e\u043d\u0444\u043b\u0456\u043a\u0442 \u0434\u0430\u043d\u0438\u0445. (`code`: `slot_taken`, `conflict`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "422": {
+                        "description": "\u0417\u0430\u043f\u0438\u0441 \u043f\u043e\u0437\u0430 \u0433\u0440\u0430\u0444\u0456\u043a\u043e\u043c \u043f\u043e\u0442\u0440\u0435\u0431\u0443\u0454 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f. / \u0414\u0456\u044e \u043d\u0435 \u043c\u043e\u0436\u043d\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u0442\u0438 \u0456\u0437 \u0437\u0430\u043f\u0438\u0441\u043e\u043c \u0443 \u0446\u044c\u043e\u043c\u0443 \u0441\u0442\u0430\u0442\u0443\u0441\u0456. / \u041f\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u0432\u0432\u0435\u0434\u0435\u043d\u0456 \u0434\u0430\u043d\u0456. (`code`: `outside_hours_confirmation_required`, `invalid_status_transition`, `validation_failed`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "\u0414\u0430\u043d\u0456 \u0432\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0435\u043a\u0440\u0430\u043d \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437. (`code`: `version_mismatch`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "428": {
+                        "description": "\u041f\u043e\u0442\u0440\u0456\u0431\u043d\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u0440\u0435\u0441\u0443\u0440\u0441\u0443. \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a If-Match \u043d\u0435 \u0447\u0438\u0441\u043b\u043e (`code`: `precondition_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
             }
         },
         "/v1/auth/token": {
@@ -3361,6 +4456,20 @@
             }
         },
         "schemas": {
+            "ActorKind": {
+                "type": "string",
+                "description": "\u0425\u0442\u043e \u0432\u0438\u043a\u043e\u043d\u0430\u0432 \u0434\u0456\u044e \u2014 \u0434\u043b\u044f \u0436\u0443\u0440\u043d\u0430\u043b\u0456\u0432 \u0456 \u043f\u043e\u043b\u0456\u0432 \u00ab\u043a\u0438\u043c\u00bb (\u0433\u043b\u043e\u0441\u0430\u0440\u0456\u0439, \u0430\u0440\u0445. 1.4): action_log.actor_type, appointment_events.actor_type, appointments.created_by_type \u0456 cancelled_by. \u041f\u0435\u0440\u0435\u043b\u0456\u043a \u0437\u0431\u0456\u0433\u0430\u0454\u0442\u044c\u0441\u044f \u0437 CHECK-\u043e\u0431\u043c\u0435\u0436\u0435\u043d\u043d\u044f\u043c\u0438 \u0446\u0438\u0445 \u043a\u043e\u043b\u043e\u043d\u043e\u043a (\u0442\u0435\u0441\u0442 \u0437\u0432\u0456\u0440\u044f\u0454 \u0457\u0445). \u041d\u0435 \u043f\u043b\u0443\u0442\u0430\u0442\u0438 \u0437 App\\Platform\\Tenancy\\ActorType: \u0442\u043e\u0439 \u043e\u043f\u0438\u0441\u0443\u0454, \u0432\u0456\u0434 \u0447\u0438\u0439\u043e\u0433\u043e \u0456\u043c\u0435\u043d\u0456 \u0432\u0438\u043a\u043e\u043d\u0443\u0454\u0442\u044c\u0441\u044f \u0437\u0430\u043f\u0438\u0442 \u0443 \u043a\u043e\u043d\u0442\u0435\u043a\u0441\u0442\u0456 \u0442\u0435\u043d\u0430\u043d\u0442\u0430.\n| |\n|---|\n| `staff` <br/> \u041c\u0430\u0439\u0441\u0442\u0435\u0440 \u0430\u0431\u043e \u0432\u043b\u0430\u0441\u043d\u0438\u043a \u0447\u0435\u0440\u0435\u0437 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u0447\u0438 \u0430\u0434\u043c\u0456\u043d\u043a\u0443. |\n| `master_agent` <br/> \u0413\u043e\u043b\u043e\u0441\u043e\u0432\u0438\u0439 \u0430\u0433\u0435\u043d\u0442 \u043c\u0430\u0439\u0441\u0442\u0440\u0430 (\u043f\u043b\u0430\u043d, \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u0438\u0439 \u043c\u0430\u0439\u0441\u0442\u0440\u043e\u043c). |\n| `client_agent` <br/> \u041a\u043b\u0456\u0454\u043d\u0442\u0441\u044c\u043a\u0438\u0439 \u0430\u0433\u0435\u043d\u0442 \u0443 \u043c\u0435\u0441\u0435\u043d\u0434\u0436\u0435\u0440\u0430\u0445. |\n| `client_web` <br/> \u041a\u043b\u0456\u0454\u043d\u0442 \u043d\u0430 \u0432\u0435\u0431-\u0441\u0442\u043e\u0440\u0456\u043d\u0446\u0456 \u0437\u0430\u043f\u0438\u0441\u0443 \u0430\u0431\u043e \u0437\u0430 \u043f\u043e\u0441\u0438\u043b\u0430\u043d\u043d\u044f\u043c \u043a\u0435\u0440\u0443\u0432\u0430\u043d\u043d\u044f \u0437\u0430\u043f\u0438\u0441\u043e\u043c. |\n| `client_tg_app` <br/> \u041a\u043b\u0456\u0454\u043d\u0442 \u0443 Telegram Mini App. |\n| `system` <br/> \u0421\u0438\u0441\u0442\u0435\u043c\u0430: \u043f\u043b\u0430\u043d\u0443\u0432\u0430\u043b\u044c\u043d\u0438\u043a, \u0437\u0430\u0434\u0430\u0447\u0456 \u0447\u0435\u0440\u0433\u0438. |\n| `ops` <br/> \u041e\u043f\u0435\u0440\u0430\u0442\u043e\u0440 \u0447\u0435\u0440\u0435\u0437 \u043a\u043e\u043d\u0441\u043e\u043b\u044c\u043d\u0456 \u043a\u043e\u043c\u0430\u043d\u0434\u0438. |",
+                "enum": [
+                    "staff",
+                    "master_agent",
+                    "client_agent",
+                    "client_web",
+                    "client_tg_app",
+                    "system",
+                    "ops"
+                ],
+                "title": "ActorKind"
+            },
             "AddressPrecision": {
                 "type": "string",
                 "description": "\u042f\u043a \u043f\u043e\u043a\u0430\u0437\u0443\u0432\u0430\u0442\u0438 \u0430\u0434\u0440\u0435\u0441\u0443 \u043c\u0430\u0439\u0441\u0442\u0440\u0430 (\u0430\u0440\u0445. 4.2, 4.11): \u0442\u043e\u0447\u043d\u043e \u0447\u0438 \u043b\u0438\u0448\u0435 \u0440\u0430\u0439\u043e\u043d.\n",
@@ -3369,6 +4478,20 @@
                     "district"
                 ],
                 "title": "AddressPrecision"
+            },
+            "AppointmentDecisionRequest": {
+                "type": "object",
+                "description": "POST /api/v1/appointments/{id}/{confirm|decline} (\u0430\u0440\u0445. 7.4; \u0437\u0430\u0434\u0430\u0447\u0430 1.2.5).",
+                "properties": {
+                    "notify_client": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "\u00ab\u041f\u043e\u0432\u0456\u0434\u043e\u043c\u0438\u0442\u0438 \u043a\u043b\u0456\u0454\u043d\u0442\u0430\u00bb \u043f\u0440\u043e \u0440\u0456\u0448\u0435\u043d\u043d\u044f (\u0437\u0431\u0435\u0440\u0456\u0433\u0430\u0454\u0442\u044c\u0441\u044f; \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u043b\u0435\u043d\u043d\u044f \u2014 \u0437 \u0435\u0442\u0430\u043f\u0443 2)."
+                    }
+                },
+                "title": "AppointmentDecisionRequest"
             },
             "AppointmentResource": {
                 "type": "object",
@@ -3434,8 +4557,34 @@
                     },
                     "items": {
                         "type": "array",
+                        "description": "\u041f\u043e\u0437\u0438\u0446\u0456\u0457 \u0437\u0430\u043f\u0438\u0441\u0443 \u0437\u0430 \u043f\u043e\u0440\u044f\u0434\u043a\u043e\u043c: \u043e\u0441\u043d\u043e\u0432\u043d\u0430 \u043f\u043e\u0441\u043b\u0443\u0433\u0430 \u0447\u0438 \u043a\u043e\u043c\u0431\u043e, \u0434\u0430\u043b\u0456 \u0434\u043e\u0434\u0430\u0442\u043a\u043e\u0432\u0456 \u2014 \u0437\u043d\u0456\u043c\u043e\u043a \u043d\u0430 \u043c\u043e\u043c\u0435\u043d\u0442 \u0437\u0430\u043f\u0438\u0441\u0443.",
                         "items": {
-                            "type": "string"
+                            "type": "object",
+                            "properties": {
+                                "service_id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "kind": {
+                                    "$ref": "#/components/schemas/ServiceKind"
+                                },
+                                "duration_min": {
+                                    "type": "integer"
+                                },
+                                "price_amount": {
+                                    "type": "integer",
+                                    "description": "\u0426\u0456\u043d\u0430 \u0432 \u043a\u043e\u043f\u0456\u0439\u043a\u0430\u0445."
+                                }
+                            },
+                            "required": [
+                                "service_id",
+                                "name",
+                                "kind",
+                                "duration_min",
+                                "price_amount"
+                            ]
                         }
                     },
                     "total_duration_min": {
@@ -3467,6 +4616,59 @@
                             "null"
                         ]
                     },
+                    "outside_hours": {
+                        "type": "boolean",
+                        "description": "\u0417\u0430\u043f\u0438\u0441 \u043f\u043e\u0441\u0442\u0430\u0432\u043b\u0435\u043d\u043e \u043f\u043e\u0437\u0430 \u0433\u0440\u0430\u0444\u0456\u043a\u043e\u043c \u043c\u0430\u0439\u0441\u0442\u0440\u0430 (\u0437 \u044f\u0432\u043d\u0438\u043c \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f\u043c)."
+                    },
+                    "referral_src": {
+                        "anyOf": [
+                            {
+                                "description": "\u041c\u0456\u0442\u043a\u0430 \u043f\u043e\u0441\u0438\u043b\u0430\u043d\u043d\u044f, \u0437 \u044f\u043a\u043e\u0433\u043e \u043f\u0440\u0438\u0439\u0448\u043e\u0432 \u043a\u043b\u0456\u0454\u043d\u0442 (`link`, `qr`, `ig`, `tg`), \u0430\u0431\u043e `null`.",
+                                "$ref": "#/components/schemas/ReferralSource"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "confirmed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "\u041a\u043e\u043b\u0438 \u0437\u0430\u043f\u0438\u0441 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043e."
+                    },
+                    "cancelled_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "\u041a\u043e\u043b\u0438 \u0437\u0430\u043f\u0438\u0441 \u0441\u043a\u0430\u0441\u043e\u0432\u0430\u043d\u043e."
+                    },
+                    "cancelled_by": {
+                        "anyOf": [
+                            {
+                                "description": "\u0425\u0442\u043e \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0432: `staff`, `client_web`, `master_agent`\u2026\n| |\n|---|\n| `staff` <br/> \u041c\u0430\u0439\u0441\u0442\u0435\u0440 \u0430\u0431\u043e \u0432\u043b\u0430\u0441\u043d\u0438\u043a \u0447\u0435\u0440\u0435\u0437 \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u0447\u0438 \u0430\u0434\u043c\u0456\u043d\u043a\u0443. |\n| `master_agent` <br/> \u0413\u043e\u043b\u043e\u0441\u043e\u0432\u0438\u0439 \u0430\u0433\u0435\u043d\u0442 \u043c\u0430\u0439\u0441\u0442\u0440\u0430 (\u043f\u043b\u0430\u043d, \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u0438\u0439 \u043c\u0430\u0439\u0441\u0442\u0440\u043e\u043c). |\n| `client_agent` <br/> \u041a\u043b\u0456\u0454\u043d\u0442\u0441\u044c\u043a\u0438\u0439 \u0430\u0433\u0435\u043d\u0442 \u0443 \u043c\u0435\u0441\u0435\u043d\u0434\u0436\u0435\u0440\u0430\u0445. |\n| `client_web` <br/> \u041a\u043b\u0456\u0454\u043d\u0442 \u043d\u0430 \u0432\u0435\u0431-\u0441\u0442\u043e\u0440\u0456\u043d\u0446\u0456 \u0437\u0430\u043f\u0438\u0441\u0443 \u0430\u0431\u043e \u0437\u0430 \u043f\u043e\u0441\u0438\u043b\u0430\u043d\u043d\u044f\u043c \u043a\u0435\u0440\u0443\u0432\u0430\u043d\u043d\u044f \u0437\u0430\u043f\u0438\u0441\u043e\u043c. |\n| `client_tg_app` <br/> \u041a\u043b\u0456\u0454\u043d\u0442 \u0443 Telegram Mini App. |\n| `system` <br/> \u0421\u0438\u0441\u0442\u0435\u043c\u0430: \u043f\u043b\u0430\u043d\u0443\u0432\u0430\u043b\u044c\u043d\u0438\u043a, \u0437\u0430\u0434\u0430\u0447\u0456 \u0447\u0435\u0440\u0433\u0438. |\n| `ops` <br/> \u041e\u043f\u0435\u0440\u0430\u0442\u043e\u0440 \u0447\u0435\u0440\u0435\u0437 \u043a\u043e\u043d\u0441\u043e\u043b\u044c\u043d\u0456 \u043a\u043e\u043c\u0430\u043d\u0434\u0438. |",
+                                "$ref": "#/components/schemas/ActorKind"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
+                    "cancel_reason": {
+                        "anyOf": [
+                            {
+                                "description": "\u041f\u0440\u0438\u0447\u0438\u043d\u0430 \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u043d\u043d\u044f: `client_cancelled`, `master_unavailable`, `other`, `undo`.\n| |\n|---|\n| `client_cancelled` <br/> \u041a\u043b\u0456\u0454\u043d\u0442 \u043f\u043e\u043f\u0440\u043e\u0441\u0438\u0432 \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438 (\u0430\u0431\u043e \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0432 \u0441\u0430\u043c \u0437\u0430 \u043f\u043e\u0441\u0438\u043b\u0430\u043d\u043d\u044f\u043c). |\n| `master_unavailable` <br/> \u041c\u0430\u0439\u0441\u0442\u0435\u0440 \u043d\u0435 \u043c\u043e\u0436\u0435 (\u0437\u0430\u0445\u0432\u043e\u0440\u0456\u0432, \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f \u043f\u043b\u0430\u043d\u0438). |\n| `other` <br/>  |\n| `undo` <br/> \u0412\u0456\u0434\u043a\u0430\u0442 \u0437\u0430\u043f\u0438\u0441\u0443, \u0441\u0442\u0432\u043e\u0440\u0435\u043d\u043e\u0433\u043e \u043f\u043b\u0430\u043d\u043e\u043c \u0430\u0433\u0435\u043d\u0442\u0430 (\u0430\u0440\u0445. 8.5.6). |",
+                                "$ref": "#/components/schemas/CancelReason"
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ]
+                    },
                     "version": {
                         "type": "integer",
                         "description": "\u0412\u0435\u0440\u0441\u0456\u044f \u0434\u043b\u044f `If-Match` \u0443 \u0437\u043c\u0456\u043d\u0430\u0445 \u0437\u0430\u043f\u0438\u0441\u0443 (\u0430\u0440\u0445. 7.1)."
@@ -3490,6 +4692,12 @@
                     "currency",
                     "client_comment",
                     "staff_note",
+                    "outside_hours",
+                    "referral_src",
+                    "confirmed_at",
+                    "cancelled_at",
+                    "cancelled_by",
+                    "cancel_reason",
                     "version"
                 ],
                 "title": "AppointmentResource"
@@ -3511,7 +4719,7 @@
             },
             "AppointmentStatus": {
                 "type": "string",
-                "description": "\u0421\u0442\u0430\u0442\u0443\u0441 \u0437\u0430\u043f\u0438\u0441\u0443 (\u0430\u0440\u0445. 4.6). \u0421\u043b\u043e\u0442 \u0437\u0430\u0439\u043c\u0430\u044e\u0442\u044c pending \u0456 confirmed (EXCLUDE appointments_no_overlap).\n",
+                "description": "\u0421\u0442\u0430\u0442\u0443\u0441 \u0437\u0430\u043f\u0438\u0441\u0443 (\u0430\u0440\u0445. 4.6). \u0421\u043b\u043e\u0442 \u0437\u0430\u0439\u043c\u0430\u044e\u0442\u044c pending \u0456 confirmed (EXCLUDE appointments_no_overlap). \u041f\u0435\u0440\u0435\u0445\u043e\u0434\u0438 (canBecome): pending \u2192 confirmed | declined | cancelled; confirmed \u2192 completed | no_show | cancelled. \u041f\u043e\u0432\u0435\u0440\u043d\u0435\u043d\u043d\u044f cancelled \u2192 \u043f\u043e\u043f\u0435\u0440\u0435\u0434\u043d\u0456\u0439 \u0441\u0442\u0430\u0442\u0443\u0441 \u2014 \u043d\u0435 \u043f\u0435\u0440\u0435\u0445\u0456\u0434, \u0430 \u0432\u0456\u0434\u043a\u0430\u0442: \u043b\u0438\u0448\u0435 RestoreAppointment (\u0430\u0440\u0445. 4.6, 8.5.6).\n",
                 "enum": [
                     "pending",
                     "confirmed",
@@ -3924,6 +5132,44 @@
                 ],
                 "title": "CalendarResource"
             },
+            "CancelAppointmentRequest": {
+                "type": "object",
+                "description": "POST /api/v1/appointments/{id}/cancel (\u0430\u0440\u0445. 7.4, 8.5.3; \u0437\u0430\u0434\u0430\u0447\u0430 1.2.5).",
+                "properties": {
+                    "reason": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u041f\u0440\u0438\u0447\u0438\u043d\u0430: `client_cancelled`, `master_unavailable` \u0430\u0431\u043e `other` (\u0437\u0430 \u0437\u0430\u043c\u043e\u0432\u0447\u0443\u0432\u0430\u043d\u043d\u044f\u043c).",
+                        "enum": [
+                            "client_cancelled",
+                            "master_unavailable",
+                            "other",
+                            null
+                        ]
+                    },
+                    "notify_client": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "\u00ab\u041f\u043e\u0432\u0456\u0434\u043e\u043c\u0438\u0442\u0438 \u043a\u043b\u0456\u0454\u043d\u0442\u0430\u00bb (\u0437\u0431\u0435\u0440\u0456\u0433\u0430\u0454\u0442\u044c\u0441\u044f; \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u043b\u0435\u043d\u043d\u044f \u2014 \u0437 \u0435\u0442\u0430\u043f\u0443 2)."
+                    }
+                },
+                "title": "CancelAppointmentRequest"
+            },
+            "CancelReason": {
+                "type": "string",
+                "description": "\u041f\u0440\u0438\u0447\u0438\u043d\u0430 \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u043d\u043d\u044f \u0437\u0430\u043f\u0438\u0441\u0443 (appointments.cancel_reason, \u0430\u0440\u0445. 4.6, 8.5.3 propose_cancel). undo \u2014 \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u043d\u043d\u044f \u044f\u043a \u0437\u0432\u043e\u0440\u043e\u0442\u043d\u0430 \u0434\u0456\u044f \u043f\u043b\u0430\u043d\u0443 \u0432\u0456\u0434\u043a\u0430\u0442\u0443 (\u0430\u0440\u0445. 8.5.6); \u0437 API \u043c\u0430\u0439\u0441\u0442\u0440\u0430 \u0457\u0457 \u043d\u0435 \u043f\u0435\u0440\u0435\u0434\u0430\u0442\u0438.\n| |\n|---|\n| `client_cancelled` <br/> \u041a\u043b\u0456\u0454\u043d\u0442 \u043f\u043e\u043f\u0440\u043e\u0441\u0438\u0432 \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0442\u0438 (\u0430\u0431\u043e \u0441\u043a\u0430\u0441\u0443\u0432\u0430\u0432 \u0441\u0430\u043c \u0437\u0430 \u043f\u043e\u0441\u0438\u043b\u0430\u043d\u043d\u044f\u043c). |\n| `master_unavailable` <br/> \u041c\u0430\u0439\u0441\u0442\u0435\u0440 \u043d\u0435 \u043c\u043e\u0436\u0435 (\u0437\u0430\u0445\u0432\u043e\u0440\u0456\u0432, \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f \u043f\u043b\u0430\u043d\u0438). |\n| `other` <br/>  |\n| `undo` <br/> \u0412\u0456\u0434\u043a\u0430\u0442 \u0437\u0430\u043f\u0438\u0441\u0443, \u0441\u0442\u0432\u043e\u0440\u0435\u043d\u043e\u0433\u043e \u043f\u043b\u0430\u043d\u043e\u043c \u0430\u0433\u0435\u043d\u0442\u0430 (\u0430\u0440\u0445. 8.5.6). |",
+                "enum": [
+                    "client_cancelled",
+                    "master_unavailable",
+                    "other",
+                    "undo"
+                ],
+                "title": "CancelReason"
+            },
             "CatalogCategoryResource": {
                 "type": "object",
                 "properties": {
@@ -4100,6 +5346,22 @@
                 ],
                 "title": "ComboItemsRequest"
             },
+            "CompleteAppointmentRequest": {
+                "type": "object",
+                "description": "POST /api/v1/appointments/{id}/complete (\u0430\u0440\u0445. 7.4; \u0437\u0430\u0434\u0430\u0447\u0430 1.2.5).",
+                "properties": {
+                    "final_price_amount": {
+                        "type": [
+                            "integer",
+                            "null"
+                        ],
+                        "description": "\u0424\u0430\u043a\u0442\u0438\u0447\u043d\u0430 \u0441\u0443\u043c\u0430 \u0432 \u043a\u043e\u043f\u0456\u0439\u043a\u0430\u0445; \u0431\u0435\u0437 \u043d\u0435\u0457 \u2014 \u0441\u0443\u043c\u0430 \u0437\u0430\u043f\u0438\u0441\u0443.",
+                        "minimum": 0,
+                        "maximum": 100000000
+                    }
+                },
+                "title": "CompleteAppointmentRequest"
+            },
             "ConfirmationMode": {
                 "type": "string",
                 "description": "\u041f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f \u0437\u0430\u043f\u0438\u0441\u0443 (\u0430\u0440\u0445. 4.4, 6.5): \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u043d\u043e (confirmed) \u0430\u0431\u043e \u043c\u0430\u0439\u0441\u0442\u0440\u043e\u043c (pending).\n",
@@ -4148,6 +5410,97 @@
                     "privacy_url"
                 ],
                 "title": "ConsentResource"
+            },
+            "CreateAppointmentRequest": {
+                "type": "object",
+                "description": "POST /api/v1/appointments (\u0430\u0440\u0445. 7.4; \u0437\u0430\u0434\u0430\u0447\u0430 1.2.5): \u0437\u0430\u043f\u0438\u0441 \u043c\u0430\u0439\u0441\u0442\u0440\u043e\u043c. \u041a\u043b\u0456\u0454\u043d\u0442 \u2014 `client_id` \u043d\u0430\u044f\u0432\u043d\u043e\u0433\u043e \u0430\u0431\u043e `client`\n\u0437 \u0456\u043c\u0435\u043d\u0435\u043c \u0456 (\u043d\u0435\u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u043e) \u0443\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0438\u043c \u043c\u043e\u0431\u0456\u043b\u044c\u043d\u0438\u043c \u0442\u0435\u043b\u0435\u0444\u043e\u043d\u043e\u043c; \u043e\u0434\u043d\u0435 \u0437 \u0434\u0432\u043e\u0445.",
+                "properties": {
+                    "client_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "\u041d\u0430\u044f\u0432\u043d\u0438\u0439 \u043a\u043b\u0456\u0454\u043d\u0442 \u0442\u0435\u043d\u0430\u043d\u0442\u0430. \u0410\u0431\u043e \u0432\u0456\u043d, \u0430\u0431\u043e `client`."
+                    },
+                    "client": {
+                        "type": "object",
+                        "description": "\u041d\u043e\u0432\u0438\u0439 \u043a\u043b\u0456\u0454\u043d\u0442: \u0456\u043c'\u044f \u0456, \u044f\u043a\u0449\u043e \u0432\u0456\u0434\u043e\u043c\u043e, \u0442\u0435\u043b\u0435\u0444\u043e\u043d (\u0437\u0430 \u0442\u0435\u043b\u0435\u0444\u043e\u043d\u043e\u043c \u0441\u0435\u0440\u0432\u0435\u0440 \u0437\u043d\u0430\u0439\u0434\u0435 \u043d\u0430\u044f\u0432\u043d\u043e\u0433\u043e \u043a\u043b\u0456\u0454\u043d\u0442\u0430).",
+                        "properties": {
+                            "name": {
+                                "type": "string",
+                                "description": "\u0406\u043c'\u044f, \u044f\u043a \u0439\u043e\u0433\u043e \u0437\u0430\u043f\u0438\u0441\u0443\u0454 \u043c\u0430\u0439\u0441\u0442\u0435\u0440, \u0434\u043e 100 \u0441\u0438\u043c\u0432\u043e\u043b\u0456\u0432.",
+                                "pattern": "^[^\\p{C}]{1,100}$"
+                            },
+                            "phone": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ],
+                                "description": "\u0423\u043a\u0440\u0430\u0457\u043d\u0441\u044c\u043a\u0438\u0439 \u043c\u043e\u0431\u0456\u043b\u044c\u043d\u0438\u0439, \u043d\u0430\u043f\u0440\u0438\u043a\u043b\u0430\u0434 `+380671234567` \u0430\u0431\u043e `067 123 45 67`.",
+                                "maxLength": 32
+                            }
+                        }
+                    },
+                    "service_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "\u041e\u0441\u043d\u043e\u0432\u043d\u0430 \u043f\u043e\u0441\u043b\u0443\u0433\u0430 \u0447\u0438 \u043a\u043e\u043c\u0431\u043e."
+                    },
+                    "addon_ids": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "\u0414\u043e\u0434\u0430\u0442\u043a\u043e\u0432\u0456 \u043f\u043e\u0441\u043b\u0443\u0433\u0438 \u0434\u043e \u043d\u0435\u0457, \u0434\u043e 10, \u0431\u0435\u0437 \u043f\u043e\u0432\u0442\u043e\u0440\u0456\u0432.",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "maxItems": 10,
+                        "uniqueItems": true
+                    },
+                    "staff_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "\u041c\u0430\u0439\u0441\u0442\u0435\u0440. \u0411\u0435\u0437 \u043d\u044c\u043e\u0433\u043e \u2014 \u0441\u0430\u043c \u0443\u0447\u0430\u0441\u043d\u0438\u043a; \u043c\u0430\u0439\u0441\u0442\u0435\u0440 \u0441\u0442\u0443\u0434\u0456\u0457 \u0437\u0430\u043f\u0438\u0441\u0443\u0454 \u043b\u0438\u0448\u0435 \u0434\u043e \u0441\u0435\u0431\u0435."
+                    },
+                    "start": {
+                        "type": "string",
+                        "description": "\u041f\u043e\u0447\u0430\u0442\u043e\u043a, ISO 8601 \u0437 \u0431\u0443\u0434\u044c-\u044f\u043a\u0438\u043c \u0437\u0441\u0443\u0432\u043e\u043c; \u0431\u0443\u0434\u044c-\u044f\u043a\u0438\u0439 \u0447\u0430\u0441 (\u0441\u0456\u0442\u043a\u0430 \u0432\u0456\u043a\u043e\u043d \u0434\u043b\u044f \u043c\u0430\u0439\u0441\u0442\u0440\u0430 \u043d\u0435 \u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0430).",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:?\\d{2})$"
+                    },
+                    "outside_hours": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "\u041f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f \u0437\u0430\u043f\u0438\u0441\u0443 \u043f\u043e\u0437\u0430 \u0433\u0440\u0430\u0444\u0456\u043a\u043e\u043c: \u0431\u0435\u0437 \u043d\u044c\u043e\u0433\u043e \u0442\u0430\u043a\u0438\u0439 \u0437\u0430\u043f\u0438\u0441 \u0434\u0430\u0454 422 `outside_hours_confirmation_required`."
+                    },
+                    "notify_client": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "\u00ab\u041f\u043e\u0432\u0456\u0434\u043e\u043c\u0438\u0442\u0438 \u043a\u043b\u0456\u0454\u043d\u0442\u0430\u00bb. \u0417\u0431\u0435\u0440\u0456\u0433\u0430\u0454\u0442\u044c\u0441\u044f \u0432 \u0456\u0441\u0442\u043e\u0440\u0456\u0457 \u0437\u0430\u043f\u0438\u0441\u0443; \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u043b\u0435\u043d\u043d\u044f \u043f\u0456\u0434\u0435, \u043a\u043e\u043b\u0438 \u0437'\u044f\u0432\u043b\u044f\u0442\u044c\u0441\u044f \u043a\u0430\u043d\u0430\u043b\u0438 (\u0435\u0442\u0430\u043f 2)."
+                    },
+                    "staff_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u041d\u043e\u0442\u0430\u0442\u043a\u0430 \u043c\u0430\u0439\u0441\u0442\u0440\u0430 \u0434\u043e \u0437\u0430\u043f\u0438\u0441\u0443.",
+                        "maxLength": 1000
+                    }
+                },
+                "required": [
+                    "service_id",
+                    "start"
+                ],
+                "title": "CreateAppointmentRequest"
             },
             "CreateBookingRulesPeriodRequest": {
                 "type": "object",
@@ -4889,6 +6242,75 @@
                 ],
                 "title": "PublicBookingResource"
             },
+            "ReferralSource": {
+                "type": "string",
+                "description": "\u041c\u0456\u0442\u043a\u0430 src \u043f\u043e\u0441\u0438\u043b\u0430\u043d\u043d\u044f \u043d\u0430 \u0441\u0442\u043e\u0440\u0456\u043d\u043a\u0443 \u0437\u0430\u043f\u0438\u0441\u0443 (appointments.referral_src, \u0430\u0440\u0445. 4.6, 7.4 \u00ab\u041f\u043e\u0434\u0456\u043b\u0438\u0442\u0438\u0441\u044c\u00bb).\n",
+                "enum": [
+                    "qr",
+                    "ig",
+                    "link",
+                    "tg"
+                ],
+                "title": "ReferralSource"
+            },
+            "RescheduleAppointmentRequest": {
+                "type": "object",
+                "description": "POST /api/v1/appointments/{id}/reschedule (\u0430\u0440\u0445. 7.4; \u0437\u0430\u0434\u0430\u0447\u0430 1.2.5): \u043d\u043e\u0432\u0438\u0439 \u0447\u0430\u0441, \u0437\u0430 \u043f\u043e\u0442\u0440\u0435\u0431\u0438 \u2014 \u0456\u043d\u0448\u0438\u0439 \u043c\u0430\u0439\u0441\u0442\u0435\u0440 \u0456 \u043f\u043e\u0441\u043b\u0443\u0433\u0438.",
+                "properties": {
+                    "start": {
+                        "type": "string",
+                        "description": "\u041d\u043e\u0432\u0438\u0439 \u043f\u043e\u0447\u0430\u0442\u043e\u043a, ISO 8601 \u0437 \u0431\u0443\u0434\u044c-\u044f\u043a\u0438\u043c \u0437\u0441\u0443\u0432\u043e\u043c.",
+                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?(Z|[+-]\\d{2}:?\\d{2})$"
+                    },
+                    "staff_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "\u0406\u043d\u0448\u0438\u0439 \u043c\u0430\u0439\u0441\u0442\u0435\u0440 (\u043b\u0438\u0448\u0435 \u0432\u043b\u0430\u0441\u043d\u0438\u043a). \u0411\u0435\u0437 \u043d\u044c\u043e\u0433\u043e \u2014 \u0442\u043e\u0439 \u0441\u0430\u043c\u0438\u0439."
+                    },
+                    "service_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "uuid",
+                        "description": "\u0406\u043d\u0448\u0430 \u043e\u0441\u043d\u043e\u0432\u043d\u0430 \u043f\u043e\u0441\u043b\u0443\u0433\u0430 \u0447\u0438 \u043a\u043e\u043c\u0431\u043e; \u0440\u0430\u0437\u043e\u043c \u0437 \u043d\u0435\u044e \u2014 `addon_ids`. \u0411\u0435\u0437 \u043d\u0435\u0457 \u043f\u043e\u0441\u043b\u0443\u0433\u0438 \u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u044e\u0442\u044c\u0441\u044f."
+                    },
+                    "addon_ids": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "\u0414\u043e\u0434\u0430\u0442\u043a\u043e\u0432\u0456 \u043f\u043e\u0441\u043b\u0443\u0433\u0438 \u0434\u043e `service_id`, \u0434\u043e 10.",
+                        "items": {
+                            "type": "string",
+                            "format": "uuid"
+                        },
+                        "maxItems": 10,
+                        "uniqueItems": true
+                    },
+                    "outside_hours": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "\u041f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f \u0447\u0430\u0441\u0443 \u043f\u043e\u0437\u0430 \u0433\u0440\u0430\u0444\u0456\u043a\u043e\u043c \u043c\u0430\u0439\u0441\u0442\u0440\u0430."
+                    },
+                    "notify_client": {
+                        "type": [
+                            "boolean",
+                            "null"
+                        ],
+                        "description": "\u00ab\u041f\u043e\u0432\u0456\u0434\u043e\u043c\u0438\u0442\u0438 \u043a\u043b\u0456\u0454\u043d\u0442\u0430\u00bb (\u0437\u0431\u0435\u0440\u0456\u0433\u0430\u0454\u0442\u044c\u0441\u044f; \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u043b\u0435\u043d\u043d\u044f \u2014 \u0437 \u0435\u0442\u0430\u043f\u0443 2)."
+                    }
+                },
+                "required": [
+                    "start"
+                ],
+                "title": "RescheduleAppointmentRequest"
+            },
             "ScheduleExceptionResource": {
                 "type": "object",
                 "properties": {
@@ -5555,6 +6977,27 @@
                 ],
                 "title": "TenantShareResource"
             },
+            "UpdateAppointmentRequest": {
+                "type": "object",
+                "description": "PATCH /api/v1/appointments/{id} (\u0430\u0440\u0445. 7.4; \u0437\u0430\u0434\u0430\u0447\u0430 1.2.5): \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u0456 \u043f\u043e\u043b\u044f \u0437\u043c\u0456\u043d\u044e\u044e\u0442\u044c\u0441\u044f, \u0440\u0435\u0448\u0442\u0430 \u043b\u0438\u0448\u0430\u0454\u0442\u044c\u0441\u044f.",
+                "properties": {
+                    "staff_note": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u041d\u043e\u0442\u0430\u0442\u043a\u0430 \u043c\u0430\u0439\u0441\u0442\u0440\u0430; `null` \u0447\u0438 \u043f\u043e\u0440\u043e\u0436\u043d\u0456\u0439 \u0440\u044f\u0434\u043e\u043a \u2014 \u043f\u0440\u0438\u0431\u0440\u0430\u0442\u0438.",
+                        "maxLength": 1000
+                    },
+                    "final_price_amount": {
+                        "type": "integer",
+                        "description": "\u0424\u0430\u043a\u0442\u0438\u0447\u043d\u0430 \u0441\u0443\u043c\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u043e\u0433\u043e \u0437\u0430\u043f\u0438\u0441\u0443 \u0432 \u043a\u043e\u043f\u0456\u0439\u043a\u0430\u0445 (\u043b\u0438\u0448\u0435 \u0434\u043b\u044f `completed`).",
+                        "minimum": 0,
+                        "maximum": 100000000
+                    }
+                },
+                "title": "UpdateAppointmentRequest"
+            },
             "UpdateBookingRulesPeriodRequest": {
                 "type": "object",
                 "description": "PATCH /api/v1/booking-rules/periods/{id} (\u0430\u0440\u0445. 4.4, 7.4). \u0421\u0435\u043c\u0430\u043d\u0442\u0438\u043a\u0430 PATCH: \u043f\u0435\u0440\u0435\u0434\u0430\u043d\u0456 \u043f\u043e\u043b\u044f \u0437\u043c\u0456\u043d\u044e\u044e\u0442\u044c\u0441\u044f, \u0440\u0435\u0448\u0442\u0430\n\u043b\u0438\u0448\u0430\u0454\u0442\u044c\u0441\u044f; null \u0443 \u043f\u0440\u0430\u0432\u0438\u043b\u0456 \u2014 \u00ab\u044f\u043a \u0443 \u0437\u0430\u0433\u0430\u043b\u044c\u043d\u0438\u0445 \u043f\u0440\u0430\u0432\u0438\u043b\u0430\u0445\u00bb, \u0443 date_to \u2014 \u0431\u0435\u0437\u0441\u0442\u0440\u043e\u043a\u043e\u0432\u043e.",
@@ -6046,6 +7489,36 @@
                     }
                 }
             },
+            "SlotTaken": {
+                "description": "\u0426\u0435\u0439 \u0447\u0430\u0441 \u0443\u0436\u0435 \u0437\u0430\u0439\u043d\u044f\u0442\u043e. (`code`: `slot_taken`)",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "ConflictHttpException": {
+                "description": "\u041a\u043e\u043d\u0444\u043b\u0456\u043a\u0442 \u0434\u0430\u043d\u0438\u0445. (`code`: `conflict`)",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
+            "InvalidStatusTransitionProblem": {
+                "description": "\u0414\u0456\u044e \u043d\u0435 \u043c\u043e\u0436\u043d\u0430 \u0432\u0438\u043a\u043e\u043d\u0430\u0442\u0438 \u0456\u0437 \u0437\u0430\u043f\u0438\u0441\u043e\u043c \u0443 \u0446\u044c\u043e\u043c\u0443 \u0441\u0442\u0430\u0442\u0443\u0441\u0456. (`code`: `invalid_status_transition`)",
+                "content": {
+                    "application/problem+json": {
+                        "schema": {
+                            "$ref": "#/components/schemas/ProblemDetails"
+                        }
+                    }
+                }
+            },
             "ServiceInUse": {
                 "description": "\u041f\u043e\u0441\u043b\u0443\u0433\u0430 \u0432\u0445\u043e\u0434\u0438\u0442\u044c \u0434\u043e \u043a\u043e\u043c\u0431\u043e. (`code`: `service_in_use`)",
                 "content": {
@@ -6058,16 +7531,6 @@
             },
             "ServiceUnavailableHttpException": {
                 "description": "\u0421\u0435\u0440\u0432\u0456\u0441 \u0442\u0438\u043c\u0447\u0430\u0441\u043e\u0432\u043e \u043d\u0435\u0434\u043e\u0441\u0442\u0443\u043f\u043d\u0438\u0439. (`code`: `service_unavailable`)",
-                "content": {
-                    "application/problem+json": {
-                        "schema": {
-                            "$ref": "#/components/schemas/ProblemDetails"
-                        }
-                    }
-                }
-            },
-            "SlotTaken": {
-                "description": "\u0426\u0435\u0439 \u0447\u0430\u0441 \u0443\u0436\u0435 \u0437\u0430\u0439\u043d\u044f\u0442\u043e. (`code`: `slot_taken`)",
                 "content": {
                     "application/problem+json": {
                         "schema": {

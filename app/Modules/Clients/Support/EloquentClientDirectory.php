@@ -22,4 +22,15 @@ final class EloquentClientDirectory implements ClientDirectory
 
         return $result;
     }
+
+    public function live(string $clientId): ?ClientSummary
+    {
+        $client = Client::query()
+            ->whereKey($clientId)
+            ->whereNull('merged_into_id')
+            ->whereNull('erased_at')
+            ->first(['id', 'display_name', 'phone_e164']);
+
+        return $client === null ? null : new ClientSummary($client->id, $client->display_name, $client->phone_e164);
+    }
 }

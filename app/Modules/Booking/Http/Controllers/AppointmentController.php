@@ -2,21 +2,46 @@
 
 namespace App\Modules\Booking\Http\Controllers;
 
+use App\Modules\Booking\Actions\CreateStaffAppointment;
+use App\Modules\Booking\Actions\UpdateAppointment;
+use App\Modules\Booking\Data\AppointmentActor;
+use App\Modules\Booking\Exceptions\AppointmentNotFound;
+use App\Modules\Booking\Exceptions\ConcurrentAppointmentChange;
+use App\Modules\Booking\Exceptions\OutsideWorkingHours;
+use App\Modules\Booking\Exceptions\SlotUnavailable;
+use App\Modules\Booking\Http\Problems\OutsideHoursConfirmationRequired;
+use App\Modules\Booking\Http\Problems\SlotTaken;
+use App\Modules\Booking\Http\Requests\CreateAppointmentRequest;
 use App\Modules\Booking\Http\Requests\ListAppointmentsRequest;
+use App\Modules\Booking\Http\Requests\UpdateAppointmentRequest;
 use App\Modules\Booking\Http\Resources\AppointmentPresentation;
 use App\Modules\Booking\Http\Resources\AppointmentResource;
 use App\Modules\Booking\Models\Appointment;
 use App\Modules\Clients\Contracts\ClientDirectory;
 use App\Modules\Identity\Contracts\MemberDirectory;
+use App\Modules\Identity\Data\Member;
+use App\Modules\Scheduling\Enums\SelectionField;
+use App\Modules\Scheduling\Exceptions\InvalidSelection;
 use App\Modules\Tenants\Contracts\TenantDirectory;
+use App\Modules\Tenants\Data\TenantProfile;
+use App\Platform\Audit\ActorKind;
+use App\Platform\Http\Middleware\RequireIfMatch;
+use App\Platform\Http\Problems\VersionMismatch;
+use App\Platform\Support\VersionConflict;
+use App\Platform\Tenancy\TenantDb;
 use Dedoc\Scramble\Attributes\Group;
+use Illuminate\Database\DatabaseManager;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\ValidationException;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
+use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Записи в API майстра (арх. 7.4). Маршрути працюють у транзакції тенанта токена (tenant.token): RLS показує
- * лише записи цього тенанта.
+ * лише записи цього тенанта. Майстер студії бачить і змінює лише свої записи (чужий — 404), власник — усі
+ * (правило v0, 7.12; Policies — 1.2.9). Дії зі статусом і перенесення — AppointmentActionController.
  */
 #[Group('Appointments')]
 final class AppointmentController
@@ -69,5 +94,143 @@ final class AppointmentController
         $page->through(fn (Appointment $appointment): AppointmentResource => new AppointmentResource($appointment, $presentation));
 
         return AppointmentResource::collection($page);
+    }
+
+    /**
+     * Запис.
+     *
+     * Усі дані запису, зокрема поля скасування й `version` для `If-Match`. Статус нагадування з'явиться разом із
+     * нагадуваннями (етап 2). Чужий запис для майстра студії — 404.
+     *
+     * @throws NotFoundHttpException
+     */
+    public function show(string $appointment, MemberDirectory $members, TenantDirectory $tenants, ClientDirectory $clients): AppointmentResource
+    {
+        $member = $members->current() ?? throw new AccessDeniedHttpException;
+
+        return self::resource(self::visible($member, $appointment), self::tenant($tenants, $member), $clients);
+    }
+
+    /**
+     * Створити запис.
+     *
+     * Запис майстром: на будь-який час (вікна `GET /availability` — підказка, а не обмеження), статус одразу
+     * `confirmed`. Клієнт — `client_id` або новий `client` з іменем і, за бажання, телефоном. Час поза графіком
+     * майстра — 422 `outside_hours_confirmation_required`, доки не передано `outside_hours: true`. Перетин з іншим
+     * записом майстра (з буферами) — 409 `slot_taken` з `alternatives`. Заголовок `Idempotency-Key` (UUID)
+     * обов'язковий: повтор повертає збережену відповідь. Майстер студії записує лише до себе (чужий `staff_id` — 403).
+     *
+     * @throws SlotTaken
+     * @throws OutsideHoursConfirmationRequired
+     */
+    public function store(
+        CreateAppointmentRequest $request,
+        CreateStaffAppointment $create,
+        MemberDirectory $members,
+        TenantDirectory $tenants,
+        ClientDirectory $clients,
+        DatabaseManager $db,
+    ): JsonResponse {
+        $member = $members->current() ?? throw new AccessDeniedHttpException;
+        $tenant = self::tenant($tenants, $member);
+        $staffId = $request->staffId() ?? $member->staffId;
+
+        // Майстер студії записує лише до себе (як і бачить лише свої вікна, GET /availability).
+        if (! $member->canSeeStaff($staffId)) {
+            throw new AccessDeniedHttpException;
+        }
+
+        try {
+            $created = $create->handle($db->connection(TenantDb::CONNECTION), $member->tenantId, $request->booking($staffId), self::actor($member));
+        } catch (InvalidSelection $e) {
+            throw ValidationException::withMessages([self::field($e->field) => $e->getMessage()]);
+        } catch (OutsideWorkingHours) {
+            throw new OutsideHoursConfirmationRequired;
+        } catch (SlotUnavailable $e) {
+            throw new SlotTaken($e->alternatives, $tenant->timezone);
+        }
+
+        return self::resource(self::visible($member, $created->id), $tenant, $clients)->response()->setStatusCode(201);
+    }
+
+    /**
+     * Змінити запис.
+     *
+     * Нотатка майстра (`staff_note`) і фактична сума виконаного запису (`final_price_amount`); передані поля
+     * змінюються, решта лишається. Час, майстер і послуги — `POST …/reschedule`, статус — дії запису. Заголовок
+     * `If-Match` — `version` з останньої відповіді: якщо запис тим часом змінили — 412 `version_mismatch`.
+     *
+     * @throws VersionMismatch
+     * @throws NotFoundHttpException
+     */
+    public function update(
+        string $appointment,
+        UpdateAppointmentRequest $request,
+        UpdateAppointment $update,
+        MemberDirectory $members,
+        TenantDirectory $tenants,
+        ClientDirectory $clients,
+        DatabaseManager $db,
+    ): AppointmentResource {
+        $member = $members->current() ?? throw new AccessDeniedHttpException;
+        $tenant = self::tenant($tenants, $member);
+        self::visible($member, $appointment);
+
+        try {
+            $update->handle($db->connection(TenantDb::CONNECTION), $member->tenantId, $appointment, RequireIfMatch::version($request),
+                $request->changes(), self::actor($member));
+        } catch (VersionConflict) {
+            throw new VersionMismatch;
+        } catch (AppointmentNotFound) {
+            throw new NotFoundHttpException;
+        } catch (ConcurrentAppointmentChange) {
+            throw new ConflictHttpException;
+        }
+
+        return self::resource(self::visible($member, $appointment), $tenant, $clients);
+    }
+
+    /** Актор журналів для учасника API майстра. */
+    public static function actor(Member $member): AppointmentActor
+    {
+        return new AppointmentActor(ActorKind::Staff, $member->staffId, $member->userId);
+    }
+
+    /**
+     * Запис, який учасник може бачити: свій тенант (RLS) і, для майстра студії, лише свій. Інакше 404.
+     */
+    public static function visible(Member $member, string $appointmentId): Appointment
+    {
+        $appointment = Appointment::query()->with('items')->find($appointmentId);
+
+        if ($appointment === null || ! $member->canSeeStaff($appointment->staff_id)) {
+            throw new NotFoundHttpException;
+        }
+
+        return $appointment;
+    }
+
+    public static function tenant(TenantDirectory $tenants, Member $member): TenantProfile
+    {
+        return $tenants->profile($member->tenantId) ?? throw new NotFoundHttpException;
+    }
+
+    public static function resource(Appointment $appointment, TenantProfile $tenant, ClientDirectory $clients): AppointmentResource
+    {
+        return new AppointmentResource($appointment, new AppointmentPresentation(
+            $tenant->timezone,
+            $tenant->currency,
+            $clients->summaries([$appointment->client_id]),
+        ));
+    }
+
+    /** Назва поля запиту запису для частини вибору. */
+    public static function field(SelectionField $field): string
+    {
+        return match ($field) {
+            SelectionField::Service => 'service_id',
+            SelectionField::Addons => 'addon_ids',
+            SelectionField::Staff => 'staff_id',
+        };
     }
 }

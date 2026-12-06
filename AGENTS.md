@@ -59,6 +59,12 @@
   майстра (арх. 6.8). Ключ кешу містить `calendar_version`: будь-яка зміна, що впливає на вікна, збільшує її у своїй транзакції.
   У тестах кеш теж увімкнено (сховище `array`): дані, вставлені через `Seed` після першого читання вікон у тому самому тесті, без
   `calendar_version++` не видно. У кеші — лише масиви скалярів (`cache.serializable_classes = false`).
+- Записи змінюються лише через Actions модуля Booking (арх. 7.19): статус — через `Support\StatusTransition` (переходи —
+  `AppointmentStatus::canBecome()`, із `cancelled` — лише `RestoreAppointment`), рядок — після `AppointmentRows::lock()` (lock-и
+  майстер-дня в порядку `TenantLocks::forBooking()`, далі `FOR UPDATE`), журнали, `calendar_version++` і подія `AppointmentChanged` —
+  `Support\AppointmentSideEffects`. Транзакція з кількома змінами записів (пакет планувальника, план агента) бере всі advisory-lock
+  одразу, до першої зміни: `calendar_version++` блокує рядок `tenants` до коміту, і пізніший lock майстер-дня дав би дедлок зі
+  звичайним записом. Дії із записом — `if.match:optional` (`RequireIfMatch::optionalVersion()`), PATCH — `if.match`.
 - Вкладені масиви в ресурсах API — `collect(...)->map(fn (...): array => [...])->values()->all()`, а не `array_map`: інакше Scramble
   описує елементи як `{}`.
 - Ідентифікатор у шляху API — `->where(['param' => RoutePatterns::UUID])` (UUID у нижньому регістрі; не-UUID до БД не доходить,

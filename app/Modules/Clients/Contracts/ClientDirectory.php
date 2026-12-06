@@ -17,4 +17,9 @@ interface ClientDirectory
      * @return array<string, ClientSummary> за id клієнта
      */
     public function summaries(array $clientIds): array;
+
+    /**
+     * Живий клієнт (не склеєний з іншим і не стертий) за id — для запису майстром (задача 1.2.5); інакше null.
+     */
+    public function live(string $clientId): ?ClientSummary;
 }
