@@ -53,6 +53,8 @@ it('marks the problem responses of the public API as no-store', function (Closur
     expectNoStore($response);
 })->with([
     'unknown slug, GET' => [fn (object $test) => $test->getJson('/api/public/v1/nobody-here/consent'), 404],
+    'path outside the routes' => [fn (object $test) => $test->getJson("/api/public/v1/{$test->a['slug']}/nothing-here"), 404],
+    'wrong method' => [fn (object $test) => $test->getJson("/api/public/v1/{$test->a['slug']}/bookings"), 405],
     'unknown slug, POST' => [fn (object $test) => postPublicBooking($test, 'nobody-here', PublicApi::booking($test->a)), 404],
     'validation' => [fn (object $test) => postPublicBooking($test, $test->a['slug'], []), 422],
     'missing idempotency key' => [fn (object $test) => $test->postJson("/api/public/v1/{$test->a['slug']}/bookings", PublicApi::booking($test->a)), 422],

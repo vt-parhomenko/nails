@@ -2,6 +2,7 @@
 
 namespace App\Platform\Http;
 
+use App\Platform\Http\Middleware\PreventCaching;
 use App\Platform\Http\Problems\ApiProblem;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -52,7 +53,7 @@ final class ProblemRenderer
             return null;
         }
 
-        return match (true) {
+        $response = match (true) {
             $e instanceof ApiProblem => ProblemDetails::response(
                 $e->status, $e->problemCode, $e->detail, $e->errors, $e->extensions, $e->headers,
             ),
@@ -65,6 +66,14 @@ final class ProblemRenderer
             ),
             default => self::serverError($e),
         };
+
+        // Публічний API: no-store і на помилках, до яких middleware маршруту no.store не доходить — 404 і 405
+        // для шляхів поза маршрутами (арх. 7.13).
+        if ($request->is('api/public/*')) {
+            $response->headers->set('Cache-Control', PreventCaching::VALUE);
+        }
+
+        return $response;
     }
 
     public static function codeFor(int $status): string
