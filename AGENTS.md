@@ -7,6 +7,11 @@
 - Версії лише точні: Composer і npm без діапазонів, образи за digest, дії CI за SHA.
 - Тенантні дані — лише через `App\Platform\Tenancy\TenantDb` (або middleware `tenant.*` і `TenantJob`); рантайм працює під `nails_app`
   з RLS. Нова таблиця — макросами `tenantId()`/`tenantForeign()`/`tenantRls()` і має пройти `RlsCatalogTest` (арх. 5.4, 5.7).
+- Тести ізоляції (арх. 5.7, задача 1.2.8) беруть таблиці з каталогу БД, а маршрути — з роутера: нова тенантна таблиця має отримати
+  рядки в `Tests\Support\Isolation\TenantFixture` (інакше падає `TenantTablesIsolationTest`), новий маршрут — запит у
+  `IsolationProbes` з id іншого тенанта, якщо маршрут їх приймає (інакше падає `ApiIsolationTest`). Ту саму матрицю шле E2E проти
+  FrankenPHP з одним воркером (`tests/OctaneIsolation`, `deploy/compose.ci.yaml` profile `isolation`): відповідь не має повторювати
+  чужий id навіть із запиту — невідомий id у фільтрі краще відхилити 422, ніж віддати назад.
 - Глобальна таблиця (без RLS) — лише свідомо: додати в allowlist `tests/Support/Tenancy/RlsCatalog.php`; `tenant_id` у глобальній
   таблиці дозволено тільки `tenant_memberships` і `personal_access_tokens` (арх. 4.12).
 - Модуль бере з іншого модуля лише `Contracts`, `Actions`, `Events` і їхні типи (`Data`, `Enums`, `Exceptions`) —

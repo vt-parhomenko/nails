@@ -49,3 +49,16 @@ it('builds the frontend in the dev setup when a fresh clone has no Vite manifest
         // Збірка — після npm ci, до старту app (він чекає на успіх setup).
         ->and(strpos($setup, 'npm run build'))->toBeGreaterThan(strpos($setup, 'npm ci'));
 });
+
+it('runs the isolation E2E against a single Octane worker that keeps its connections', function () {
+    // Арх. 5.7, п. 7 (задача 1.2.8): один воркер обробляє запити обох тенантів по черзі; без перезапуску посеред тесту.
+    $server = composeService('compose.ci.yaml', 'octane');
+
+    expect($server)
+        ->toContain('profiles: ["isolation"]')
+        ->toContain('--workers=1')
+        ->toContain('--max-requests=100000')
+        ->and(composeService('compose.ci.yaml', 'isolation'))
+        ->toContain('--testsuite=OctaneIsolation')
+        ->toContain('OCTANE_ISOLATION_URL: http://octane:8080');
+});

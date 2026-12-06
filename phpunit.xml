@@ -15,6 +15,11 @@
         <testsuite name="Arch">
             <directory>tests/Arch</directory>
         </testsuite>
+        <!-- Лише проти сервера з deploy/compose.ci.yaml (profile isolation, CI-джоб octane-isolation-e2e); без
+             OCTANE_ISOLATION_URL тест пропускається. -->
+        <testsuite name="OctaneIsolation">
+            <directory>tests/OctaneIsolation</directory>
+        </testsuite>
     </testsuites>
     <source>
         <include>

@@ -167,6 +167,38 @@ it('forbids TRUNCATE of real tables to nails_app', function (string $table) {
     expect(sqlStateAsApp("truncate {$table}"))->toBe('42501');
 })->with(['tenants', 'appointments', 'users', 'catalog_services']);
 
+it('gives nails_app no TRUNCATE, REFERENCES or TRIGGER on any table of the schema and no table or schema of its own', function () {
+    // Задача 1.2.8: те саме для кожної таблиці схеми, зокрема майбутніх, — з каталогу, а не переліком.
+    $tables = Probe::migrator()->select(<<<'SQL'
+        select c.relname as name, pg_get_userbyid(c.relowner) as owner,
+               has_table_privilege('nails_app', c.oid, 'TRUNCATE') as can_truncate,
+               has_table_privilege('nails_app', c.oid, 'REFERENCES') as can_reference,
+               has_table_privilege('nails_app', c.oid, 'TRIGGER') as can_trigger
+          from pg_class c
+         where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+         order by c.relname
+        SQL);
+    $offenders = [];
+
+    foreach ($tables as $table) {
+        foreach (['can_truncate' => 'TRUNCATE', 'can_reference' => 'REFERENCES', 'can_trigger' => 'TRIGGER'] as $flag => $privilege) {
+            if ($table->{$flag}) {
+                $offenders[] = "{$table->name}: {$privilege}";
+            }
+        }
+
+        if ($table->owner === 'nails_app') {
+            $offenders[] = "{$table->name}: owned by nails_app";
+        }
+    }
+
+    $schema = Probe::migrator()->selectOne("select has_schema_privilege('nails_app', 'public', 'CREATE') as can_create")->can_create;
+
+    expect($offenders)->toBe([])
+        ->and($schema)->toBeFalse()
+        ->and(count($tables))->toBeGreaterThan(30);
+});
+
 /*
  * Журнал консолі оператора (задача 1.1.4): пише лише nails_ops, рядки не видаляються, а після вставки
  * змінюються тільки exit_code і finished_at. Рантайм застосунку (nails_app) журналу не бачить.

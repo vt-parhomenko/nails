@@ -273,6 +273,11 @@ docker compose -f deploy/compose.ci.yaml down -v
 docker compose -f deploy/compose.ci.yaml --profile e2e run --rm e2e
 docker compose -f deploy/compose.ci.yaml --profile e2e down -v
 
+# octane-isolation-e2e (FrankenPHP з одним воркером з образу ci + Pest-набір OctaneIsolation: перемішані запити двох тенантів;
+# потрібен інтернет — Turnstile з тестовими ключами)
+docker compose -f deploy/compose.ci.yaml --profile isolation run --rm isolation
+docker compose -f deploy/compose.ci.yaml --profile isolation down -v
+
 # build-push (у CI — лише з main, у ghcr.io/<owner>/nails-server:<sha>)
 docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 ```
@@ -286,7 +291,9 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `docker/postgres/` | Образ PostgreSQL 19.0 + pgBackRest 2.60.1; `initdb/01-roles.sql` — ролі БД і права (арх. 5.1) |
 | `deploy/test/postgres-initdb/` | Лише dev і CI: тестові БД `nails_test` і шаблон `nails_test_template` |
 | `app/Platform/Tenancy/` | Ядро тенантності (арх. 5.4): `TenantContext`, `TenantDb`, middleware `tenant.*`, `RunAsTenant`, RLS-макроси, запобіжник |
-| `tests/Feature/Tenancy/` | Тести ізоляції арх. 5.7 п. 1–6 на тестових таблицях `rls_probe_*` (`tests/database/migrations`) |
+| `tests/Feature/Tenancy/` | Тести ізоляції арх. 5.7 п. 1–6: на тестових таблицях `rls_probe_*` (`tests/database/migrations`) і на всій справжній схемі — кожна тенантна таблиця (`TenantTablesIsolationTest`) і кожен маршрут (`ApiIsolationTest`) |
+| `tests/Support/Isolation/` | Повна студія для тестів ізоляції (`TenantFixture`: рядки в кожній тенантній таблиці), матриця запитів до всіх маршрутів (`IsolationProbes`), пошук чужих позначок у відповідях (`IsolationCheck`), каталог тенантних таблиць (`TenantTables`). Нова тенантна таблиця — рядки у фікстурі, новий маршрут — запит у матриці |
+| `tests/OctaneIsolation/` | E2E арх. 5.7 п. 7 проти FrankenPHP з `--workers=1` (CI-джоб `octane-isolation-e2e`, `deploy/compose.ci.yaml`, profile `isolation`); без `OCTANE_ISOLATION_URL` пропускається |
 | `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Ops` |
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
@@ -318,7 +325,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `resources/legal/{locale}/{kind}/{version}.md` | Тексти згоди й політики для `consent:publish` (один файл — одна версія) |
 | `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` і `ops` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |
 | `deploy/compose.dev.yaml` | Dev-оверлей: bind mount, `setup`, знижені ліміти, `vite`, `tunnel` |
-| `deploy/compose.ci.yaml` | Сервіси для джобу `tests` |
+| `deploy/compose.ci.yaml` | Сервіси CI-джобів `tests`, `openapi`, `e2e-public` (profile `e2e`) і `octane-isolation-e2e` (profile `isolation`) |
 | `deploy/Caddyfile` | FrankenPHP/Caddy: роутинг за хостом, `/media/*`, адмінка |
 | `deploy/env/*.env.example` | Зразки env-файлів сервера (самі файли — права 600, поза git) |
 | `config/horizon.php` | Supervisor-и й черги (арх. 9.4) |

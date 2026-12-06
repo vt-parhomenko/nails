@@ -1,0 +1,202 @@
+<?php
+
+namespace Tests\Support\Isolation;
+
+use Tests\Support\Isolation\IsolationProbe as P;
+use Tests\Support\Schema\Seed;
+
+/**
+ * Матриця ізоляції API (арх. 5.7, п. 3 і 7; задача 1.2.8): для кожного маршруту застосунку — запити учасників
+ * тенанта $self (власниця, майстриня студії) і анонімні запити до його публічних сторінок, зокрема з id тенанта
+ * $other у шляху, у фільтрах і в тілі. Свої дані — 2xx або очікувана помилка; чужі id — 404 (чужий ресурс у шляху),
+ * 422 (чужий id у тілі чи параметрах вибору) або 403 (чужий майстер для майстрині студії). Відповідь не має містити
+ * жодної позначки $other.
+ *
+ * Кожен маршрут застосунку має бути тут хоча б раз: ApiIsolationTest звіряє перелік із зареєстрованими маршрутами,
+ * тож новий маршрут без запиту в матриці валить збірку.
+ */
+final class IsolationProbes
+{
+    /**
+     * @return list<P>
+     */
+    public static function between(TenantFixture $self, TenantFixture $other): array
+    {
+        $s = $self;
+        $o = $other;
+        $owner = P::OWNER;
+        $master = P::MASTER;
+        $anonymous = P::ANONYMOUS;
+        $key = ['Idempotency-Key' => '{uuid}'];
+        $stale = ['If-Match' => '1'];
+        $range = 'from='.$s->day(-14).'&to='.$s->day(14);
+        $week = 'from='.$s->day(0).'&to='.$s->day(4);
+        $foreignAppointment = "/api/v1/appointments/{$o->ownerAppointment}";
+        $foreignClient = "/api/v1/clients/{$o->client}";
+        $foreignService = "/api/v1/services/{$o->manicure}";
+        $foreignStaff = "/api/v1/staff/{$o->owner['staff']}";
+        $public = "/api/public/v1/{$s->slug}";
+        $booking = [
+            'staff_id' => $s->owner['staff'],
+            'start' => $s->at(2, '14:00'),
+            'name' => 'Ізоляція',
+            'phone' => TenantFixture::localPhone(),
+            'consent' => ['document_version' => '2026-12-06'],
+            'src' => 'link',
+            'turnstile_token' => 'XXXX.DUMMY.TOKEN.XXXX',
+        ];
+        $rules = [
+            'min_lead_minutes' => 0, 'horizon_days' => 60, 'slot_step_minutes' => null,
+            'default_buffer_before_min' => 0, 'default_buffer_after_min' => 0,
+            'compaction_enabled' => false, 'compaction_slots' => 3, 'confirmation_mode' => 'auto',
+            'allow_any_staff' => false, 'reminders_enabled' => true, 'reminder_time' => '18:00',
+        ];
+
+        return [
+            // Вхід і вихід (лише в процесі: E2E бере готові токени фікстури).
+            new P('POST api/v1/auth/token', 'login into the other tenant', $anonymous, 'POST', '/api/v1/auth/token', [
+                'phone' => $s->owner['phone'], 'code' => '{login_code}', 'device_id' => 'isolation', 'device_name' => 'isolation', 'tenant_id' => $o->tenant,
+            ], expect: [422], e2e: false),
+            new P('POST api/v1/auth/logout', 'own logout', P::LOGOUT, 'POST', '/api/v1/auth/logout', expect: [204], e2e: false),
+
+            new P('GET api/v1/me', 'own', $owner, 'GET', '/api/v1/me'),
+            new P('GET api/v1/me', 'own', $master, 'GET', '/api/v1/me'),
+            new P('POST api/v1/realtime/token', 'own topics', $owner, 'POST', '/api/v1/realtime/token', expect: [201]),
+            new P('POST api/v1/realtime/token', 'own topics', $master, 'POST', '/api/v1/realtime/token', expect: [201]),
+
+            // Записи.
+            new P('GET api/v1/appointments', 'own list', $owner, 'GET', "/api/v1/appointments?{$range}"),
+            new P('GET api/v1/appointments', 'own list', $master, 'GET', "/api/v1/appointments?{$range}"),
+            new P('GET api/v1/appointments', 'other staff filter', $owner, 'GET', "/api/v1/appointments?{$range}&staff={$o->owner['staff']}"),
+            new P('GET api/v1/appointments', 'other staff filter', $master, 'GET', "/api/v1/appointments?{$range}&staff={$o->owner['staff']}", expect: [403]),
+            new P('POST api/v1/appointments', 'other client', $owner, 'POST', '/api/v1/appointments', [
+                'client_id' => $o->client, 'service_id' => $s->manicure, 'start' => $s->at(3, '15:00'),
+            ], $key, [422]),
+            new P('POST api/v1/appointments', 'other service', $owner, 'POST', '/api/v1/appointments', [
+                'client_id' => $s->client, 'service_id' => $o->manicure, 'start' => $s->at(3, '15:00'),
+            ], $key, [422]),
+            new P('POST api/v1/appointments', 'other addon', $owner, 'POST', '/api/v1/appointments', [
+                'client_id' => $s->client, 'service_id' => $s->manicure, 'addon_ids' => [$o->design], 'start' => $s->at(3, '15:00'),
+            ], $key, [422]),
+            new P('POST api/v1/appointments', 'other staff', $owner, 'POST', '/api/v1/appointments', [
+                'client_id' => $s->client, 'service_id' => $s->manicure, 'staff_id' => $o->owner['staff'], 'start' => $s->at(3, '15:00'),
+            ], $key, [422]),
+            new P('POST api/v1/appointments', 'other staff', $master, 'POST', '/api/v1/appointments', [
+                'client' => ['name' => 'Ізоляція'], 'service_id' => $s->manicure, 'staff_id' => $o->owner['staff'], 'start' => $s->at(3, '15:00'),
+            ], $key, [403]),
+            // Перетин зі своїм записом: 409 з точки збереження посеред транзакції (виняток не має лишити контекст).
+            new P('POST api/v1/appointments', 'own overlap', $owner, 'POST', '/api/v1/appointments', [
+                'client_id' => $s->client, 'service_id' => $s->manicure, 'start' => $s->at(1, '10:00'),
+            ], $key, [409]),
+            new P('GET api/v1/appointments/{}', 'own', $owner, 'GET', "/api/v1/appointments/{$s->ownerAppointment}"),
+            new P('GET api/v1/appointments/{}', 'other', $owner, 'GET', $foreignAppointment, expect: [404]),
+            new P('GET api/v1/appointments/{}', 'other', $master, 'GET', $foreignAppointment, expect: [404]),
+            new P('PATCH api/v1/appointments/{}', 'other', $owner, 'PATCH', $foreignAppointment, ['staff_note' => 'x'], $stale, [404]),
+            new P('POST api/v1/appointments/{}/confirm', 'other', $owner, 'POST', "{$foreignAppointment}/confirm", expect: [404]),
+            new P('POST api/v1/appointments/{}/decline', 'other', $owner, 'POST', "{$foreignAppointment}/decline", expect: [404]),
+            new P('POST api/v1/appointments/{}/cancel', 'other', $owner, 'POST', "{$foreignAppointment}/cancel", ['reason' => 'other'], expect: [404]),
+            new P('POST api/v1/appointments/{}/complete', 'other', $owner, 'POST', "/api/v1/appointments/{$o->completedAppointment}/complete", expect: [404]),
+            new P('POST api/v1/appointments/{}/no-show', 'other', $owner, 'POST', "{$foreignAppointment}/no-show", expect: [404]),
+            new P('POST api/v1/appointments/{}/reschedule', 'other', $owner, 'POST', "{$foreignAppointment}/reschedule", ['start' => $s->at(3, '16:00')], expect: [404]),
+            new P('POST api/v1/appointments/{}/reschedule', 'own to other staff', $owner, 'POST', "/api/v1/appointments/{$s->ownerAppointment}/reschedule", [
+                'start' => $s->at(3, '16:00'), 'staff_id' => $o->owner['staff'],
+            ], expect: [422]),
+
+            // Календар, вікна, статистика.
+            new P('GET api/v1/calendar', 'own', $owner, 'GET', "/api/v1/calendar?{$range}"),
+            new P('GET api/v1/calendar', 'own', $master, 'GET', "/api/v1/calendar?{$range}"),
+            new P('GET api/v1/calendar', 'other staff', $owner, 'GET', "/api/v1/calendar?{$range}&staff={$o->owner['staff']}"),
+            new P('GET api/v1/calendar', 'other staff', $master, 'GET', "/api/v1/calendar?{$range}&staff={$o->owner['staff']}", expect: [403]),
+            new P('GET api/v1/availability', 'own', $owner, 'GET', "/api/v1/availability?service={$s->manicure}&{$week}"),
+            new P('GET api/v1/availability', 'own any staff', $owner, 'GET', "/api/v1/availability?service={$s->manicure}&{$week}&staff=any"),
+            new P('GET api/v1/availability', 'other service', $owner, 'GET', "/api/v1/availability?service={$o->manicure}&{$week}", expect: [422]),
+            new P('GET api/v1/availability', 'other staff', $owner, 'GET', "/api/v1/availability?service={$s->manicure}&{$week}&staff={$o->owner['staff']}", expect: [422]),
+            new P('GET api/v1/availability', 'other staff', $master, 'GET', "/api/v1/availability?service={$s->manicure}&{$week}&staff={$o->owner['staff']}", expect: [403]),
+            new P('GET api/v1/stats/summary', 'own', $owner, 'GET', "/api/v1/stats/summary?{$range}"),
+            new P('GET api/v1/stats/summary', 'own', $master, 'GET', "/api/v1/stats/summary?{$range}"),
+            new P('GET api/v1/stats/summary', 'other staff', $owner, 'GET', "/api/v1/stats/summary?{$range}&staff={$o->owner['staff']}", expect: [422]),
+            new P('GET api/v1/stats/summary', 'other staff', $master, 'GET', "/api/v1/stats/summary?{$range}&staff={$o->owner['staff']}", expect: [403]),
+
+            // Тенант.
+            new P('GET api/v1/tenant', 'own', $owner, 'GET', '/api/v1/tenant'),
+            new P('GET api/v1/tenant', 'own', $master, 'GET', '/api/v1/tenant'),
+            new P('PATCH api/v1/tenant', 'stale version', $owner, 'PATCH', '/api/v1/tenant', ['city' => 'Київ'], ['If-Match' => '999999'], [412]),
+            new P('GET api/v1/tenant/share', 'own', $owner, 'GET', '/api/v1/tenant/share'),
+            new P('GET api/v1/catalog/services', 'global catalog', $owner, 'GET', '/api/v1/catalog/services'),
+
+            // Правила запису.
+            new P('GET api/v1/booking-rules', 'own', $owner, 'GET', '/api/v1/booking-rules'),
+            new P('PUT api/v1/booking-rules', 'own', $owner, 'PUT', '/api/v1/booking-rules', $rules),
+            new P('GET api/v1/booking-rules/periods', 'own', $owner, 'GET', '/api/v1/booking-rules/periods'),
+            // Повтор у E2E перетинає створений період — 422.
+            new P('POST api/v1/booking-rules/periods', 'own', $owner, 'POST', '/api/v1/booking-rules/periods', [
+                'date_from' => $s->day(56), 'date_to' => $s->day(57), 'confirmation_mode' => 'manual',
+            ], expect: [201, 422]),
+            new P('PATCH api/v1/booking-rules/periods/{}', 'other', $owner, 'PATCH', "/api/v1/booking-rules/periods/{$o->period}", ['horizon_days' => 7], $stale, [404]),
+            new P('DELETE api/v1/booking-rules/periods/{}', 'other', $owner, 'DELETE', "/api/v1/booking-rules/periods/{$o->period}", expect: [404]),
+
+            // Клієнти.
+            new P('GET api/v1/clients', 'own list', $owner, 'GET', '/api/v1/clients'),
+            new P('GET api/v1/clients', 'own list', $master, 'GET', '/api/v1/clients'),
+            new P('GET api/v1/clients', 'search by the same name', $owner, 'GET', '/api/v1/clients?q='.rawurlencode('Ірина')),
+            new P('GET api/v1/clients', 'search by alias', $owner, 'GET', '/api/v1/clients?q='.rawurlencode('іра')),
+            new P('GET api/v1/clients', 'search by digits of the other phone', $owner, 'GET', '/api/v1/clients?q='.substr(self::phoneOf($o->client), -7)),
+            new P('POST api/v1/clients', 'own', $owner, 'POST', '/api/v1/clients', ['display_name' => 'Ізоляція'], expect: [201]),
+            new P('POST api/v1/clients/merge', 'other into own', $owner, 'POST', '/api/v1/clients/merge', ['from_client_id' => $o->client, 'into_client_id' => $s->apiClient], expect: [404]),
+            new P('POST api/v1/clients/merge', 'own into other', $owner, 'POST', '/api/v1/clients/merge', ['from_client_id' => $s->apiClient, 'into_client_id' => $o->client], expect: [404]),
+            new P('GET api/v1/clients/{}', 'own', $owner, 'GET', "/api/v1/clients/{$s->client}"),
+            new P('GET api/v1/clients/{}', 'other', $owner, 'GET', $foreignClient, expect: [404]),
+            new P('GET api/v1/clients/{}', 'other', $master, 'GET', $foreignClient, expect: [404]),
+            new P('PATCH api/v1/clients/{}', 'other', $owner, 'PATCH', $foreignClient, ['notes' => 'x'], $stale, [404]),
+            new P('POST api/v1/clients/{}/block', 'other', $owner, 'POST', "{$foreignClient}/block", expect: [404]),
+            new P('POST api/v1/clients/{}/unblock', 'other', $owner, 'POST', "{$foreignClient}/unblock", expect: [404]),
+            new P('GET api/v1/clients/{}/history', 'other', $owner, 'GET', "{$foreignClient}/history", expect: [404]),
+            new P('GET api/v1/clients/{}/history', 'own', $owner, 'GET', "/api/v1/clients/{$s->client}/history"),
+            new P('POST api/v1/client-merges/{}/revert', 'other', $owner, 'POST', "/api/v1/client-merges/{$o->merge}/revert", expect: [404]),
+
+            // Послуги.
+            new P('GET api/v1/services', 'own', $owner, 'GET', '/api/v1/services'),
+            new P('POST api/v1/services', 'own', $owner, 'POST', '/api/v1/services', ['name' => 'Ізоляція', 'duration_min' => 30, 'price_amount' => 1000], expect: [201]),
+            new P('GET api/v1/services/{}', 'other', $owner, 'GET', $foreignService, expect: [404]),
+            new P('PATCH api/v1/services/{}', 'other', $owner, 'PATCH', $foreignService, ['name' => 'x'], $stale, [404]),
+            new P('DELETE api/v1/services/{}', 'other', $owner, 'DELETE', $foreignService, expect: [404]),
+            new P('PUT api/v1/services/{}/combo-items', 'other combo', $owner, 'PUT', "/api/v1/services/{$o->combo}/combo-items", ['combo_item_ids' => [$s->manicure, $s->pedicure]], expect: [404]),
+            new P('PUT api/v1/services/{}/combo-items', 'other item', $owner, 'PUT', "/api/v1/services/{$s->combo}/combo-items", ['combo_item_ids' => [$o->manicure, $s->pedicure]], expect: [422]),
+            new P('PUT api/v1/services/{}/addons', 'other service', $owner, 'PUT', "{$foreignService}/addons", ['addon_ids' => []], expect: [404]),
+            new P('PUT api/v1/services/{}/addons', 'other addon', $owner, 'PUT', "/api/v1/services/{$s->manicure}/addons", ['addon_ids' => [$o->design]], expect: [422]),
+            new P('PUT api/v1/services/{}/aliases', 'other', $owner, 'PUT', "{$foreignService}/aliases", ['aliases' => ['x']], expect: [404]),
+
+            // Персонал, послуги майстра, розклад.
+            new P('GET api/v1/staff', 'own', $owner, 'GET', '/api/v1/staff'),
+            new P('GET api/v1/staff', 'own', $master, 'GET', '/api/v1/staff'),
+            new P('PATCH api/v1/staff/{}', 'other', $owner, 'PATCH', $foreignStaff, ['display_name' => 'x'], $stale, [404]),
+            new P('GET api/v1/staff/{}/services', 'own', $owner, 'GET', "/api/v1/staff/{$s->master['staff']}/services"),
+            new P('GET api/v1/staff/{}/services', 'other', $owner, 'GET', "{$foreignStaff}/services", expect: [404]),
+            new P('PUT api/v1/staff/{}/services', 'other staff', $owner, 'PUT', "{$foreignStaff}/services", ['services' => []], expect: [404]),
+            new P('PUT api/v1/staff/{}/services', 'other service', $owner, 'PUT', "/api/v1/staff/{$s->master['staff']}/services", ['services' => [['service_id' => $o->manicure]]], expect: [422]),
+            new P('GET api/v1/staff/{}/schedule/templates', 'other', $owner, 'GET', "{$foreignStaff}/schedule/templates", expect: [404]),
+            new P('PUT api/v1/staff/{}/schedule/templates', 'other', $owner, 'PUT', "{$foreignStaff}/schedule/templates", ['intervals' => []], expect: [404]),
+            new P('GET api/v1/staff/{}/schedule/exceptions', 'own', $owner, 'GET', "/api/v1/staff/{$s->owner['staff']}/schedule/exceptions?{$range}"),
+            new P('GET api/v1/staff/{}/schedule/exceptions', 'other', $owner, 'GET', "{$foreignStaff}/schedule/exceptions?{$range}", expect: [404]),
+            new P('POST api/v1/staff/{}/schedule/exceptions', 'other', $owner, 'POST', "{$foreignStaff}/schedule/exceptions", ['date_from' => $s->day(4), 'mode' => 'day_off'], expect: [404]),
+            new P('PATCH api/v1/staff/{}/schedule/exceptions/{}', 'other exception of own staff', $owner, 'PATCH', "/api/v1/staff/{$s->owner['staff']}/schedule/exceptions/{$o->exception}", ['note' => 'x'], $stale, [404]),
+            new P('PATCH api/v1/staff/{}/schedule/exceptions/{}', 'other', $owner, 'PATCH', "{$foreignStaff}/schedule/exceptions/{$o->exception}", ['note' => 'x'], $stale, [404]),
+            new P('DELETE api/v1/staff/{}/schedule/exceptions/{}', 'other', $owner, 'DELETE', "/api/v1/staff/{$s->owner['staff']}/schedule/exceptions/{$o->exception}", expect: [404]),
+
+            // Публічний API й сторінка запису тенанта $self.
+            new P('GET api/public/v1/{}/availability/days', 'own', $anonymous, 'GET', "{$public}/availability/days?service={$s->manicure}&staff={$s->owner['staff']}&{$week}"),
+            new P('GET api/public/v1/{}/availability/days', 'other service', $anonymous, 'GET', "{$public}/availability/days?service={$o->manicure}&staff={$s->owner['staff']}&{$week}", expect: [422]),
+            new P('GET api/public/v1/{}/availability/days', 'other staff', $anonymous, 'GET', "{$public}/availability/days?service={$s->manicure}&staff={$o->owner['staff']}&{$week}", expect: [422]),
+            new P('GET api/public/v1/{}/availability/slots', 'own', $anonymous, 'GET', "{$public}/availability/slots?service={$s->manicure}&staff={$s->owner['staff']}&date={$s->day(1)}"),
+            new P('GET api/public/v1/{}/availability/slots', 'other service', $anonymous, 'GET', "{$public}/availability/slots?service={$o->manicure}&staff={$s->owner['staff']}&date={$s->day(1)}", expect: [422]),
+            new P('GET api/public/v1/{}/consent', 'own', $anonymous, 'GET', "{$public}/consent"),
+            new P('POST api/public/v1/{}/bookings', 'other service', $anonymous, 'POST', "{$public}/bookings", ['service_id' => $o->manicure] + $booking, $key, [422]),
+            new P('GET {}/book', 'own page', $anonymous, 'GET', "/{$s->slug}/book", html: true),
+        ];
+    }
+
+    private static function phoneOf(string $clientId): string
+    {
+        return (string) Seed::db()->table('clients')->where('id', $clientId)->value('phone_e164');
+    }
+}

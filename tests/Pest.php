@@ -10,3 +10,9 @@ use Tests\TestCase;
  */
 pest()->extend(TestCase::class)->use(RefreshTestDatabase::class)->in('Feature');
 pest()->extend(TestCase::class)->in('Unit');
+
+/*
+ * E2E ізоляції проти справжнього FrankenPHP (арх. 5.7, п. 7; CI-джоб octane-isolation-e2e): БД уже мігрував сервер і
+ * працює з нею паралельно, тож без RefreshTestDatabase — фікстури лише додаються (нові тенанти з випадковими slug).
+ */
+pest()->extend(TestCase::class)->in('OctaneIsolation');
