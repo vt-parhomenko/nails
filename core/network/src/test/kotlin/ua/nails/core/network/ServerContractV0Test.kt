@@ -200,15 +200,30 @@ class ServerContractV0Test {
         server.takeRequest()
         val second = server.takeRequest()
         assertEquals("the app follows meta.next_cursor", true, second.url.queryParameter("cursor")?.isNotBlank())
-        assertEquals(listOf("Тест Плейрайт", "Ірина Апі"), list.map { it.clientName })
-        val booked = list[1]
+        assertEquals(listOf("Марта Фікстура", "Софія Фікстура"), list.map { it.clientName })
+        // Booked by the client through the QR link: web, label qr, confirmed at once (the fields of 1.2.7 and 1.2.12).
+        val booked = list[0]
         assertEquals(AppointmentStatus.Confirmed, booked.status)
-        assertEquals(OffsetDateTime.parse("2026-12-07T10:45:00+02:00"), booked.startsAt)
-        assertEquals(OffsetDateTime.parse("2026-12-07T12:15:00+02:00"), booked.endsAt)
-        assertEquals("+380671234500", booked.clientPhone)
-        assertEquals(listOf("Манікюр із покриттям гель-лаком"), booked.services)
-        assertEquals(Money(65_000, "UAH"), booked.totalPrice)
+        assertEquals(AppointmentSource.Web, booked.source)
+        assertEquals("qr", booked.referralSrc)
+        assertEquals(OffsetDateTime.parse("2026-12-10T10:00:00+02:00"), booked.startsAt)
+        assertEquals(OffsetDateTime.parse("2026-12-10T11:00:00+02:00"), booked.endsAt)
+        assertEquals("+380671230010", booked.clientPhone)
+        assertEquals(listOf("Манікюр гігієнічний"), booked.services)
+        assertEquals(Money(40_000, "UAH"), booked.totalPrice)
+        assertEquals(false, booked.outsideHours)
+        assertEquals(OffsetDateTime.parse("2026-12-07T00:02:20+02:00"), booked.confirmedAt)
+        assertNull(booked.cancelledAt)
         assertNull(booked.clientComment)
+        // Booked by the master and cancelled at the client's request.
+        val cancelled = list[1]
+        assertEquals(AppointmentStatus.Cancelled, cancelled.status)
+        assertEquals(AppointmentSource.StaffApp, cancelled.source)
+        assertNull(cancelled.referralSrc)
+        assertEquals(OffsetDateTime.parse("2026-12-07T00:02:20+02:00"), cancelled.cancelledAt)
+        assertEquals("staff", cancelled.cancelledBy)
+        assertEquals("client_cancelled", cancelled.cancelReason)
+        assertEquals(2L, cancelled.version)
     }
 
     @Test
