@@ -113,6 +113,8 @@ services:
       - env/postgres.env
     # Параметри для сервера 16 GB (арх. 14.2). archive_mode і archive_command (pgBackRest)
     # вмикаються після спайку 1.1.S4, коли буде налаштовано стензу й S3-репозиторій.
+    # log_parameter_max_length*=0: повільні запити й помилки пишуться без значень параметрів (у них — ім'я
+    # й телефон клієнта, загальний критерій 7 плану, арх. 14.5); тест — tests/Unit/DeployComposeTest.php.
     command:
       - postgres
       - -c
@@ -131,6 +133,10 @@ services:
       - shared_preload_libraries=pg_stat_statements
       - -c
       - log_min_duration_statement=500ms
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
     shm_size: 256m
     volumes:
       - pgdata:/var/lib/postgresql

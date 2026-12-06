@@ -127,8 +127,20 @@ services:
       NAILS_MIGRATOR_PASSWORD: nails_migrator
       NAILS_APP_PASSWORD: nails_app
       NAILS_OPS_PASSWORD: nails_ops
-    # Тестова БД ефемерна: швидкість важливіша за надійність запису.
-    command: ["postgres", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    # Тестова БД ефемерна: швидкість важливіша за надійність запису. Журнал — без значень параметрів, як на сервері
+    # (compose.yaml; перевіряє tests/Feature/InfrastructureTest.php).
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
     volumes:
       - ../docker/postgres/initdb/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
       - ./test/postgres-initdb/10-test-dbs.sql:/docker-entrypoint-initdb.d/10-test-dbs.sql:ro

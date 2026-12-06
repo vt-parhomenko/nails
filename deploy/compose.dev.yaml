@@ -124,6 +124,11 @@ services:
       - shared_preload_libraries=pg_stat_statements
       - -c
       - log_min_duration_statement=500ms
+      # Без значень параметрів у журналі, як на сервері (compose.yaml).
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
     shm_size: 128m
     volumes:
       - ./test/postgres-initdb/10-test-dbs.sql:/docker-entrypoint-initdb.d/10-test-dbs.sql:ro

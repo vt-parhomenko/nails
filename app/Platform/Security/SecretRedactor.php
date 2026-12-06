@@ -3,6 +3,7 @@
 namespace App\Platform\Security;
 
 use App\Platform\Support\PhoneNumber;
+use Illuminate\Database\QueryException;
 use Monolog\LogRecord;
 use Monolog\Processor\ProcessorInterface;
 use Throwable;
@@ -14,11 +15,13 @@ use Throwable;
  * - токени доступу: «Bearer …», токени Sanctum «<uuid>|<секрет>», JWT;
  * - токени Telegram-ботів (\d{5,}:[A-Za-z0-9_-]{30,} будь-де, не лише в /bot<token>/, арх. 13.2.1);
  * - українські телефони — до маски «+380*****1234» (PhoneNumber::mask);
- * - значення чутливих ключів контексту (token, password, authorization, cookie, secret, init_data, коди входу…).
+ * - значення чутливих ключів контексту (token, password, authorization, cookie, secret, init_data, коди входу…);
+ * - значення рядка й ключа в DETAIL помилок PostgreSQL і значення, яке PostgreSQL не зміг розібрати.
  *
  * Виняток у контексті замінюється масивом (клас, замасковане повідомлення, файл:рядок, стек без аргументів,
- * попередній виняток), бо змінити повідомлення самого об'єкта не можна. Імена клієнтів регулярним виразом
- * не розпізнати, тож тексти повідомлень і промпти в журнал не пишуться взагалі (арх. 14.5).
+ * попередній виняток), бо змінити повідомлення самого об'єкта не можна. QueryException описується SQL із
+ * плейсхолдерами, без значень параметрів (і в зведенні, і в повідомленні запису). Імена клієнтів регулярним
+ * виразом не розпізнати, тож тексти повідомлень і промпти в журнал не пишуться взагалі (арх. 14.5).
  *
  * Підключено до каналів журналу в config/logging.php (tap RedactSecretsInLogs).
  */
@@ -41,8 +44,17 @@ final class SecretRedactor implements ProcessorInterface
 
     public function __invoke(LogRecord $record): LogRecord
     {
+        $message = $record->message;
+        $exception = $record->context['exception'] ?? null;
+
+        // Обробник винятків Laravel пише повідомлення винятку повідомленням запису; для QueryException замінюємо
+        // його тим самим описом без значень параметрів, що й у зведенні винятку.
+        if ($exception instanceof Throwable && $message === $exception->getMessage()) {
+            $message = self::throwableMessage($exception);
+        }
+
         return $record->with(
-            message: self::redactString($record->message),
+            message: self::redactString($message),
             context: self::redactArray($record->context, 0),
             extra: self::redactArray($record->extra, 0),
         );
@@ -51,6 +63,12 @@ final class SecretRedactor implements ProcessorInterface
     public static function redactString(string $value): string
     {
         $patterns = [
+            // PostgreSQL повторює в DETAIL значення рядка чи ключа («Failing row contains (…)», «Key (…)=(…) already
+            // exists»). Ролі nails_app під RLS сервер їх не показує, а nails_ops (BYPASSRLS) і на глобальних
+            // таблицях — показує. Інші DETAIL (діагностика дедлоків тощо) лишаються.
+            '/\bDETAIL:\s+(?:Failing row contains|Key \()[^\n]*?(?=\s\(Connection: |\R|$)/' => 'DETAIL:  '.self::REDACTED,
+            // Значення, яке PostgreSQL не зміг розібрати: «invalid input syntax for type uuid: "…"».
+            '/(invalid input (?:syntax|value) for (?:type|enum) [^:\n]+): "(?:[^"]|"")*"/' => '$1: "'.self::REDACTED.'"',
             // Authorization: Bearer <що завгодно>
             '/\bBearer\s+[^\s"\',;]+/i' => 'Bearer '.self::REDACTED,
             // Токен Sanctum «<uuid>|<секрет>»
@@ -122,7 +140,7 @@ final class SecretRedactor implements ProcessorInterface
 
         $result = [
             'class' => $e::class,
-            'message' => self::redactString($e->getMessage()),
+            'message' => self::redactString(self::throwableMessage($e)),
             'code' => $e->getCode(),
             'file' => $e->getFile().':'.$e->getLine(),
             'trace' => $trace,
@@ -133,5 +151,23 @@ final class SecretRedactor implements ProcessorInterface
         }
 
         return $result;
+    }
+
+    /**
+     * Повідомлення винятку без значень параметрів SQL.
+     *
+     * QueryException підставляє значення в SQL свого повідомлення, якщо з'єднання не має
+     * mask_bindings_in_exception_messages (config/database.php його вмикає, але процесор не покладається на це):
+     * збираємо повідомлення заново з помилки драйвера й SQL із плейсхолдерами.
+     */
+    private static function throwableMessage(Throwable $e): string
+    {
+        if (! $e instanceof QueryException) {
+            return $e->getMessage();
+        }
+
+        $driverMessage = $e->getPrevious()?->getMessage() ?? 'SQLSTATE['.$e->getCode().']';
+
+        return $driverMessage.' (Connection: '.$e->getConnectionName().', SQL: '.$e->getSql().')';
     }
 }

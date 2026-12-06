@@ -15,6 +15,8 @@ use Illuminate\Support\Str;
  *   catalog:seed, запис в ops_audit_log (арх. 5.5). Креди є лише в одноразовому контейнері ops (env/ops.env),
  *   у dev і в тестах. Користуватися ним можна лише через App\Platform\Tenancy\OpsDb (arch-тест).
  *
+ * Усі з'єднання маскують значення параметрів у повідомленнях QueryException (mask_bindings_in_exception_messages).
+ *
  * Redis — два окремі інстанси з різними політиками витіснення (арх. 14.2):
  * - default — redis-queue (noeviction, AOF): черги, Horizon, блокування (locks);
  * - cache — redis-cache (allkeys-lru, без персистентності): кеш, rate limiting, OTP.
@@ -33,6 +35,9 @@ $pgsql = [
     'prefix_indexes' => true,
     'search_path' => 'public',
     'sslmode' => env('DB_SSLMODE', 'prefer'),
+    // SQL у повідомленні QueryException — з плейсхолдерами, без значень: інакше ім'я й телефон клієнта
+    // потрапили б у журнал разом із винятком (загальний критерій 7 плану, арх. 14.5).
+    'mask_bindings_in_exception_messages' => true,
 ];
 
 $redis = static fn (string $prefix, string $defaultHost): array => [

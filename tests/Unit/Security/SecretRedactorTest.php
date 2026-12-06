@@ -2,6 +2,7 @@
 
 use App\Platform\Security\RedactSecretsInLogs;
 use App\Platform\Security\SecretRedactor;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
@@ -69,6 +70,48 @@ it('replaces exceptions with a redacted summary', function () {
         ->and($summary['message'])->toBe('insert into clients values (+380*****4567)')
         ->and($summary['previous']['message'])->toBe('Bearer '.SecretRedactor::REDACTED)
         ->and($summary['trace'])->each->toBeString();
+});
+
+it('logs a query exception without bindings and without row values from PostgreSQL DETAIL', function () {
+    config(['logging.channels.redaction_probe' => [
+        'driver' => 'monolog',
+        'handler' => TestHandler::class,
+        'tap' => [RedactSecretsInLogs::class],
+    ]]);
+
+    // Як для з'єднання без mask_bindings_in_exception_messages: Laravel підставляє значення в SQL повідомлення,
+    // а PostgreSQL для ролі з BYPASSRLS повторює значення ключа в DETAIL.
+    $driverError = new PDOException("SQLSTATE[23505]: Unique violation: 7 ERROR:  duplicate key value violates unique constraint \"clients_phone_unique\"\n"
+        .'DETAIL:  Key (tenant_id, display_name, phone_e164)=(019adf3e-1c2b-7cde-8f00-1234567890ab, Ірина Коваль, +380671234567) already exists.');
+    $e = new QueryException('pgsql', 'insert into clients (tenant_id, display_name, phone_e164) values (?, ?, ?)',
+        ['019adf3e-1c2b-7cde-8f00-1234567890ab', 'Ірина Коваль', '+380671234567'], $driverError);
+
+    $logger = Log::channel('redaction_probe');
+    $handler = $logger->getLogger()->getHandlers()[0];
+    // Так пише обробник винятків Laravel (Handler::reportThrowable).
+    $logger->error($e->getMessage(), ['exception' => $e]);
+
+    $record = $handler->getRecords()[0];
+    $logged = json_encode([$record->message, $record->context], JSON_UNESCAPED_UNICODE);
+
+    expect($e->getMessage())->toContain('Ірина Коваль')
+        ->and($logged)->not->toContain('Ірина')->not->toContain('671234567')
+        ->and($record->message)->toContain('clients_phone_unique')
+        ->toContain('SQL: insert into clients (tenant_id, display_name, phone_e164) values (?, ?, ?)')
+        ->toContain('DETAIL:  '.SecretRedactor::REDACTED)
+        ->and($record->context['exception']['message'])->toBe($record->message);
+});
+
+it('masks the value PostgreSQL could not parse', function () {
+    $message = redactRecord('SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type uuid: "Ірина Коваль"')->message;
+
+    expect($message)->toBe('SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type uuid: "'.SecretRedactor::REDACTED.'"');
+});
+
+it('keeps PostgreSQL DETAIL without row values, such as deadlock diagnostics', function () {
+    $message = "ERROR:  deadlock detected\nDETAIL:  Process 12 waits for ShareLock on transaction 34; blocked by process 56.";
+
+    expect(redactRecord($message)->message)->toBe($message);
 });
 
 it('is attached to the log channels', function () {
