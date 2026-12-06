@@ -32,6 +32,12 @@ final class EloquentTenantDirectory implements TenantDirectory
             calendarVersion: $tenant->calendar_version,
             legalName: $tenant->legal_name,
             contacts: PublicContacts::fromArray($tenant->contacts),
+            city: $tenant->city,
+            address: $tenant->address,
+            addressPrecision: $tenant->address_precision,
+            lat: $tenant->lat,
+            lng: $tenant->lng,
+            version: $tenant->version,
         );
     }
 

@@ -41,6 +41,15 @@ return [
         'allow_test_keys' => filter_var(env('TURNSTILE_ALLOW_TEST_KEYS', false), FILTER_VALIDATE_BOOL),
     ],
 
+    /*
+     * API Cloudflare для purge HTML публічних сторінок за URL (арх. 11.3, App\Platform\EdgeCache). Id зони домену
+     * й токен API з правом Zone → Cache Purge видає замовник (Z1–Z3); порожні — purge лише пишеться в журнал.
+     */
+    'cloudflare' => [
+        'zone_id' => env('CLOUDFLARE_ZONE_ID'),
+        'api_token' => env('CLOUDFLARE_API_TOKEN'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

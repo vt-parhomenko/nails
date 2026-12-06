@@ -8,6 +8,7 @@ use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Scheduling\Http\Controllers\CalendarController;
 use App\Modules\Scheduling\Http\Controllers\PublicAvailabilityController;
+use App\Modules\Tenants\Http\Controllers\TenantController;
 use App\Platform\Http\RateLimits;
 use Illuminate\Support\Facades\Route;
 
@@ -44,6 +45,10 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::get('me', MeController::class)->name('me');
             Route::get('appointments', [AppointmentController::class, 'index'])->name('appointments.index');
             Route::get('calendar', CalendarController::class)->name('calendar');
+
+            Route::get('tenant', [TenantController::class, 'show'])->name('tenant.show');
+            Route::patch('tenant', [TenantController::class, 'update'])->middleware('if.match')->name('tenant.update');
+            Route::get('tenant/share', [TenantController::class, 'share'])->name('tenant.share');
         });
     });
 });

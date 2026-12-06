@@ -40,6 +40,9 @@
   Гонки — `Tests\Support\Concurrency\ParallelRequests` (окремі процеси PHP; лише закомічені дані, реальний час).
 - Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена. SQL у журнал іде лише з плейсхолдерами
   (`mask_bindings_in_exception_messages`, `QueryException` у `SecretRedactor`), PostgreSQL не пише значень параметрів.
+- Адреси публічних сторінок тенанта — лише `Tenants\Support\TenantLinks` (з `PUBLIC_BASE_URL`); мітки `src` — `Booking\Enums\ReferralSource`.
+  Purge HTML після змін — задача `Platform\EdgeCache\PurgeEdgeCache`, яку ставить синхронний слухач доменної події (зразок —
+  `TenantProfileChanged` → `PurgeTenantPages`); без `CLOUDFLARE_*` purge лише пишеться в журнал.
 - Публічні сторінки — `routes/public.php` (група `public`: без сесії, cookies і CSRF; HTML кешується на edge, тож нічого персонального).
   Дані іншого модуля для сторінки — через контракти (`BookingPageQuery`). Bootstrap-JSON острівця і `resources/js/booking/bootstrap.ts`
   змінюються разом.

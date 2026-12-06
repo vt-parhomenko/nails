@@ -38,6 +38,27 @@ final class PhoneNumber
     }
 
     /**
+     * E.164 будь-якого дійсного українського номера — мобільного чи стаціонарного (публічний телефон майстра чи студії,
+     * арх. 7.4) — або null.
+     */
+    public static function normalizeUa(string $raw): ?string
+    {
+        $raw = trim($raw);
+
+        if ($raw === '' || strlen($raw) > 32) {
+            return null;
+        }
+
+        try {
+            $phone = new LibPhoneNumber($raw, 'UA');
+
+            return $phone->isValid() && $phone->isOfCountry('UA') ? $phone->formatE164() : null;
+        } catch (Throwable) {
+            return null;
+        }
+    }
+
+    /**
      * Номер для показу людям (публічні контакти майстра): «+380 67 123 4567». Те, що не розбирається як номер,
      * повертається як є.
      */

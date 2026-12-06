@@ -68,8 +68,8 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 
 ## API майстра
 
-`/api/v1` (арх. 7.4, як реалізовано — 7.12): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
-`GET calendar`. Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+`/api/v1` (арх. 7.4, як реалізовано — 7.12, 7.15): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
+`GET calendar`, `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
 ```sh
@@ -83,7 +83,14 @@ dc run --rm --no-deps ops auth:login-code +380501234567
 curl -s -H 'Accept: application/json' -H 'X-App-Version: 1' -H 'Content-Type: application/json' \
   -d '{"phone":"0501234567","code":"<код>","device_id":"dev-1","device_name":"curl"}' http://localhost:8080/api/v1/auth/token
 curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http://localhost:8080/api/v1/appointments?from=2026-12-07&to=2026-12-07'
+curl -s -X PATCH -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' \
+  -H 'If-Match: <version з GET tenant>' -d '{"city":"Київ","contacts":{"instagram_username":"instagram.com/demo.nails"}}' \
+  http://localhost:8080/api/v1/tenant
+curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' http://localhost:8080/api/v1/tenant/share
 ```
+
+Після зміни профілю задача `PurgeEdgeCache` (черга `default`) інвалідує HTML сторінок тенанта на Cloudflare, якщо задано
+`CLOUDFLARE_ZONE_ID` і `CLOUDFLARE_API_TOKEN` (`env/app.env`); без них — лише запис у журнал.
 
 Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`; каталог кодів — арх. 7.11,
 тест `tests/Unit/Http/ProblemCatalogTest.php`). Мінімальна збірка Android — `MIN_APP_VERSION` (заголовок `X-App-Version`,
@@ -198,6 +205,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |
 | `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и, повторна перевірка, `SAVEPOINT`, журнали) |
 | `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
+| `app/Platform/EdgeCache/` | Purge HTML публічних сторінок за URL: `CloudflareEdgeCache` / `NullEdgeCache`, задача `PurgeEdgeCache` |
 | `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`); `Turnstile/TurnstileVerifier` — siteverify |
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
 | `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |
