@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { uk } from '../../resources/js/booking/lang/uk';
 import { ukManage } from '../../resources/js/booking/lang/uk-manage';
+import { HISTORY_MARK } from '../../resources/js/booking/platform/web';
 import { e2eEnv } from './env';
 import { bookingBootstrap, bookViaApi, downloadedText, postBookingViaApi } from './helpers';
 
@@ -63,7 +64,9 @@ test('the link shows the booking and lets the client move it to another day', as
     await expect(page.getByRole('status')).toHaveText(new RegExp(`${ukManage.rescheduledNow}|${ukManage.rescheduledPending}`));
     await expect(page.getByText(`${timeOf(target.start)}–${timeOf(target.end)}`)).toBeVisible();
 
-    // Після перезавантаження — той самий новий час із сервера.
+    // Після перезавантаження — той самий новий час із сервера. Закритий крок «Перенести» знімає свій запис історії
+    // (history.back() у WebPlatform) асинхронно: перезавантаження посеред цього переходу браузер обриває (ERR_ABORTED).
+    await page.waitForFunction((mark) => !(typeof history.state === 'object' && history.state !== null && mark in history.state), HISTORY_MARK);
     await page.reload();
     await expect(page.getByText(`${timeOf(target.start)}–${timeOf(target.end)}`)).toBeVisible();
 });
