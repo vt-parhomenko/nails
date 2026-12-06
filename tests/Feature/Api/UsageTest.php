@@ -1,8 +1,16 @@
 <?php
 
+use App\Modules\Billing\Actions\GrantCredits;
+use App\Modules\Billing\Contracts\CostMeter;
+use App\Modules\Billing\Data\UsageCharge;
 use App\Modules\Billing\Enums\UsageKind;
 use App\Modules\Billing\Enums\UsagePurpose;
+use App\Modules\Billing\Exceptions\DailyAiLimitExceeded;
+use App\Modules\Billing\Exceptions\InsufficientCredits;
+use App\Platform\Tenancy\TenantDb;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\Api\MasterApi;
 use Tests\Support\Billing\Credits;
@@ -73,6 +81,57 @@ it('reports the daily AI limit', function () {
 
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-16 00:00:01', 'Europe/Kyiv'));
     expect(usage($this, MasterApi::token($this->owner['user'], $this->tenant))->json('data.ai_daily_limit_reached'))->toBeFalse();
+});
+
+it('shows the real percent after a call refused for an estimate bigger than the credits left above 5 percent', function () {
+    Credits::allowance($this->tenant, monthlyUsd: '10', dailyAiUsd: '3');
+    Credits::use($this->tenant, 7_900_000, kind: UsageKind::Sms, purpose: UsagePurpose::Reminder);
+
+    expect(fn () => app(CostMeter::class)->check($this->tenant, new UsageCharge(UsageKind::Sms, UsagePurpose::Reminder, 2_500_000)))
+        ->toThrow(InsufficientCredits::class)
+        ->and(usage($this, MasterApi::token($this->owner['user'], $this->tenant))->json('data'))
+        ->toMatchArray(['remaining_percent' => 21, 'state' => 'ok', 'ai_daily_limit_reached' => false]);
+});
+
+it('shows the credits as exhausted after a call refused with a crumb left, as the notification said, until they grow', function () {
+    Credits::allowance($this->tenant, monthlyUsd: '1', dailyAiUsd: '100');
+    Credits::use($this->tenant, 970_000);
+    $token = MasterApi::token($this->owner['user'], $this->tenant);
+
+    expect(usage($this, $token)->json('data'))->toMatchArray(['remaining_percent' => 3, 'state' => 'critical']);
+
+    expect(fn () => app(CostMeter::class)->check($this->tenant, new UsageCharge(UsageKind::Llm, UsagePurpose::MasterAgent, 50_000)))
+        ->toThrow(InsufficientCredits::class);
+    Credits::use($this->tenant, 1_000, kind: UsageKind::Sms, purpose: UsagePurpose::Reminder);
+
+    expect(usage($this, $token)->json('data'))->toMatchArray(['remaining_percent' => 0, 'state' => 'exhausted'])
+        ->and(DB::connection('pgsql_migrator')->table('staff_notifications')->where('tenant_id', $this->tenant)->pluck('title')->all())
+        ->toContain('Кредити AI і SMS вичерпано');
+
+    app(TenantDb::class)->run($this->tenant, fn (Connection $db) => app(GrantCredits::class)
+        ->handle($db, $this->tenant, 1_000_000, 'test', 'test', CarbonImmutable::now()));
+
+    expect(usage($this, $token)->json('data'))->toMatchArray(['remaining_percent' => 51, 'state' => 'ok']);
+});
+
+it('reports the daily AI limit after a call refused with a crumb of it left, but not for a too big estimate', function () {
+    // Сценарій приймання 1.5.1: денний ліміт $3, витрачено $2.90, виклик з оцінкою $0.20.
+    Credits::allowance($this->tenant, monthlyUsd: '10', dailyAiUsd: '3');
+    Credits::use($this->tenant, 2_000_000);
+    $token = MasterApi::token($this->owner['user'], $this->tenant);
+    $meter = app(CostMeter::class);
+
+    // 1/3 ліміту лишилося: виклик на $1.50 не влазить, але ліміт не вичерпано.
+    expect(fn () => $meter->check($this->tenant, new UsageCharge(UsageKind::Llm, UsagePurpose::MasterAgent, 1_500_000)))
+        ->toThrow(DailyAiLimitExceeded::class)
+        ->and(usage($this, $token)->json('data.ai_daily_limit_reached'))->toBeFalse();
+
+    Credits::use($this->tenant, 900_000);
+    expect(fn () => $meter->check($this->tenant, new UsageCharge(UsageKind::Llm, UsagePurpose::MasterAgent, 200_000)))
+        ->toThrow(DailyAiLimitExceeded::class)
+        ->and(usage($this, $token)->json('data.ai_daily_limit_reached'))->toBeTrue()
+        ->and(DB::connection('pgsql_migrator')->table('staff_notifications')->where('tenant_id', $this->tenant)->pluck('title')->all())
+        ->toBe(['Денний ліміт AI вичерпано']);
 });
 
 it('shows a new month as full before the rollover reaches the tenant', function () {

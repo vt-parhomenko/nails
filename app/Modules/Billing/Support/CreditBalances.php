@@ -26,7 +26,8 @@ use stdClass;
  * - Тенант без ліміту отримує порожній баланс (granted = 0): платні виклики не проходять, а факти все одно обліковано.
  * - Пороги сповіщень: майстру — за залишком (20/5/0 %), власнику системи — за використанням (80/95/100 %), кожен поріг
  *   один раз за період; повернення залишку вище порогу (поповнення, повернення кредитів) знову «озброює» його.
- *   Денний ліміт AI — одне сповіщення за добу. Події — після коміту.
+ *   Відмова перевірки в критичній зоні — «вичерпано» (refuse()). Денний ліміт AI — одне сповіщення за добу. Події —
+ *   після коміту.
  */
 final readonly class CreditBalances
 {
@@ -104,12 +105,17 @@ final readonly class CreditBalances
     }
 
     /**
-     * Виклик відхилено, бо кредитів не вистачає на оцінку: для майстра це вже «кредити вичерпано» (0 %), для власника
-     * системи — 100 %, навіть якщо крихта залишку лишилася.
+     * Виклик відхилено, бо кредитів не вистачає на оцінку (арх. 8.11). Якщо залишок уже в критичній зоні (≤ 5 %) чи ліміту
+     * немає, для майстра це «кредити вичерпано» (0 %), для власника системи — 100 %: крихти, меншої за виклик, не
+     * вистачає ні на що. Позначка staff_alert_percent = 0 тримається, доки залишок не зросте (поповнення, повернення) чи
+     * не почнеться новий період, і GET /usage показує те саме (DatabaseCreditUsage). Вище критичної зони відмова означає
+     * завелику оцінку, а не вичерпання: пороги лишаються фактичними, сповіщень немає.
      */
-    public function markExhausted(Connection $db, string $tenantId, BalanceRow $row): void
+    public function refuse(Connection $db, string $tenantId, BalanceRow $row, bool $withoutAllowance): void
     {
-        $this->alert($db, $tenantId, $row, staffLevel: 0, ownerLevel: $this->ownerThresholds() === [] ? null : max($this->ownerThresholds()));
+        if ($withoutAllowance || CreditMath::critical($row->granted, $row->spent)) {
+            $this->alert($db, $tenantId, $row, staffLevel: 0, ownerLevel: $this->ownerThresholds() === [] ? null : max($this->ownerThresholds()), rearm: false);
+        }
     }
 
     /** Денний ліміт AI доби вичерпано: одне сповіщення за добу (позначка в credit_daily_usage). */
@@ -201,19 +207,21 @@ final readonly class CreditBalances
             $after,
             CreditMath::remainingLevel($granted, $spent, $this->staffThresholds()),
             CreditMath::usedLevel($granted, $spent, $this->ownerThresholds()),
+            rearm: $after->remaining() > $row->remaining(),
         );
     }
 
     /**
-     * Новий пройдений поріг глибший за надісланий — сповіщення й позначка; рівень повернувся вище — позначка знижується
-     * (поріг знову «озброєно»), без сповіщення.
+     * Новий пройдений поріг глибший за надісланий — сповіщення й позначка. Якщо залишок зріс ($rearm: поповнення,
+     * повернення) і рівень повернувся вище — позначка знижується (поріг знову «озброєно»), без сповіщення. Списання
+     * позначку не знижує: «вичерпано» після відмови (refuse()) не змінюється на фактичні 5 % наступним дрібним викликом.
      */
-    private function alert(Connection $db, string $tenantId, BalanceRow $row, ?int $staffLevel, ?int $ownerLevel): BalanceRow
+    private function alert(Connection $db, string $tenantId, BalanceRow $row, ?int $staffLevel, ?int $ownerLevel, bool $rearm): BalanceRow
     {
         $staffFires = $staffLevel !== null && ($row->staffAlertPercent === null || $staffLevel < $row->staffAlertPercent);
         $ownerFires = $ownerLevel !== null && ($row->ownerAlertPercent === null || $ownerLevel > $row->ownerAlertPercent);
-        $staffStored = $staffFires || $staffLevel === null || $staffLevel > ($row->staffAlertPercent ?? 100) ? $staffLevel : $row->staffAlertPercent;
-        $ownerStored = $ownerFires || $ownerLevel === null || $ownerLevel < ($row->ownerAlertPercent ?? 0) ? $ownerLevel : $row->ownerAlertPercent;
+        $staffStored = $staffFires || ($rearm && ($staffLevel === null || $staffLevel > ($row->staffAlertPercent ?? 100))) ? $staffLevel : $row->staffAlertPercent;
+        $ownerStored = $ownerFires || ($rearm && ($ownerLevel === null || $ownerLevel < ($row->ownerAlertPercent ?? 0))) ? $ownerLevel : $row->ownerAlertPercent;
 
         if ($staffStored !== $row->staffAlertPercent || $ownerStored !== $row->ownerAlertPercent) {
             $db->table('credit_balances')->where('tenant_id', $tenantId)->update([

@@ -12,6 +12,11 @@ final class CreditMath
 {
     public const int MICROS_PER_USD = 1_000_000;
 
+    /** Стан `low` — залишок не більше 20 %, `critical` — не більше 5 % (GET /usage, арх. 8.11). */
+    public const int LOW_PERCENT = 20;
+
+    public const int CRITICAL_PERCENT = 5;
+
     /** Кредити за собівартість $micros із націнкою в тисячних ($markupMilli = 1000 — без націнки). */
     public static function credits(int $micros, int $markupMilli): int
     {
@@ -70,10 +75,19 @@ final class CreditMath
 
         return match (true) {
             $granted <= 0 || $remaining <= 0 => CreditState::Exhausted,
-            $remaining * 100 <= 5 * $granted => CreditState::Critical,
-            $remaining * 100 <= 20 * $granted => CreditState::Low,
+            self::critical($granted, $spent) => CreditState::Critical,
+            $remaining * 100 <= self::LOW_PERCENT * $granted => CreditState::Low,
             default => CreditState::Ok,
         };
+    }
+
+    /**
+     * Залишку $total − $used не більше 5 % від $total (критична зона, і без обсягу теж). Відмова перевірки через брак
+     * кредитів у цій зоні — вичерпання (крихти не вистачає на виклик), вище — завелика оцінка (арх. 8.11).
+     */
+    public static function critical(int $total, int $used): bool
+    {
+        return $total <= 0 || ($total - $used) * 100 <= self::CRITICAL_PERCENT * $total;
     }
 
     /**

@@ -119,8 +119,12 @@ it('notifies about the daily AI limit once a day, and again the next day', funct
     }
 
     CarbonImmutable::setTestNow(CarbonImmutable::parse('2026-12-16 09:00', 'Europe/Kyiv'));
-    // Нова доба: ліміт не досягнуто записом, але виклик, що не влазить, — теж «ліміт вичерпано».
+    // Нова доба: виклик, більший за весь денний ліміт, відхилено, але ліміт не вичерпано — сповіщення немає.
     expect(fn () => app(CostMeter::class)->check($this->tenant, new UsageCharge(UsageKind::Llm, UsagePurpose::MasterAgent, 10_001)))
+        ->toThrow(DailyAiLimitExceeded::class);
+    // Ліміт не досягнуто записом, але від нього лишилася крихта (4 %), і виклик у неї не влазить, — «ліміт вичерпано».
+    Credits::use($this->tenant, 9_600);
+    expect(fn () => app(CostMeter::class)->check($this->tenant, new UsageCharge(UsageKind::Llm, UsagePurpose::MasterAgent, 500)))
         ->toThrow(DailyAiLimitExceeded::class);
 
     $daily = array_values(array_filter(staffNotifications($this->tenant), fn (array $row): bool => $row['data']['reason'] === 'ai_daily_limit'));
@@ -142,6 +146,51 @@ it('treats a refused call as exhausted credits even with a crumb left', function
         // 1 % залишку — одразу найглибший пройдений поріг (5 %), відмова — 0 %.
         ->and(array_column(array_column(staffNotifications($this->tenant), 'data'), 'remaining_percent'))->toBe([5, 0])
         ->and(ownerMails())->toContain('Кредити тенанта olena-nails: використано 100%');
+});
+
+it('keeps the real thresholds when a call is refused for an estimate bigger than the credits left above 5 percent', function () {
+    // Сценарій приймання 1.5.1: $10, витрачено $7.90 (залишок 21 %), SMS з оцінкою $2.50 не влазить.
+    Credits::allowance($this->tenant, monthlyUsd: '10', dailyAiUsd: '100');
+    Credits::use($this->tenant, 7_900_000);
+
+    expect(fn () => app(CostMeter::class)->check($this->tenant, new UsageCharge(UsageKind::Sms, UsagePurpose::Reminder, 2_500_000)))
+        ->toThrow(InsufficientCredits::class)
+        // Це завелика оцінка, а не вичерпання: ні «вичерпано» майстру, ні 100 % власнику системи.
+        ->and(staffNotifications($this->tenant))->toBe([])
+        ->and(ownerMails())->toBe([])
+        ->and(Credits::balance($this->tenant))->toMatchArray(['staff_alert' => null, 'owner_alert' => null]);
+
+    Credits::use($this->tenant, 200_000);     // 19 % → 20, і 81 % використано → 80
+    Credits::use($this->tenant, 1_500_000);   // 4 % → 5, 96 % → 95
+    Credits::use($this->tenant, 400_000);     // 0 % → 0, 100 %
+
+    expect(array_column(array_column(staffNotifications($this->tenant), 'data'), 'remaining_percent'))->toBe([20, 5, 0])
+        ->and(ownerMails())->toBe([
+            'Кредити тенанта olena-nails: використано 80%',
+            'Кредити тенанта olena-nails: використано 95%',
+            'Кредити тенанта olena-nails: використано 100%',
+        ]);
+});
+
+it('keeps exhausted after a refusal in the critical zone while small calls still pass, until the credits grow', function () {
+    Credits::allowance($this->tenant, monthlyUsd: '1', dailyAiUsd: '100');
+    Credits::use($this->tenant, 970_000);   // 3 % → 5
+    $meter = app(CostMeter::class);
+
+    expect(fn () => $meter->check($this->tenant, new UsageCharge(UsageKind::Llm, UsagePurpose::MasterAgent, 50_000)))->toThrow(InsufficientCredits::class);
+    // Дрібний виклик ще проходить, але позначку «вичерпано» він не знімає, а наступна відмова не повторює сповіщення.
+    $meter->check($this->tenant, new UsageCharge(UsageKind::Sms, UsagePurpose::Reminder, 1_000));
+    Credits::use($this->tenant, 1_000, kind: UsageKind::Sms, purpose: UsagePurpose::Reminder);
+    expect(fn () => $meter->check($this->tenant, new UsageCharge(UsageKind::Llm, UsagePurpose::MasterAgent, 50_000)))->toThrow(InsufficientCredits::class);
+
+    expect(array_column(array_column(staffNotifications($this->tenant), 'data'), 'remaining_percent'))->toBe([5, 0])
+        ->and(Credits::balance($this->tenant))->toMatchArray(['staff_alert' => 0, 'owner_alert' => 100]);
+
+    // Поповнення: залишок 1 029 000 з 2 000 000 (51 %) — пороги знову «озброєно».
+    app(TenantDb::class)->run($this->tenant, fn (Connection $db) => app(GrantCredits::class)
+        ->handle($db, $this->tenant, 1_000_000, 'test', 'test', CarbonImmutable::now()));
+
+    expect(Credits::balance($this->tenant))->toMatchArray(['staff_alert' => null, 'owner_alert' => null]);
 });
 
 it('arms the passed thresholds again after a grant, and resets them in a new period', function () {

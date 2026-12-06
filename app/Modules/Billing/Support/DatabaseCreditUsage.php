@@ -5,6 +5,7 @@ namespace App\Modules\Billing\Support;
 use App\Modules\Billing\Contracts\CreditUsage;
 use App\Modules\Billing\Data\UsageShares;
 use App\Modules\Billing\Data\UsageSummary;
+use App\Modules\Billing\Enums\CreditState;
 use App\Platform\Tenancy\TenantDb;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
@@ -25,24 +26,31 @@ final readonly class DatabaseCreditUsage implements CreditUsage
         $db = $this->connection();
         $period = CreditCalendar::period($now);
         $allowance = AllowanceRows::current($db, $tenantId, $now)?->settings;
-        $row = $db->table('credit_balances')->where('tenant_id', $tenantId)->first(['period', 'granted', 'spent']);
+        $row = $db->table('credit_balances')->where('tenant_id', $tenantId)->first(['period', 'granted', 'spent', 'staff_alert_percent']);
+        $current = $row instanceof stdClass && (string) $row->period >= $period;
+        // Майстру вже сказали «вичерпано» (відмова в критичній зоні, CreditBalances::refuse()) — показуємо те саме, доки
+        // залишок не зросте чи не почнеться новий період; так само з денним лімітом AI (CreditBalances::markDailyLimit()).
+        $exhausted = $current && $row->staff_alert_percent !== null && (int) $row->staff_alert_percent === 0;
 
         [$granted, $spent] = match (true) {
             ! $row instanceof stdClass => [0, 0],
-            (string) $row->period < $period => [$allowance === null ? 0 : $allowance->monthlyCredits, 0],
+            ! $current => [$allowance === null ? 0 : $allowance->monthlyCredits, 0],
             default => [(int) $row->granted, (int) $row->spent],
         };
 
-        $aiToday = (int) $db->table('credit_daily_usage')
+        $today = $db->table('credit_daily_usage')
             ->where('tenant_id', $tenantId)
             ->where('day', CreditCalendar::day($now))
-            ->value('ai_spent');
+            ->first(['ai_spent', 'ai_limit_alerted']);
+
+        $aiLimitAlerted = $today instanceof stdClass && (bool) $today->ai_limit_alerted;
+        $aiToday = $today instanceof stdClass ? (int) $today->ai_spent : 0;
 
         return new UsageSummary(
-            remainingPercent: CreditMath::remainingPercent($granted, $spent),
-            state: CreditMath::state($granted, $spent),
+            remainingPercent: $exhausted ? 0 : CreditMath::remainingPercent($granted, $spent),
+            state: $exhausted ? CreditState::Exhausted : CreditMath::state($granted, $spent),
             periodEndsOn: CreditCalendar::periodEnd($period),
-            aiDailyLimitReached: $allowance === null || $aiToday >= $allowance->dailyAiCap,
+            aiDailyLimitReached: $allowance === null || $aiLimitAlerted || $aiToday >= $allowance->dailyAiCap,
         );
     }
 

@@ -110,7 +110,7 @@ final readonly class DatabaseCostMeter implements CostMeter
         $estimate = CreditMath::credits($charge->estimatedMicros, $allowance?->markupMilli() ?? 1000);
 
         if ($allowance === null || $balance->spent + $estimate > $balance->granted || $balance->remaining() <= 0) {
-            $this->balances->markExhausted($db, $tenantId, $balance);
+            $this->balances->refuse($db, $tenantId, $balance, withoutAllowance: $allowance === null);
 
             return new InsufficientCredits($tenantId);
         }
@@ -123,7 +123,11 @@ final readonly class DatabaseCostMeter implements CostMeter
         $daily = $this->balances->daily($db, $tenantId, $day);
 
         if ($allowance->dailyAiCap < $daily['ai'] + $estimate) {
-            $this->balances->markDailyLimit($db, $tenantId, $day);
+            // Як і з балансом: «ліміт вичерпано» — лише коли від денного ліміту лишилася крихта (≤ 5 %), а не через
+            // завелику оцінку одного виклику. GET /usage бачить ту саму позначку (ai_limit_alerted).
+            if (CreditMath::critical($allowance->dailyAiCap, $daily['ai'])) {
+                $this->balances->markDailyLimit($db, $tenantId, $day);
+            }
 
             return new DailyAiLimitExceeded($tenantId);
         }

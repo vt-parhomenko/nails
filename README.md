@@ -202,6 +202,9 @@ dc exec app php artisan reports:usage-staff --kind=weekly   # звіт будь-
 curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' http://localhost:8080/api/v1/usage
 ```
 
+Відмова перевірки через брак кредитів (чи денного ліміту AI) — «вичерпано» для майстра й `GET /usage` лише тоді, коли лишилося
+не більше 5 %; відмова з більшим залишком означає завелику оцінку одного виклику: сповіщень немає, відсотки фактичні (арх. 8.11).
+
 Справжніх платних викликів ще немає (ключ OpenRouter — задача 1.5.2): облік перевірено тестами на штучних фактах
 (`tests/Feature/Billing`, гонка — `CostMeterRaceTest` з окремими процесами).
 
