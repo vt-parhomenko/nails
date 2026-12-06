@@ -37,12 +37,19 @@
   сирим `SAVEPOINT`, не вкладеним `transaction()`: на дедлоку Laravel не відкочує точку збереження в PostgreSQL.
 - Тести з `Http::fake()`: заглушки додаються, а не замінюються — для іншої відповіді в тому самому тесті спершу
   `Http::swap(new Illuminate\Http\Client\Factory)`. Час БД (`now()` у SQL) не підкоряється `CarbonImmutable::setTestNow()`.
-  Гонки — `Tests\Support\Concurrency\ParallelRequests` (окремі процеси PHP; лише закомічені дані, реальний час).
+  Гонки — `Tests\Support\Concurrency\ParallelRequests` (окремі процеси PHP; лише закомічені дані, реальний час). Бар'єр чекайте
+  за конкретним ключем advisory-lock у `pg_locks` (`(classid::bigint << 32) | objid` = `hashtextextended(ключ, 0)`), а не за кількістю
+  очікувань: процеси попереднього збою можуть ще висіти. `pg_stat_activity` у відкритій транзакції тесту — знімок на її початок.
+  Рядок `tenants` у тесті тримайте `FOR NO KEY UPDATE`: `FOR UPDATE` блокує перевірки FK (`FOR KEY SHARE`) у будь-якій вставці тенанта.
 - Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена. SQL у журнал іде лише з плейсхолдерами
   (`mask_bindings_in_exception_messages`, `QueryException` у `SecretRedactor`), PostgreSQL не пише значень параметрів.
 - Послуги змінюються лише через Actions модуля Catalog (журнал, `calendar_version++`, подія `ServicesChanged` → purge), не через
   модель `Service`. Ціна й тривалість послуги в конкретного майстра — `ServiceDirectory::forStaff()` (перевизначення `staff_services`,
   `null` — не виконує), а не `find()`; `staff_services` зберігає лише відмінності від типового (арх. 4.3, 7.16).
+- Розклад змінюється лише через Actions модуля Scheduling (`SetWeeklyTemplate`, `Create|Update|DeleteScheduleException`): ексклюзивний
+  `TenantLocks::scheduleExclusive()`, журнал, `calendar_version++`, подія `ScheduleChanged`; доменні правила інтервалів і дат —
+  `Scheduling\Support\ScheduleValidation` (перевіряють самі Actions, тож однаково для API й агента). Робочий час майстра на дату —
+  лише `Scheduling\Availability\EffectiveSchedule` (шаблон + винятки в порядку створення), а не таблиці розкладу напряму (арх. 7.17).
 - Ідентифікатор у шляху API — `->where(['param' => RoutePatterns::UUID])` (UUID у нижньому регістрі; не-UUID до БД не доходить,
   інакше 22P02 → 500). Довідникові списки (послуги, довідник) — без пагінації, решта списків — курсорні сторінки.
 - Адреси публічних сторінок тенанта — лише `Tenants\Support\TenantLinks` (з `PUBLIC_BASE_URL`); мітки `src` — `Booking\Enums\ReferralSource`.

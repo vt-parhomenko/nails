@@ -13,6 +13,8 @@ use App\Modules\Clients\Enums\ConsentSource;
 use App\Modules\Identity\Enums\MembershipRole;
 use App\Modules\Identity\Enums\MembershipStatus;
 use App\Modules\Scheduling\Enums\ConfirmationMode;
+use App\Modules\Scheduling\Enums\ExceptionMode;
+use App\Modules\Scheduling\Enums\ExceptionSource;
 use App\Modules\Scheduling\Enums\IntervalKind;
 use App\Modules\Tenants\Enums\AddressPrecision;
 use App\Modules\Tenants\Enums\TenantMode;
@@ -355,6 +357,10 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [ServiceKind::class, 'appointment_items', 'appointment_items_kind_check'],
     [AliasSource::class, 'service_aliases', 'service_aliases_source_check'],
     [IntervalKind::class, 'schedule_template_intervals', 'schedule_template_intervals_kind_check'],
+    [IntervalKind::class, 'schedule_exception_intervals', 'schedule_exception_intervals_kind_check'],
+    [ExceptionMode::class, 'schedule_exceptions', 'schedule_exceptions_mode_check'],
+    [ExceptionSource::class, 'schedule_exceptions', 'schedule_exceptions_source_check'],
+    [ActorKind::class, 'schedule_exceptions', 'schedule_exceptions_created_by_type_check'],
     [ConfirmationMode::class, 'booking_rules', 'booking_rules_confirmation_mode_check'],
     [ConsentSource::class, 'client_consents', 'client_consents_source_check'],
     [ConsentDocumentKind::class, 'consent_documents', 'consent_documents_kind_check'],

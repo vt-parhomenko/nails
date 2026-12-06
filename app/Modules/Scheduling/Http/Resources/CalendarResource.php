@@ -42,7 +42,7 @@ final class CalendarResource extends JsonResource
                 'date' => $day->date,
                 'staff' => collect($day->staff)->map(fn (StaffDay $staff): array => [
                     'staff_id' => $staff->staffId,
-                    /** Ефективний робочий час (без перерв); порожній список — вихідний. */
+                    /** Ефективний робочий час (шаблон із винятками, без перерв); порожній список — вихідний. */
                     'work_intervals' => collect($staff->work)->map(fn (TimeRange $range): array => $this->range($range))->values()->all(),
                     /** Перерви в межах робочого часу. */
                     'breaks' => collect($staff->breaks)->map(fn (TimeRange $range): array => $this->range($range))->values()->all(),

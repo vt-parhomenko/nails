@@ -11,27 +11,24 @@ use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Modules\Scheduling\Data\DaySlots;
 use App\Modules\Scheduling\Data\ServiceSpec;
 use App\Modules\Scheduling\Enums\Audience;
-use App\Modules\Scheduling\Enums\IntervalKind;
 use App\Modules\Scheduling\Models\BookingRule;
-use App\Modules\Scheduling\Models\ScheduleTemplate;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Platform\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
 use Illuminate\Container\Attributes\Scoped;
-use Illuminate\Support\Collection;
 use InvalidArgumentException;
 
 /**
  * Алгоритм вільних слотів, версія 0 (арх. 6.1–6.2, задача 1.1.5).
  *
- * Що є: робочий час із тижневого шаблону, зайнятість активних записів із буферами, сітка з перезапуском від
- * кожного вільного проміжку, «хвіст впритул», мінімальний час до запису й горизонт для CLIENT, переведення
- * локального часу тенанта в UTC через Carbon.
+ * Що є: робочий час — тижневий шаблон із винятками розкладу (EffectiveSchedule, задача 1.2.2), зайнятість активних
+ * записів із буферами, сітка з перезапуском від кожного вільного проміжку, «хвіст впритул», мінімальний час до запису
+ * й горизонт для CLIENT, переведення локального часу тенанта в UTC через Carbon.
  *
  * Перевизначення майстра (staff_services, задача 1.2.1) уже діють: тривалість і ціна serviceSpec — як у цього
  * майстра, а послуга, яку він не виконує, вікон не має.
  *
- * Чого ще немає (задачі 1.2.x): винятків розкладу (1.2.2), періодів правил — береться лише дефолтний рядок
+ * Чого ще немає (задачі 1.2.x): періодів правил — береться лише дефолтний рядок
  * (1.2.3), комбо з додатковими у виборі, «будь-якого майстра», ущільнення і прапорця recommended,
  * exclude_appointment_id для перенесення, кешу (1.2.4). Тобто зараз CLIENT отримує всю сітку після фільтрів
  * мінімального часу й горизонту — як з вимкненим ущільненням.
@@ -50,7 +47,7 @@ final class AvailabilityEngine implements Availability
         private readonly TenantDirectory $tenants,
         private readonly ServiceDirectory $services,
         private readonly StaffOccupancy $occupancy,
-        private readonly WorkIntervals $workIntervals,
+        private readonly EffectiveSchedule $schedule,
         private readonly SlotGrid $grid,
     ) {}
 
@@ -100,21 +97,14 @@ final class AvailabilityEngine implements Availability
             return [];
         }
 
-        $templates = $this->templates($query->staffId, $from->toDateString(), $to->toDateString());
+        $dates = EffectiveSchedule::dates($from->toDateString(), $to->toDateString());
+        $plans = $this->schedule->dayPlans([$query->staffId], $dates, $timezone)[$query->staffId] ?? [];
         $occupied = $this->occupied($query->staffId, $from, $to, $timezone);
         $result = [];
 
-        for ($day = $from; $day->lessThanOrEqualTo($to); $day = $day->addDay()) {
-            $date = $day->toDateString();
-            $template = $templates->first(fn (ScheduleTemplate $t): bool => $t->valid_from->toDateString() <= $date
-                && ($t->valid_to === null || $date <= $t->valid_to->toDateString()));
-
-            $starts = [];
-
-            if ($template !== null) {
-                $work = $this->workIntervals->forDate($this->intervalsOf($template), $date, $timezone);
-                $starts = $work === [] ? [] : $this->grid->candidates($work, $occupied, $spec, $step);
-            }
+        foreach ($dates as $date) {
+            $work = $plans[$date]['work'] ?? [];
+            $starts = $work === [] ? [] : $this->grid->candidates($work, $occupied, $spec, $step);
 
             if ($earliestStart !== null) {
                 $starts = array_values(array_filter($starts, static fn (int $t): bool => $t >= $earliestStart));
@@ -166,41 +156,6 @@ final class AvailabilityEngine implements Availability
             && $service->isActive
             && $service->kind !== ServiceKind::Addon
             && ($audience === Audience::Staff || $service->isBookableOnline);
-    }
-
-    /**
-     * Версії шаблону майстра, що діють хоча б один день діапазону.
-     *
-     * @return Collection<int, ScheduleTemplate>
-     */
-    private function templates(string $staffId, string $from, string $to): Collection
-    {
-        return ScheduleTemplate::query()
-            ->with('intervals')
-            ->where('staff_id', $staffId)
-            ->where('valid_from', '<=', $to)
-            ->where(fn ($q) => $q->whereNull('valid_to')->orWhere('valid_to', '>=', $from))
-            ->orderBy('valid_from')
-            ->get();
-    }
-
-    /**
-     * @return list<array{weekday: int, start: string, end: string, kind: IntervalKind}>
-     */
-    private function intervalsOf(ScheduleTemplate $template): array
-    {
-        $intervals = [];
-
-        foreach ($template->intervals as $interval) {
-            $intervals[] = [
-                'weekday' => $interval->weekday,
-                'start' => $interval->start_time,
-                'end' => $interval->end_time,
-                'kind' => $interval->kind,
-            ];
-        }
-
-        return $intervals;
     }
 
     /**

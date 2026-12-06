@@ -11,6 +11,8 @@ use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Scheduling\Http\Controllers\CalendarController;
 use App\Modules\Scheduling\Http\Controllers\PublicAvailabilityController;
+use App\Modules\Scheduling\Http\Controllers\ScheduleExceptionController;
+use App\Modules\Scheduling\Http\Controllers\ScheduleTemplateController;
 use App\Modules\Tenants\Http\Controllers\TenantController;
 use App\Platform\Http\RateLimits;
 use App\Platform\Http\RoutePatterns;
@@ -71,6 +73,15 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::prefix('staff/{staff}')->where(['staff' => RoutePatterns::UUID])->name('staff.')->group(function () {
                 Route::get('services', [StaffServiceController::class, 'index'])->name('services.index');
                 Route::put('services', [StaffServiceController::class, 'update'])->name('services.update');
+
+                Route::get('schedule/templates', [ScheduleTemplateController::class, 'index'])->name('schedule.templates.index');
+                Route::put('schedule/templates', [ScheduleTemplateController::class, 'update'])->name('schedule.templates.update');
+                Route::get('schedule/exceptions', [ScheduleExceptionController::class, 'index'])->name('schedule.exceptions.index');
+                Route::post('schedule/exceptions', [ScheduleExceptionController::class, 'store'])->name('schedule.exceptions.store');
+                Route::prefix('schedule/exceptions/{exception}')->where(['exception' => RoutePatterns::UUID])->name('schedule.exceptions.')->group(function () {
+                    Route::patch('/', [ScheduleExceptionController::class, 'update'])->middleware('if.match')->name('update');
+                    Route::delete('/', [ScheduleExceptionController::class, 'destroy'])->name('destroy');
+                });
             });
         });
     });
