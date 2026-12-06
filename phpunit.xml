@@ -50,6 +50,14 @@
         <env name="TURNSTILE_SECRET_KEY" value="1x0000000000000000000000000000000AA" force="true"/>
         <env name="TURNSTILE_HOSTNAME" value="example.ua" force="true"/>
         <env name="TURNSTILE_ALLOW_TEST_KEYS" value="true" force="true"/>
+        <!-- Realtime (задача 1.2.11): ключі Mercure лише для тестів. MERCURE_URL порожній — подія лише пишеться в журнал
+             (NullRealtimePublisher); тест ізоляції топіків запускає власний хаб FrankenPHP на випадковому порту. -->
+        <env name="MERCURE_URL" value="" force="true"/>
+        <env name="MERCURE_PUBLIC_URL" value="https://api.example.ua/.well-known/mercure" force="true"/>
+        <env name="MERCURE_ISSUER" value="https://example.ua" force="true"/>
+        <env name="MERCURE_PUBLISHER_JWT_KEY" value="test-publisher-key-0123456789abcdef0123456789abcdef" force="true"/>
+        <env name="MERCURE_SUBSCRIBER_JWT_KEY" value="test-subscriber-key-0123456789abcdef0123456789abcdef" force="true"/>
+        <env name="MERCURE_COOKIE_NAME" value="" force="true"/>
         <!-- Паралельний запуск Pest: кожен процес створює власну nails_test_N з шаблону (tests/Support/TestDatabase.php),
              тож вбудоване створення БД Laravel вимкнено. Суперкористувач - лише dev/CI-кластера. -->
         <server name="LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES" value="1"/>

@@ -38,3 +38,9 @@ it('configures both queue connections on redis-queue with after_commit', functio
     ['redis', 90],
     ['redis-long', 360],
 ]);
+
+it('polls the fast queues every second so realtime events reach the app quickly', function () {
+    // Публікації realtime (calendar.changed) ідуть через notifications: типові 3 с сну порожньої черги — більша
+    // частина затримки «зміна → подія в застосунку» (задача 1.2.11, арх. 7.7).
+    expect(config('horizon.defaults.fast.sleep'))->toBe(1);
+});

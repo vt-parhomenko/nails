@@ -7,6 +7,7 @@ use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Ops\OpsServiceProvider;
 use App\Modules\Scheduling\SchedulingServiceProvider;
 use App\Modules\Tenants\TenantsServiceProvider;
+use App\Platform\Realtime\RealtimeServiceProvider;
 use App\Platform\Tenancy\TenancyServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\HorizonServiceProvider;
@@ -14,6 +15,7 @@ use App\Providers\HorizonServiceProvider;
 return [
     // Ядро тенантності реєструє закриті заглушки контрактів; модулі після нього замінюють їх справжніми.
     TenancyServiceProvider::class,
+    RealtimeServiceProvider::class,
     IdentityServiceProvider::class,
     TenantsServiceProvider::class,
     CatalogServiceProvider::class,

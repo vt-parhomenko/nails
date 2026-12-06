@@ -228,6 +228,14 @@ return [
     'max_execution_time' => 30,
 
     /*
+     * Вбудований хаб Mercure FrankenPHP (арх. 7.7, спайк 1.1.S1): директиви блоку mercure { … } для Caddyfile.
+     * Тут null навмисно — значення ставить App\Platform\Realtime\RealtimeServiceProvider з config/realtime.php
+     * (MercureHub::directives(); без ключів MERCURE_*_JWT_KEY хаб вимкнено). Драйвер broadcasting Laravel не
+     * використовується (арх. 2.1).
+     */
+    'mercure' => null,
+
+    /*
     |--------------------------------------------------------------------------
     | Octane Server State File
     |--------------------------------------------------------------------------
