@@ -7,11 +7,14 @@ use App\Modules\Scheduling\Data\BookingWindow;
 use App\Modules\Scheduling\Enums\ConfirmationMode;
 use App\Modules\Scheduling\Models\BookingRule;
 
-final class EloquentBookingRules implements BookingRules
+final readonly class EloquentBookingRules implements BookingRules
 {
+    public function __construct(private EffectiveRules $rules) {}
+
     public function confirmationMode(string $date): ConfirmationMode
     {
-        return BookingRule::query()->defaults()->first()->confirmation_mode ?? ConfirmationMode::Manual;
+        // Ефективні правила дати запису: період із ручним підтвердженням діє лише на свої дати (задача 1.2.3).
+        return $this->rules->forDate($date)->confirmationMode ?? ConfirmationMode::Manual;
     }
 
     public function clientWindow(): ?BookingWindow

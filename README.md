@@ -68,12 +68,14 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 
 ## API майстра
 
-`/api/v1` (арх. 7.4, як реалізовано — 7.12, 7.15–7.17): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
+`/api/v1` (арх. 7.4, як реалізовано — 7.12, 7.15–7.18): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
 `GET calendar`, `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»),
 `GET catalog/services` (стандартний довідник), `GET|POST services`, `GET|PATCH|DELETE services/{id}`,
 `PUT services/{id}/combo-items|addons|aliases`, `GET|PUT staff/{id}/services` (ціна й тривалість майстра),
 `GET|PUT staff/{id}/schedule/templates` (тижневий шаблон з дати), `GET|POST staff/{id}/schedule/exceptions`,
-`PATCH|DELETE staff/{id}/schedule/exceptions/{id}` (вихідний, інші години, додатковий час, разова перерва). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+`PATCH|DELETE staff/{id}/schedule/exceptions/{id}` (вихідний, інші години, додатковий час, разова перерва),
+`GET|PUT booking-rules` (загальні правила запису), `GET|POST booking-rules/periods`, `PATCH|DELETE booking-rules/periods/{id}`
+(періоди з іншими правилами). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
 ```sh
@@ -104,12 +106,17 @@ curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Au
 curl -s -X PUT -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' \
   -d '{"valid_from":"2026-12-14","intervals":[{"weekday":1,"start":"10:00","end":"18:00"},{"weekday":1,"start":"13:00","end":"14:00","kind":"break"}]}' \
   http://localhost:8080/api/v1/staff/<staff_id>/schedule/templates
+curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' \
+  -d '{"date_from":"2026-12-24","date_to":"2026-12-31","confirmation_mode":"manual","horizon_days":7}' \
+  http://localhost:8080/api/v1/booking-rules/periods
 ```
 
 Після зміни профілю чи послуг задача `PurgeEdgeCache` (черга `default`) інвалідує HTML сторінок тенанта на Cloudflare, якщо задано
 `CLOUDFLARE_ZONE_ID` і `CLOUDFLARE_API_TOKEN` (`env/app.env`); без них — лише запис у журнал. Послуги змінює лише власник;
 перевизначення майстра (`staff/{id}/services`) одразу змінюють його вікна й ціну на сторінці запису. Графік (шаблон і винятки)
 змінює власник для будь-якого майстра й майстер для себе; нові години одразу діють у вікнах сторінки запису й у `calendar`.
+Правила запису змінює лише власник; на кожну дату діють загальні правила з полями періоду, що її містить (`null` у періоді —
+«як у загальних»), а зміна правил чистить кеш `/{slug}/book` і `/{slug}/tg`.
 
 Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`; каталог кодів — арх. 7.11,
 тест `tests/Unit/Http/ProblemCatalogTest.php`). Мінімальна збірка Android — `MIN_APP_VERSION` (заголовок `X-App-Version`,
@@ -220,7 +227,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
 | `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `demo:seed` |
 | `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` v0 (арх. 6.7): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт; `StaffCalendar` для `GET calendar` |
-| `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation` |
+| `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation`. Правила запису (арх. 7.18): `UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod` — lock правил, журнал, `calendar_version++`, подія `BookingRulesChanged` → purge; правила на дату — `Support/EffectiveRules` |
 | `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
 | `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |
 | `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и, повторна перевірка, `SAVEPOINT`, журнали) |

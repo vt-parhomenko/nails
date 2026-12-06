@@ -11,7 +11,7 @@ use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Modules\Scheduling\Data\DaySlots;
 use App\Modules\Scheduling\Data\ServiceSpec;
 use App\Modules\Scheduling\Enums\Audience;
-use App\Modules\Scheduling\Models\BookingRule;
+use App\Modules\Scheduling\Support\EffectiveRules;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Platform\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -21,15 +21,15 @@ use InvalidArgumentException;
 /**
  * Алгоритм вільних слотів, версія 0 (арх. 6.1–6.2, задача 1.1.5).
  *
- * Що є: робочий час — тижневий шаблон із винятками розкладу (EffectiveSchedule, задача 1.2.2), зайнятість активних
- * записів із буферами, сітка з перезапуском від кожного вільного проміжку, «хвіст впритул», мінімальний час до запису
- * й горизонт для CLIENT, переведення локального часу тенанта в UTC через Carbon.
+ * Що є: робочий час — тижневий шаблон із винятками розкладу (EffectiveSchedule, задача 1.2.2), правила запису на
+ * кожну дату — дефолт із періодом (EffectiveRules, задача 1.2.3: буфери, крок, мінімальний час, горизонт), зайнятість
+ * активних записів із буферами, сітка з перезапуском від кожного вільного проміжку, «хвіст впритул», мінімальний час
+ * до запису й горизонт для CLIENT, переведення локального часу тенанта в UTC через Carbon.
  *
  * Перевизначення майстра (staff_services, задача 1.2.1) уже діють: тривалість і ціна serviceSpec — як у цього
  * майстра, а послуга, яку він не виконує, вікон не має.
  *
- * Чого ще немає (задачі 1.2.x): періодів правил — береться лише дефолтний рядок
- * (1.2.3), комбо з додатковими у виборі, «будь-якого майстра», ущільнення і прапорця recommended,
+ * Чого ще немає (задача 1.2.4): комбо з додатковими у виборі, «будь-якого майстра», ущільнення і прапорця recommended,
  * exclude_appointment_id для перенесення, кешу (1.2.4). Тобто зараз CLIENT отримує всю сітку після фільтрів
  * мінімального часу й горизонту — як з вимкненим ущільненням.
  *
@@ -48,11 +48,12 @@ final class AvailabilityEngine implements Availability
         private readonly ServiceDirectory $services,
         private readonly StaffOccupancy $occupancy,
         private readonly EffectiveSchedule $schedule,
+        private readonly EffectiveRules $rules,
         private readonly SlotGrid $grid,
     ) {}
 
     /**
-     * Вікна по днях діапазону за зростанням дати. Для CLIENT дні до сьогодні й після горизонту не повертаються.
+     * Вікна по днях діапазону за зростанням дати. Для CLIENT дні до сьогодні й після горизонту своєї дати не повертаються.
      * Майстер, послуга чи правила, з якими записатися не можна, дають порожній список.
      *
      * @return list<DaySlots>
@@ -63,7 +64,7 @@ final class AvailabilityEngine implements Availability
         [$from, $to] = $this->dateRange($query);
 
         $timezone = $this->tenants->timezone($tenantId);
-        $rules = BookingRule::query()->defaults()->first();
+        $rules = $this->rules->timeline($from->toDateString(), $to->toDateString());
         $staff = $this->tenants->staffMember($query->staffId);
         // Ціна й тривалість — як у цього майстра (перевизначення staff_services, арх. 6.1); не виконує — null.
         $service = $this->services->forStaff($query->serviceId, $query->staffId);
@@ -75,22 +76,13 @@ final class AvailabilityEngine implements Availability
         }
 
         /** @var ServiceDetails $service */
-        $spec = new ServiceSpec(
-            durationMin: $service->durationMin,
-            bufferBeforeMin: $service->bufferBeforeMin ?? (int) $rules->default_buffer_before_min,
-            bufferAfterMin: $service->bufferAfterMin ?? (int) $rules->default_buffer_after_min,
-            priceAmount: $service->priceAmount,
-        );
-        // NULL — вікна впритул: крок дорівнює всьому, що займає запис (арх. 6.2).
-        $step = $rules->slot_step_minutes ?? ($spec->durationMin + $spec->bufferBeforeMin + $spec->bufferAfterMin);
-        $earliestStart = null;
+        $today = null;
 
         if ($isClient) {
-            // Для клієнта — від сьогоднішньої дати тенанта до сьогодні + horizon_days включно.
+            // Для клієнта — від сьогоднішньої дати тенанта; далі найбільшого горизонту (дефолт чи період) — нічого.
             $today = self::date($query->now->setTimezone($timezone)->toDateString());
             $from = $from->max($today);
-            $to = $to->min($today->addDays((int) $rules->horizon_days));
-            $earliestStart = $query->now->getTimestamp() + (int) $rules->min_lead_minutes * 60;
+            $to = $to->min($today->addDays($rules->maxHorizonDays()));
         }
 
         if ($from->greaterThan($to)) {
@@ -103,10 +95,29 @@ final class AvailabilityEngine implements Availability
         $result = [];
 
         foreach ($dates as $date) {
+            // Ефективні правила саме цієї дати: дефолт і період, що її містить (арх. 4.4, задача 1.2.3).
+            $dayRules = $rules->for($date);
+
+            // Горизонт — за правилами дати: дата за ним клієнту не повертається, навіть якщо пізніші дати
+            // іншого періоду ще в межах свого горизонту.
+            if ($today !== null && $date > $today->addDays($dayRules->horizonDays)->toDateString()) {
+                continue;
+            }
+
+            $spec = new ServiceSpec(
+                durationMin: $service->durationMin,
+                bufferBeforeMin: $service->bufferBeforeMin ?? $dayRules->defaultBufferBeforeMin,
+                bufferAfterMin: $service->bufferAfterMin ?? $dayRules->defaultBufferAfterMin,
+                priceAmount: $service->priceAmount,
+            );
+            // NULL — вікна впритул: крок дорівнює всьому, що займає запис (арх. 6.2).
+            $step = $dayRules->slotStepMinutes ?? ($spec->durationMin + $spec->bufferBeforeMin + $spec->bufferAfterMin);
+
             $work = $plans[$date]['work'] ?? [];
             $starts = $work === [] ? [] : $this->grid->candidates($work, $occupied, $spec, $step);
 
-            if ($earliestStart !== null) {
+            if ($isClient) {
+                $earliestStart = $query->now->getTimestamp() + $dayRules->minLeadMinutes * 60;
                 $starts = array_values(array_filter($starts, static fn (int $t): bool => $t >= $earliestStart));
             }
 

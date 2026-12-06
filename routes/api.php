@@ -9,6 +9,8 @@ use App\Modules\Clients\Http\Controllers\PublicConsentController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\Scheduling\Http\Controllers\BookingRulesController;
+use App\Modules\Scheduling\Http\Controllers\BookingRulesPeriodController;
 use App\Modules\Scheduling\Http\Controllers\CalendarController;
 use App\Modules\Scheduling\Http\Controllers\PublicAvailabilityController;
 use App\Modules\Scheduling\Http\Controllers\ScheduleExceptionController;
@@ -58,6 +60,15 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::get('tenant/share', [TenantController::class, 'share'])->name('tenant.share');
 
             Route::get('catalog/services', CatalogController::class)->name('catalog.services');
+
+            Route::get('booking-rules', [BookingRulesController::class, 'show'])->name('booking-rules.show');
+            Route::put('booking-rules', [BookingRulesController::class, 'update'])->name('booking-rules.update');
+            Route::get('booking-rules/periods', [BookingRulesPeriodController::class, 'index'])->name('booking-rules.periods.index');
+            Route::post('booking-rules/periods', [BookingRulesPeriodController::class, 'store'])->name('booking-rules.periods.store');
+            Route::prefix('booking-rules/periods/{period}')->where(['period' => RoutePatterns::UUID])->name('booking-rules.periods.')->group(function () {
+                Route::patch('/', [BookingRulesPeriodController::class, 'update'])->middleware('if.match')->name('update');
+                Route::delete('/', [BookingRulesPeriodController::class, 'destroy'])->name('destroy');
+            });
 
             Route::get('services', [ServiceController::class, 'index'])->name('services.index');
             Route::post('services', [ServiceController::class, 'store'])->name('services.store');

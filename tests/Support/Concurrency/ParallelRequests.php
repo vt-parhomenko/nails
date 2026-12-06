@@ -92,4 +92,50 @@ final class ParallelRequests
 
         throw new RuntimeException("Expected {$count} sessions waiting for a lock, found {$waiting}.");
     }
+
+    /**
+     * Ключ advisory-lock, як його рахує TenantLocks: hashtextextended(текст ключа, 0).
+     */
+    public static function advisoryKey(string $text): int
+    {
+        return (int) DB::connection('pgsql_migrator')->scalar('select hashtextextended(?, 0)', [$text]);
+    }
+
+    /**
+     * Ключі advisory-lock сесій цієї БД (bigint з classid/objid pg_locks): на які чекають ($granted = false) або які
+     * тримають у режимі $mode (ShareLock, ExclusiveLock).
+     *
+     * Без pg_stat_activity: у відкритій транзакції тесту він показує знімок на її початок, а pg_locks — завжди поточний.
+     *
+     * @return list<int>
+     */
+    public static function advisoryKeys(bool $granted, ?string $mode = null): array
+    {
+        return array_map(fn (object $row): int => (int) $row->lock_key, DB::connection('pgsql_migrator')->select(
+            "select (l.classid::bigint << 32) | l.objid::bigint as lock_key from pg_locks l
+              where l.granted = ? and l.locktype = 'advisory'
+                and l.database = (select oid from pg_database where datname = current_database())
+                and (?::text is null or l.mode = ?::text)",
+            [$granted, $mode, $mode],
+        ));
+    }
+
+    /**
+     * Чекає, доки виконається умова (зазвичай над advisoryKeys()), щонайбільше $timeoutSeconds. Точніше за
+     * waitForLockWaiters(): процеси попереднього збою, що ще висять на lock, умову за конкретним ключем не виконають.
+     *
+     * @param  Closure(): bool  $condition
+     */
+    public static function waitUntil(Closure $condition, string $what, int $timeoutSeconds = 30): void
+    {
+        $deadline = microtime(true) + $timeoutSeconds;
+
+        while (! $condition()) {
+            if (microtime(true) > $deadline) {
+                throw new RuntimeException("Timed out waiting until {$what}.");
+            }
+
+            usleep(50_000);
+        }
+    }
 }

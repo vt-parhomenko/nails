@@ -50,6 +50,9 @@
   `TenantLocks::scheduleExclusive()`, журнал, `calendar_version++`, подія `ScheduleChanged`; доменні правила інтервалів і дат —
   `Scheduling\Support\ScheduleValidation` (перевіряють самі Actions, тож однаково для API й агента). Робочий час майстра на дату —
   лише `Scheduling\Availability\EffectiveSchedule` (шаблон + винятки в порядку створення), а не таблиці розкладу напряму (арх. 7.17).
+- Правила запису змінюються лише через Actions (`UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod`) під
+  `TenantLocks::rulesExclusive()`. Правила на дату — `Scheduling\Support\EffectiveRules` (дефолт + період, NULL у періоді —
+  «успадкувати»), а не дефолтний рядок напряму; лише bootstrap сторінки запису бере дефолт (`BookingRules::clientWindow()`, арх. 7.18).
 - Ідентифікатор у шляху API — `->where(['param' => RoutePatterns::UUID])` (UUID у нижньому регістрі; не-UUID до БД не доходить,
   інакше 22P02 → 500). Довідникові списки (послуги, довідник) — без пагінації, решта списків — курсорні сторінки.
 - Адреси публічних сторінок тенанта — лише `Tenants\Support\TenantLinks` (з `PUBLIC_BASE_URL`); мітки `src` — `Booking\Enums\ReferralSource`.
