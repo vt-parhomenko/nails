@@ -143,6 +143,17 @@ it('refuses a taken slug and keeps the existing tenant intact', function () {
         ->and(Seed::db()->table('users')->count())->toBe(1);
 });
 
+it('refuses an old slug of another tenant: it redirects to that tenant (task 1.3.1)', function () {
+    $other = Seed::tenant(['slug' => 'olena-studio']);
+    Seed::db()->table('tenant_slug_history')->insert(['tenant_id' => $other, 'slug' => 'olena-nails']);
+
+    $this->artisan('tenant:create', tenantCreateOptions())
+        ->expectsOutputToContain('Тенант зі slug «olena-nails» уже існує.')
+        ->assertFailed();
+
+    expect(Seed::db()->table('tenants')->count())->toBe(1);
+});
+
 it('writes every call to ops_audit_log with the owner phone masked', function () {
     $this->artisan('tenant:create', tenantCreateOptions())->assertSuccessful();
     $this->artisan('tenant:create', tenantCreateOptions())->assertFailed();

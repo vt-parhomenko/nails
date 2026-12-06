@@ -26,6 +26,9 @@ final class BookingPageController
 
         return view('public.book', [
             'tenantName' => $page->tenant->name,
+            // Акцент майстра з опублікованого лендінгу (арх. 11.7): перевизначає --accent* з resources/css/public.css.
+            'accentCss' => $page->accent->css(),
+            'themeColor' => $page->accent->accent,
             'bookable' => $page->isBookable(),
             'bootstrapId' => BookingPageBootstrap::ELEMENT_ID,
             'bootstrapJson' => $page->isBookable() ? BookingPageBootstrap::json($page) : null,

@@ -28,7 +28,7 @@ final class TenantProfileResource extends JsonResource
 
         return [
             'id' => $this->profile->id,
-            /** Адреса сторінок: `example.ua/{slug}`. Змінює поки лише оператор. */
+            /** Адреса сторінок: `example.ua/{slug}`. Змінює власник (`PATCH /tenant`); стара адреса веде на нову (301). */
             'slug' => $this->profile->slug,
             'name' => $this->profile->name,
             'mode' => $this->profile->mode,

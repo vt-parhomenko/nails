@@ -47,6 +47,24 @@ return [
             'report' => false,
         ],
 
+        // Варіанти фото лендінгу й портфоліо (арх. 11.7, задача 1.3.1): публічна частина сховища, яку Caddy віддає
+        // як /media/* з immutable-кешем (deploy/Caddyfile). Імена файлів — випадкові токени, тож не змінюються.
+        'media' => [
+            'driver' => 'local',
+            'root' => storage_path('app/public/media'),
+            'visibility' => 'public',
+            'throw' => true,
+            'report' => false,
+        ],
+
+        // Оригінали завантажених фото (з EXIF і GPS): лише для обробки в черзі media, назовні не віддаються.
+        'media-originals' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/media-originals'),
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

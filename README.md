@@ -82,7 +82,9 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567 --appointments
 
 `/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.7, 7.12, 7.15–7.22): `POST auth/token`, `POST auth/logout`, `GET me`, `POST realtime/token` (підписка на події, розділ «Realtime»), `GET appointments`,
 `GET|PATCH appointments/{id}`, `POST appointments` (запис майстром: будь-який час, поза графіком — з `outside_hours: true`),
-`POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника), `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»),
+`POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника), `GET|PATCH tenant` (профіль, публічні контакти й slug), `GET tenant/share` (посилання для «Поділитись»),
+`GET|PUT tenant/landing` (чернетка лендінгу), `POST tenant/landing/publish`, `POST|DELETE tenant/landing/photos/{hero|avatar}`,
+`GET|POST portfolio`, `PATCH|DELETE portfolio/{id}`, `PUT portfolio/order` (портфоліо до 30 фото),
 `GET catalog/services` (стандартний довідник), `GET|POST services`, `GET|PATCH|DELETE services/{id}`,
 `PUT services/{id}/combo-items|addons|aliases`, `GET|PUT staff/{id}/services` (ціна й тривалість майстра),
 `GET|PUT staff/{id}/schedule/templates` (тижневий шаблон з дати), `GET|POST staff/{id}/schedule/exceptions`,
@@ -216,6 +218,27 @@ curl -s -H 'Content-Type: application/json' -H 'Accept: application/json' -H "Id
   http://localhost:8080/api/public/v1/demo/bookings
 ```
 
+## Лендінг
+
+`/{slug}` (арх. 11.7, як реалізовано — 7.23): Blade (`resources/views/public/landing.blade.php`) без JS, крім inline-скрипта
+лайтбоксу портфоліо; дані — `Tenants\Support\LandingViews::page()` і `LandingPageView`. Показується опублікована версія
+лендінгу; до першої публікації — типовий вигляд (профіль, послуги, контакти) з `noindex`. Старий slug (після `PATCH /tenant`
+зі `slug`) дає 301 на новий. `/sitemap.xml` — опубліковані лендінги з дозволеною індексацією. У dev — <http://localhost:8080/demo>.
+
+Фото обкладинки, аватара й портфоліо обробляє Horizon (черга `media`): WebP 320/640/1080/1600 без EXIF і GPS, для обкладинки —
+OG 1200×630. У dev Horizon запускається окремо (`dc up -d horizon`), інакше фото лишаються в стані `processing`.
+Оригінали — `storage/app/private/media-originals`, варіанти — `storage/app/public/media/l/` (Caddy віддає `/media/*`).
+
+```sh
+T=<токен з auth/token>
+curl -s -H 'Accept: application/json' -H "Authorization: Bearer $T" -F photo=@cover.jpg http://localhost:8080/api/v1/tenant/landing/photos/hero
+curl -s -H 'Accept: application/json' -H "Authorization: Bearer $T" -F photo=@work.jpg -F caption='Френч' http://localhost:8080/api/v1/portfolio
+curl -s -X PUT -H 'Accept: application/json' -H 'Content-Type: application/json' -H "Authorization: Bearer $T" \
+  -d '{"accent_color":"teal","headline":"Манікюр на Оболоні","about":"Опис","contacts":[],"services":[],"blocks":{},"indexable":true}' \
+  http://localhost:8080/api/v1/tenant/landing
+curl -s -X POST -H 'Accept: application/json' -H "Authorization: Bearer $T" http://localhost:8080/api/v1/tenant/landing/publish
+```
+
 ## Сторінка запису
 
 `/{slug}/book` (арх. 11.2–11.4, як реалізовано — 11.9): Blade (`resources/views/public/book.blade.php`) з bootstrap-JSON
@@ -321,7 +344,9 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
 | `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |
 | `openapi/openapi.json` | Згенерований контракт API (`php artisan scramble:export`, CI-джоб `openapi`) |
-| `routes/public.php`, `resources/views/public/` | Публічні сторінки клієнтів (група `public` без сесії й cookies): `/{slug}/book` (`Booking\Http\Controllers\BookingPageController`) |
+| `routes/public.php`, `resources/views/public/` | Публічні сторінки клієнтів (група `public` без сесії й cookies): `/{slug}` (лендінг, `Tenants\Http\Controllers\LandingPageController`), `/{slug}/book` (`Booking\Http\Controllers\BookingPageController`), `/sitemap.xml` |
+| `app/Modules/Tenants/` (лендінг) | Лендінг і портфоліо (арх. 7.23): Actions `UpdateLandingDraft`, `PublishLanding`, `SetLandingPhoto`, `Add|Update|DeletePortfolioItem`, `ReorderPortfolio`, `CompleteLandingImage`; задача `Jobs/ProcessLandingImage` (черга `media`); `Support/{LandingRows,LandingViews,LandingMedia,LandingPageView,AccentColor}`; події `LandingPublished`, `LandingChanged`, `TenantSlugChanged` → purge |
+| `app/Platform/Media/` | Варіанти фото (`ImageProcessor`, Intervention Image 4 з GD): WebP без метаданих, OG 1200×630 |
 | `resources/js/booking/`, `resources/css/public.css` | Острівець запису (Preact, TSX; тексти — `lang/uk.ts`, unit-тести — `*.test.ts`) і тема Tailwind публічних сторінок |
 | `tests/e2e/`, `playwright.config.ts` | Playwright: потік запису в мобільному viewport (CI-джоб `e2e-public`) |
 | `scripts/island-size.mjs` | Розмір JS острівця після збірки (`npm run size`) |

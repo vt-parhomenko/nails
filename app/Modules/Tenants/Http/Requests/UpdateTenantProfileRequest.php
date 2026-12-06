@@ -6,6 +6,7 @@ use App\Modules\Tenants\Data\TenantProfileChanges;
 use App\Modules\Tenants\Enums\AddressPrecision;
 use App\Modules\Tenants\Enums\TenantMode;
 use App\Modules\Tenants\Support\InstagramUsername;
+use App\Modules\Tenants\Support\TenantSlug;
 use App\Modules\Tenants\Support\ViberLink;
 use App\Platform\Support\PhoneNumber;
 use Closure;
@@ -25,12 +26,26 @@ final class UpdateTenantProfileRequest extends FormRequest
 
     private const array CONTACT_KEYS = ['phone_public', 'instagram_username', 'viber_url'];
 
+    protected function prepareForValidation(): void
+    {
+        $slug = $this->input('slug');
+
+        if (is_string($slug)) {
+            $this->merge(['slug' => strtolower(trim($slug))]);
+        }
+    }
+
     /**
      * @return array<string, mixed>
      */
     public function rules(): array
     {
         return [
+            /**
+             * Адреса сторінок `example.ua/{slug}`: 3–40 символів, малі латинські літери, цифри й дефіс (не на краях).
+             * Стара адреса й далі веде на нову (301); зайнята іншим майстром — 422.
+             */
+            'slug' => ['sometimes', 'required', 'string', 'regex:'.TenantSlug::PATTERN, Rule::notIn(TenantSlug::RESERVED)],
             /** Назва майстра чи студії: на сторінках, у «Поділитись» і в підписі QR. */
             'name' => ['sometimes', 'required', 'string', 'max:100', 'regex:'.self::PLAIN_TEXT],
             /** Режим: `solo` — один майстер, `studio` — кілька. «Соло» не ввімкнути, поки активних майстрів більше одного. */
@@ -62,6 +77,7 @@ final class UpdateTenantProfileRequest extends FormRequest
     public function attributes(): array
     {
         return [
+            'slug' => (string) __('tenants.attributes.slug'),
             'name' => (string) __('tenants.attributes.name'),
             'mode' => (string) __('tenants.attributes.mode'),
             'city' => (string) __('tenants.attributes.city'),
@@ -81,7 +97,10 @@ final class UpdateTenantProfileRequest extends FormRequest
      */
     public function messages(): array
     {
+        // Точні ключі — перед шаблоном: Laravel бере перше повідомлення, що підходить.
         return [
+            'slug.regex' => (string) __('tenants.slug_format'),
+            'slug.not_in' => (string) __('tenants.slug_reserved'),
             '*.regex' => (string) __('tenants.plain_text'),
         ];
     }
@@ -117,7 +136,7 @@ final class UpdateTenantProfileRequest extends FormRequest
     {
         $attributes = [];
 
-        foreach (['name', 'city', 'address'] as $key) {
+        foreach (['slug', 'name', 'city', 'address'] as $key) {
             if ($this->has($key)) {
                 $value = $this->input($key);
                 $attributes[$key] = is_string($value) ? $value : null;
@@ -147,7 +166,7 @@ final class UpdateTenantProfileRequest extends FormRequest
             };
         }
 
-        /** @var array{name?: string, mode?: TenantMode, city?: string|null, address?: string|null, address_precision?: AddressPrecision, lat?: string|null, lng?: string|null} $attributes */
+        /** @var array{slug?: string, name?: string, mode?: TenantMode, city?: string|null, address?: string|null, address_precision?: AddressPrecision, lat?: string|null, lng?: string|null} $attributes */
         return new TenantProfileChanges($attributes, $contacts);
     }
 

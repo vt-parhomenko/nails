@@ -5,6 +5,7 @@ namespace App\Modules\Booking\Data;
 use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Clients\Data\RenderedConsent;
 use App\Modules\Scheduling\Data\BookingWindow;
+use App\Modules\Tenants\Data\AccentTokens;
 use App\Modules\Tenants\Data\StaffMember;
 use App\Modules\Tenants\Data\TenantProfile;
 
@@ -24,6 +25,8 @@ final readonly class BookingPage
         public array $staff,
         public ?BookingWindow $window,
         public ?RenderedConsent $consent,
+        /** Акцент опублікованого лендінгу (арх. 11.7, задача 1.3.1). */
+        public AccentTokens $accent,
     ) {}
 
     /**

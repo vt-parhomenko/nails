@@ -2,14 +2,17 @@
 
 namespace Tests\Support\Isolation;
 
+use App\Modules\Tenants\Support\LandingMedia;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
 use Tests\Support\Api\MasterApi;
 use Tests\Support\Api\PublicApi;
+use Tests\Support\Media\TestPhotos;
 use Tests\Support\Schema\Seed;
 use Tests\TestCase;
 
@@ -58,6 +61,8 @@ final readonly class TenantFixture
         public string $completedAppointment,
         public string $cancelledAppointment,
         public string $publicAppointment,
+        /** Фото портфоліо (оброблене); лендінг опубліковано з обкладинкою, slug змінено (старий — в історії). */
+        public string $portfolioItem,
         /** Наступний понеділок (Y-m-d) — від нього рахуються дати запитів. */
         public string $monday,
     ) {}
@@ -69,7 +74,8 @@ final readonly class TenantFixture
         $slug = 'iso-'.Str::lower($label).'-'.Str::lower(Str::random(8));
         $name = "Студія {$label} ".Str::random(6);
 
-        $owner = MasterApi::member('owner', ['mode' => 'studio', 'slug' => $slug, 'name' => $name]);
+        // Тенант починає зі старого slug: PATCH /tenant нижче переносить його в tenant_slug_history.
+        $owner = MasterApi::member('owner', ['mode' => 'studio', 'slug' => $slug.'-was', 'name' => $name]);
         $tenant = $owner['tenant'];
         $master = MasterApi::member('master', tenantId: $tenant, name: 'Марія');
         $ownerToken = MasterApi::token($owner['user'], $tenant);
@@ -102,7 +108,16 @@ final readonly class TenantFixture
         PublicApi::consent();
 
         $api = fn (string $method, string $uri, array $body = [], array $headers = []): TestResponse => self::call($test, $ownerToken, $method, $uri, $body, $headers);
+        $api('PATCH', '/api/v1/tenant', ['slug' => $slug], ['If-Match' => '1'])->assertOk();
         $api('PUT', "/api/v1/services/{$manicure}/aliases", ['aliases' => ['манік']])->assertOk();
+
+        // Лендінг (1.3.1): чернетка без індексації (у /sitemap.xml фікстур немає), обкладинка, публікація, портфоліо.
+        self::fakeMediaDisks();
+        $api('PUT', '/api/v1/tenant/landing', self::landing($manicure))->assertOk();
+        self::upload($test, $ownerToken, '/api/v1/tenant/landing/photos/hero', TestPhotos::jpeg(640, 400))->assertCreated();
+        $api('POST', '/api/v1/tenant/landing/publish')->assertOk();
+        $portfolioItem = self::upload($test, $ownerToken, '/api/v1/portfolio', TestPhotos::jpeg(400, 400), ['caption' => 'Френч'])
+            ->assertCreated()->json('data.id');
         $exception = $api('POST', "/api/v1/staff/{$owner['staff']}/schedule/exceptions", [
             'date_from' => $monday->addDays(2)->toDateString(),
             'mode' => 'replace',
@@ -168,8 +183,52 @@ final readonly class TenantFixture
             completedAppointment: $completedAppointment,
             cancelledAppointment: $cancelledAppointment,
             publicAppointment: self::publicAppointmentId($tenant, $publicAppointment),
+            portfolioItem: $portfolioItem,
             monday: $monday->toDateString(),
         );
+    }
+
+    /**
+     * Тіло PUT /tenant/landing фікстури: власна послуга, без індексації.
+     *
+     * @return array<string, mixed>
+     */
+    public static function landing(string $serviceId): array
+    {
+        return [
+            'accent_color' => 'teal',
+            'headline' => 'Ізоляція',
+            'about' => 'Опис',
+            'contacts' => [['kind' => 'phone', 'visible' => true]],
+            'services' => [['service_id' => $serviceId, 'visible' => true]],
+            'blocks' => [],
+            'indexable' => false,
+        ];
+    }
+
+    /**
+     * Multipart-запит API майстра (фото лендінгу й портфоліо).
+     *
+     * @param  array<string, string>  $fields
+     */
+    private static function upload(TestCase $test, string $token, string $uri, string $photo, array $fields = []): TestResponse
+    {
+        app('auth')->forgetGuards();
+        $test->flushHeaders();
+
+        return $test->withToken($token)->withHeaders(['Accept' => 'application/json'])->post($uri, ['photo' => TestPhotos::upload($photo), ...$fields]);
+    }
+
+    /**
+     * Фото фікстур — на тимчасових дисках (Storage::fake), один раз на тест: друга фікстура не стирає файлів першої.
+     */
+    private static function fakeMediaDisks(): void
+    {
+        foreach ([LandingMedia::PUBLIC_DISK, LandingMedia::ORIGINALS_DISK] as $disk) {
+            if (! str_contains(Storage::disk($disk)->path(''), 'framework/testing/disks')) {
+                Storage::fake($disk);
+            }
+        }
     }
 
     /**

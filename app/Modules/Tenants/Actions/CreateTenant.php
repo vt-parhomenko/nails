@@ -39,7 +39,8 @@ final class CreateTenant
      */
     public function handle(Connection $db, NewTenant $data): CreatedTenant
     {
-        if ($db->table('tenants')->where('slug', $data->slug)->exists()) {
+        // Старий slug іншого тенанта теж зайнятий: він веде 301 на нову адресу того тенанта (tenant_slug_history, 1.3.1).
+        if ($db->table('tenants')->where('slug', $data->slug)->exists() || $db->table('tenant_slug_history')->where('slug', $data->slug)->exists()) {
             throw TenantAlreadyExists::slug($data->slug);
         }
 

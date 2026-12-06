@@ -5,6 +5,7 @@ use App\Platform\Http\Middleware\EnsureIdempotency;
 use App\Platform\Http\Middleware\PreventCaching;
 use App\Platform\Tenancy\Contracts\TenantSlugResolver;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
+use App\Platform\Tenancy\ResolvedSlug;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
@@ -69,3 +70,21 @@ it('runs the public routes behind no.store, tenant.slug, throttle and idempotenc
     'bookings' => ['api.public.v1.bookings.store', [PreventCaching::class, TenantFromSlug::class, ThrottleRequests::class, EnsureIdempotency::class, SubstituteBindings::class]],
     'slots' => ['api.public.v1.availability.slots', [PreventCaching::class, TenantFromSlug::class, ThrottleRequests::class, SubstituteBindings::class]],
 ]);
+
+it('finds a tenant by an old slug with its current slug, but only by the current one for the console (task 1.3.1)', function () {
+    $tenant = Seed::tenant(['slug' => 'olena-studio']);
+    $paused = Seed::tenant(['slug' => 'paused-now', 'status' => 'suspended']);
+    Seed::db()->table('tenant_slug_history')->insert([
+        ['tenant_id' => $tenant, 'slug' => 'olena-nails'],
+        ['tenant_id' => $paused, 'slug' => 'paused-old'],
+    ]);
+    $resolver = app(TenantSlugResolver::class);
+
+    expect($resolver->resolve('olena-nails'))->toEqual(new ResolvedSlug($tenant, 'olena-studio'))
+        ->and($resolver->resolve('olena-nails')?->isCurrent('olena-nails'))->toBeFalse()
+        ->and($resolver->resolve('olena-studio'))->toEqual(new ResolvedSlug($tenant, 'olena-studio'))
+        ->and($resolver->resolve('paused-old'))->toBeNull()
+        ->and($resolver->resolve('nobody'))->toBeNull()
+        ->and($resolver->tenantIdForSlug('olena-nails'))->toBeNull()
+        ->and(Seed::db()->selectOne("select * from tenant_id_by_slug('olena-nails')"))->toEqual((object) ['tenant_id' => $tenant, 'is_current' => false]);
+});

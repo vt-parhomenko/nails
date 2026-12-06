@@ -13,7 +13,7 @@ use App\Modules\Tenants\Enums\TenantMode;
 final readonly class TenantProfileChanges
 {
     /**
-     * @param  array{name?: string, mode?: TenantMode, city?: string|null, address?: string|null, address_precision?: AddressPrecision, lat?: string|null, lng?: string|null}  $attributes
+     * @param  array{slug?: string, name?: string, mode?: TenantMode, city?: string|null, address?: string|null, address_precision?: AddressPrecision, lat?: string|null, lng?: string|null}  $attributes
      * @param  array{phone_public?: string|null, instagram_username?: string|null, viber_url?: string|null}  $contacts
      */
     public function __construct(

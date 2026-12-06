@@ -108,6 +108,19 @@
 - Публічні сторінки — `routes/public.php` (група `public`: без сесії, cookies і CSRF; HTML кешується на edge, тож нічого персонального).
   Дані іншого модуля для сторінки — через контракти (`BookingPageQuery`). Bootstrap-JSON острівця і `resources/js/booking/bootstrap.ts`
   змінюються разом.
+- Лендінг і портфоліо (арх. 7.23) змінюються лише через Actions модуля Tenants (`UpdateLandingDraft`, `PublishLanding`,
+  `SetLandingPhoto`, `Add|Update|DeletePortfolioItem`, `ReorderPortfolio`, `CompleteLandingImage`) під блокуванням рядка
+  `tenant_landing` (`LandingRows::lock()`): ним же тримається ліміт 30 фото. Сторінка `/{slug}` показує лише `published`
+  (до першої публікації — типовий вміст з noindex). Фото — лише через `LandingMedia` (диски `media` і `media-originals`),
+  обробка — лише в черзі `media` (`ProcessLandingImage` → `Platform\Media\ImageProcessor`), не в HTTP-воркері; файли
+  видаляються після коміту (`afterCommit`). Видиму без публікації зміну (портфоліо, готове фото) супроводжує `LandingChanged`.
+- Slug змінює лише `PATCH /tenant` (`UpdateTenantProfile`): глобальні lock-и `TenantLocks::slugsExclusive()`, перевірка
+  `tenant_slug_taken()`, старий slug — у `tenant_slug_history`. HTML-сторінки — middleware `tenant.slug:redirect` (старий
+  slug — 301), публічний API — `tenant.slug` (старий slug — синонім). Новий маршрут сторінки `/{slug}/…` — з
+  `TenantSlug::ROUTE_PATTERN` і `tenant.slug:redirect`.
+- Акцент майстра — лише `Tenants\Support\AccentColor` → `AccentTokens::css()` inline-стилем після `public.css`; у розмітці —
+  лише токени (`bg-accent`, `text-on-accent`). Тести з фото — `Storage::fake()` обох дисків і `Tests\Support\Media\TestPhotos`
+  (файл із вмістом: тип визначається за вмістом, як у справжньому запиті, а не за розширенням, як в `UploadedFile::fake()`).
 - Острівець запису (`resources/js/booking`): тексти — лише в `lang/uk.ts`; кольори, шрифт і радіуси — токени `resources/css/public.css`
   (стандартної палітри Tailwind немає), без довільних значень на кшталт `text-[13px]`; ref-и називати `…Ref` (правила react-hooks 7).
 - npm-пакети ставити лише в контейнері (`node_modules` спільна з хостом, нативні пакети — для Linux). Після `npm run build` у dev

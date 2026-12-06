@@ -10,7 +10,10 @@ namespace App\Modules\Tenants\Support;
  */
 final class TenantSlug
 {
-    public const string PATTERN = '/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/D';
+    /** Те саме без якорів — для where() маршрутів сторінок. */
+    public const string ROUTE_PATTERN = '[a-z0-9][a-z0-9-]{1,38}[a-z0-9]';
+
+    public const string PATTERN = '/^'.self::ROUTE_PATTERN.'$/D';
 
     /** @var list<string> */
     public const array RESERVED = [

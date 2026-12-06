@@ -122,6 +122,25 @@ final class IsolationProbes
             new P('GET api/v1/tenant', 'own', $master, 'GET', '/api/v1/tenant'),
             new P('PATCH api/v1/tenant', 'stale version', $owner, 'PATCH', '/api/v1/tenant', ['city' => 'Київ'], ['If-Match' => '999999'], [412]),
             new P('GET api/v1/tenant/share', 'own', $owner, 'GET', '/api/v1/tenant/share'),
+            new P('PATCH api/v1/tenant', 'slug of the other tenant', $owner, 'PATCH', '/api/v1/tenant', ['slug' => $o->slug], ['If-Match' => '2'], [412, 422]),
+
+            // Лендінг і портфоліо.
+            new P('GET api/v1/tenant/landing', 'own', $owner, 'GET', '/api/v1/tenant/landing'),
+            new P('GET api/v1/tenant/landing', 'own', $master, 'GET', '/api/v1/tenant/landing'),
+            new P('PUT api/v1/tenant/landing', 'own', $owner, 'PUT', '/api/v1/tenant/landing', TenantFixture::landing($s->manicure)),
+            new P('PUT api/v1/tenant/landing', 'other service', $owner, 'PUT', '/api/v1/tenant/landing', TenantFixture::landing($o->manicure), expect: [422]),
+            new P('PUT api/v1/tenant/landing', 'own', $master, 'PUT', '/api/v1/tenant/landing', TenantFixture::landing($s->manicure), expect: [403]),
+            new P('POST api/v1/tenant/landing/publish', 'own', $owner, 'POST', '/api/v1/tenant/landing/publish'),
+            new P('POST api/v1/tenant/landing/photos/{}', 'without a file', $owner, 'POST', '/api/v1/tenant/landing/photos/avatar', expect: [422]),
+            new P('DELETE api/v1/tenant/landing/photos/{}', 'own', $owner, 'DELETE', '/api/v1/tenant/landing/photos/avatar'),
+            new P('GET api/v1/portfolio', 'own', $owner, 'GET', '/api/v1/portfolio'),
+            new P('GET api/v1/portfolio', 'own', $master, 'GET', '/api/v1/portfolio'),
+            new P('POST api/v1/portfolio', 'other staff, without a file', $owner, 'POST', '/api/v1/portfolio', ['staff_id' => $o->owner['staff']], expect: [422]),
+            new P('PUT api/v1/portfolio/order', 'other item', $owner, 'PUT', '/api/v1/portfolio/order', ['ids' => [$s->portfolioItem, $o->portfolioItem]], expect: [422]),
+            new P('PUT api/v1/portfolio/order', 'own', $owner, 'PUT', '/api/v1/portfolio/order', ['ids' => [$s->portfolioItem]]),
+            new P('PATCH api/v1/portfolio/{}', 'other', $owner, 'PATCH', "/api/v1/portfolio/{$o->portfolioItem}", ['caption' => 'x'], $stale, [404]),
+            new P('PATCH api/v1/portfolio/{}', 'own with other service', $owner, 'PATCH', "/api/v1/portfolio/{$s->portfolioItem}", ['service_id' => $o->manicure], $stale, [422]),
+            new P('DELETE api/v1/portfolio/{}', 'other', $owner, 'DELETE', "/api/v1/portfolio/{$o->portfolioItem}", expect: [404]),
             new P('GET api/v1/catalog/services', 'global catalog', $owner, 'GET', '/api/v1/catalog/services'),
 
             // Правила запису.
@@ -192,6 +211,9 @@ final class IsolationProbes
             new P('GET api/public/v1/{}/consent', 'own', $anonymous, 'GET', "{$public}/consent"),
             new P('POST api/public/v1/{}/bookings', 'other service', $anonymous, 'POST', "{$public}/bookings", ['service_id' => $o->manicure] + $booking, $key, [422]),
             new P('GET {}/book', 'own page', $anonymous, 'GET', "/{$s->slug}/book", html: true),
+            new P('GET {}', 'own landing', $anonymous, 'GET', "/{$s->slug}", html: true),
+            new P('GET {}', 'own old slug', $anonymous, 'GET', "/{$s->slug}-was", expect: [301], html: true),
+            new P('GET sitemap.xml', 'global sitemap', $anonymous, 'GET', '/sitemap.xml', html: true),
         ];
     }
 

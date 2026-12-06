@@ -21,6 +21,7 @@ use App\Modules\Scheduling\Enums\ExceptionMode;
 use App\Modules\Scheduling\Enums\ExceptionSource;
 use App\Modules\Scheduling\Enums\IntervalKind;
 use App\Modules\Tenants\Enums\AddressPrecision;
+use App\Modules\Tenants\Enums\ImageStatus;
 use App\Modules\Tenants\Enums\TenantMode;
 use App\Modules\Tenants\Enums\TenantStatus;
 use App\Modules\Tenants\Models\Tenant;
@@ -355,6 +356,7 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [TenantMode::class, 'tenants', 'tenants_mode_check'],
     [TenantStatus::class, 'tenants', 'tenants_status_check'],
     [AddressPrecision::class, 'tenants', 'tenants_address_precision_check'],
+    [ImageStatus::class, 'portfolio_items', 'portfolio_items_status_check'],
     [MembershipRole::class, 'tenant_memberships', 'tenant_memberships_role_check'],
     [MembershipStatus::class, 'tenant_memberships', 'tenant_memberships_status_check'],
     [ServiceKind::class, 'services', 'services_kind_check'],

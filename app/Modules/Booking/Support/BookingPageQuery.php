@@ -6,6 +6,7 @@ use App\Modules\Booking\Data\BookingPage;
 use App\Modules\Catalog\Contracts\ServiceDirectory;
 use App\Modules\Clients\Contracts\ConsentTexts;
 use App\Modules\Scheduling\Contracts\BookingRules;
+use App\Modules\Tenants\Contracts\LandingDirectory;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Modules\Tenants\Data\StaffMember;
 use Illuminate\Container\Attributes\Scoped;
@@ -21,6 +22,7 @@ final readonly class BookingPageQuery
         private ServiceDirectory $services,
         private BookingRules $rules,
         private ConsentTexts $consents,
+        private LandingDirectory $landing,
     ) {}
 
     /**
@@ -43,6 +45,7 @@ final readonly class BookingPageQuery
             )),
             window: $this->rules->clientWindow(),
             consent: $this->consents->currentForBooking($tenantId),
+            accent: $this->landing->accent($tenantId),
         );
     }
 }

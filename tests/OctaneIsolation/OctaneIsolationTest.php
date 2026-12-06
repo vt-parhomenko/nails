@@ -38,7 +38,9 @@ function octaneIsolationRequest(TenantFixture $self, IsolationProbe $probe): Pen
         default => null,
     };
     $headers = array_map(fn (string $value): string => $value === '{uuid}' ? (string) Str::uuid() : $value, $probe->headers);
+    // Редиректів не виконуємо: старий slug має відповідати саме 301 (задача 1.3.1).
     $request = Http::baseUrl((string) octaneIsolationUrl())
+        ->withoutRedirecting()
         ->timeout(30)
         ->accept($probe->html ? 'text/html' : 'application/json')
         ->withHeaders($headers);

@@ -17,6 +17,7 @@ use LogicException;
  *   Порядок однаковий для всіх транзакцій, тож дедлоків між ними немає. Усі lock — до перевірок і SAVEPOINT.
  * - Мутації розкладу (1.2.2) беруть ексклюзивний key(tenant, staff, 'schedule') — scheduleExclusive();
  *   зміни правил і періодів (1.2.3) — ексклюзивний key(tenant, 'rules') — rulesExclusive().
+ * - Зміна slug (1.3.1) — глобальні ексклюзивні «slug:{slug}» на старий і новий — slugsExclusive().
  *
  * Тенант — з TenantContext; викликати лише в транзакції тенанта (TenantDb, middleware tenant.*).
  */
@@ -61,6 +62,24 @@ final readonly class TenantLocks
     {
         $this->assertInTransaction($db);
         $this->lock($db, $this->key(null, 'rules'), shared: false);
+    }
+
+    /**
+     * Зміна slug (задача 1.3.1): ексклюзивні lock-и на старий і новий slug за зростанням — спільні для всіх тенантів
+     * (ключ без тенанта: «slug:{slug}»), тож два тенанти не займуть той самий slug і slug не стане водночас чиїмось
+     * поточним і чужим старим. Інших lock-ів зміна slug не бере, тож порядок із ними не перетинається.
+     *
+     * @param  list<string>  $slugs
+     */
+    public function slugsExclusive(Connection $db, array $slugs): void
+    {
+        $this->assertInTransaction($db);
+        $slugs = array_values(array_unique($slugs));
+        sort($slugs, SORT_STRING);
+
+        foreach ($slugs as $slug) {
+            $this->lock($db, 'slug:'.$slug, shared: false);
+        }
     }
 
     /**

@@ -11,7 +11,8 @@ use Illuminate\Contracts\Events\ShouldDispatchAfterCommit;
 final readonly class TenantProfileChanged implements ShouldDispatchAfterCommit
 {
     /**
-     * @param  list<string>  $changed  змінені поля: name, mode, city, address, address_precision, lat, lng, contacts
+     * @param  list<string>  $changed  змінені поля: slug, name, mode, city, address, address_precision, lat, lng, contacts
+     *                                 ($slug — уже новий; старий — у TenantSlugChanged)
      */
     public function __construct(
         public string $tenantId,

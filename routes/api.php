@@ -22,6 +22,8 @@ use App\Modules\Scheduling\Http\Controllers\PublicAvailabilityController;
 use App\Modules\Scheduling\Http\Controllers\ScheduleExceptionController;
 use App\Modules\Scheduling\Http\Controllers\ScheduleTemplateController;
 use App\Modules\Scheduling\Http\Controllers\StaffAvailabilityController;
+use App\Modules\Tenants\Http\Controllers\LandingController;
+use App\Modules\Tenants\Http\Controllers\PortfolioController;
 use App\Modules\Tenants\Http\Controllers\StaffController;
 use App\Modules\Tenants\Http\Controllers\TenantController;
 use App\Platform\Http\Middleware\RequireIfMatch;
@@ -86,6 +88,22 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::get('tenant', [TenantController::class, 'show'])->name('tenant.show');
             Route::patch('tenant', [TenantController::class, 'update'])->middleware('if.match')->name('tenant.update');
             Route::get('tenant/share', [TenantController::class, 'share'])->name('tenant.share');
+
+            // Лендінг і портфоліо (арх. 7.4, 11.7, задача 1.3.1).
+            Route::get('tenant/landing', [LandingController::class, 'show'])->name('tenant.landing.show');
+            Route::put('tenant/landing', [LandingController::class, 'update'])->name('tenant.landing.update');
+            Route::post('tenant/landing/publish', [LandingController::class, 'publish'])->name('tenant.landing.publish');
+            Route::prefix('tenant/landing/photos/{photo}')->where(['photo' => 'hero|avatar'])->name('tenant.landing.photos.')->group(function () {
+                Route::post('/', [LandingController::class, 'storePhoto'])->name('store');
+                Route::delete('/', [LandingController::class, 'destroyPhoto'])->name('destroy');
+            });
+            Route::get('portfolio', [PortfolioController::class, 'index'])->name('portfolio.index');
+            Route::post('portfolio', [PortfolioController::class, 'store'])->name('portfolio.store');
+            Route::put('portfolio/order', [PortfolioController::class, 'order'])->name('portfolio.order');
+            Route::prefix('portfolio/{item}')->where(['item' => RoutePatterns::UUID])->name('portfolio.')->group(function () {
+                Route::patch('/', [PortfolioController::class, 'update'])->middleware('if.match')->name('update');
+                Route::delete('/', [PortfolioController::class, 'destroy'])->name('destroy');
+            });
 
             Route::get('catalog/services', CatalogController::class)->name('catalog.services');
 

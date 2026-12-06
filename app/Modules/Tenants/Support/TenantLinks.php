@@ -65,6 +65,25 @@ final class TenantLinks
         return [$landing.'/book', $landing.'/tg'];
     }
 
+    /**
+     * Сторінки з опублікованим лендінгом: сам лендінг, а також запис і вхід Mini App — у них акцент лендінгу
+     * (арх. 11.7). Purge після LandingPublished разом із /sitemap.xml (арх. 11.3).
+     *
+     * @return list<string>
+     */
+    public static function pagesWithLanding(string $slug): array
+    {
+        $landing = self::landing($slug);
+
+        return [$landing, $landing.'/book', $landing.'/tg'];
+    }
+
+    /** Карта сайту з опублікованими лендінгами (арх. 11.3, 11.7). */
+    public static function sitemap(): string
+    {
+        return self::base().'/sitemap.xml';
+    }
+
     private static function base(): string
     {
         return rtrim((string) config('app.public_url'), '/');
