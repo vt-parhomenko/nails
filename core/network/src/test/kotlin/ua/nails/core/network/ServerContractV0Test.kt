@@ -13,6 +13,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Headers.Companion.headersOf
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -713,6 +714,25 @@ class ServerContractV0Test {
         assertNull(filled.telegram)
         assertEquals(TelegramShare("https://t.me/olena_nails_bot?startapp", "olena_nails_bot", true, "token_invalid"), withBot.telegram)
         assertTrue(withBot.telegram!!.hasProblem)
+    }
+
+    @Test
+    fun realtimeTokenGivesTheHubAddressWithItsMatchers() = runTest {
+        tokens.token = "t"
+        reply(201, "realtime_token_201.json")
+
+        val token = (source.realtimeToken() as ApiResult.Success).value
+
+        val request = server.takeRequest()
+        assertEquals("POST", request.method)
+        assertEquals("/api/v1/realtime/token", request.url.encodedPath)
+        assertEquals("Bearer t", request.headers["Authorization"])
+        assertTrue(token.token.count { it == '.' } == 2)
+        assertEquals(OffsetDateTime.parse("2026-12-06T22:08:35+02:00"), token.expiresAt)
+        val hub = token.subscribeUrl.toHttpUrl()
+        assertEquals("/.well-known/mercure", hub.encodedPath)
+        assertTrue("own user topic", hub.queryParameter("match")!!.contains("/rt/t/"))
+        assertTrue("the owner's masters by URL pattern", hub.queryParameter("match_urlpattern")!!.endsWith("/s/:staff"))
     }
 
     private fun reschedule() = Reschedule(

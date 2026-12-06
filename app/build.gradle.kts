@@ -75,6 +75,11 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.hilt.android.testing)
+    // RealtimeAppTest: the API and the Mercure hub played by a local server (plan 1.4.7).
+    testImplementation(platform(libs.okhttp.bom))
+    testImplementation(libs.okhttp.mockwebserver3)
+    // RealtimeAppTest sets up ProcessLifecycleOwner as androidx.startup does on a device.
+    testImplementation(libs.androidx.lifecycle.process)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
     kspTest(libs.hilt.compiler)

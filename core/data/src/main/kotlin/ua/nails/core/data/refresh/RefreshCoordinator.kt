@@ -11,7 +11,7 @@ enum class RefreshReason {
     /** The device got a network again, or a periodic retry while the server cannot be reached. */
     Reconnected,
 
-    /** A Mercure event (`RealtimeClient`, plan task 1.4.7). */
+    /** A Mercure event, or the realtime stream opened again after a break (`RealtimeSubscription`, plan 1.4.7). */
     Realtime,
 
     /** An FCM `refresh` data message (plan task 1.4.6). */
@@ -64,6 +64,12 @@ interface RefreshCoordinator {
      * notification events become signals; agent events (`turn.*`, `plan.*`) are not refreshes and are ignored here.
      */
     fun onRealtimeEvent(type: String, data: String?)
+
+    /**
+     * The realtime stream opened again after a break (plan 1.4.7). The hub keeps no history (architecture 7.7), so
+     * whatever changed in the gap is re-read: the open screen reloads everything it shows.
+     */
+    fun onRealtimeResumed()
 
     /** FCM data message `type = refresh` (architecture 9.3); for plan task 1.4.6. */
     fun onPushRefresh()

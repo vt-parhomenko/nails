@@ -12,6 +12,8 @@ dependencies {
     api(project(":core:model"))
     implementation(platform(libs.okhttp.bom))
     implementation(libs.okhttp)
+    // Server-sent events of the Mercure hub (RealtimeClient, plan 1.4.7).
+    implementation(libs.okhttp.sse)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
     // Public: Problem.extensions is a JsonObject (problem members like `alternatives` of slot_taken).

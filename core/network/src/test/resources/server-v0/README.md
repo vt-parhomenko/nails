@@ -13,5 +13,6 @@
 
 | `tenant_share_200.json`, `tenant_share_contacts_200.json` | Записано 2026-12-06 (задача 1.4.10) з окремого локального стека сервера (`main` на коміті `758dea1`, демо-акаунт, `PUBLIC_BASE_URL=http://localhost:8091`): `GET /tenant/share` без контактів, потім після `PATCH /tenant` з Instagram `@demo.nails` і Viber `+380671234567` (контакти після запису очищено). Адресу `http://localhost:8091` замінено на `https://example.ua` |
 | `tenant_share_telegram_200.json` | Побудовано 2026-12-06 (задача 1.4.10) з прикладу арх. 7.4 зі статусом бота `token_invalid`: до етапу 2 (2.3.2) сервер завжди віддає `telegram: null`, а застосунок має показати рядок бота без нового релізу |
+| `realtime_token_201.json` | Записано 2026-12-06 (задача 1.4.7) з окремого локального стека сервера (`main` на коміті `3301194`, демо-акаунт, `APP_URL` і `PUBLIC_BASE_URL` — `http://localhost:8091`): `POST /realtime/token` власника соло-тенанта. JWT замінено вигаданим того самого вигляду, хаб `http://localhost:8091/.well-known/mercure` — на `https://api.example.ua/.well-known/mercure`, база топіків — на `https://example.ua` |
 
 Якщо сервер змінить формат — перезаписати файли з dev-сервера й оновити цю таблицю.

@@ -14,14 +14,17 @@ import ua.nails.core.network.NetworkConfig
 
 /**
  * App tests: the real graph, but the API is a closed local port, so every call fails at once as "no connection"
- * instead of waiting for a timeout, and the clock is fixed.
+ * instead of waiting for a timeout, and the clock is fixed. A test that needs a server sets [TestApi.baseUrl] (a
+ * MockWebServer) before `hilt.inject()` and clears it after.
  */
 @Module
 @TestInstallIn(components = [SingletonComponent::class], replaces = [AppModule::class])
 object TestAppModule {
     @Provides
     @Singleton
-    fun networkConfig(): NetworkConfig = NetworkConfig(baseUrl = "http://127.0.0.1:9/", appVersionCode = 1)
+    fun networkConfig(): NetworkConfig = NetworkConfig(baseUrl = TestApi.baseUrl ?: CLOSED_PORT, appVersionCode = 1)
+
+    private const val CLOSED_PORT = "http://127.0.0.1:9/"
 
     @Provides
     @Singleton
@@ -32,4 +35,10 @@ object TestAppModule {
 
     @Provides
     fun clock(): Clock = Clock.fixed(Instant.parse("2026-12-07T08:00:00Z"), ZoneOffset.UTC)
+}
+
+/** The API of the next Hilt component in a test; null — a closed port (offline). */
+object TestApi {
+    @Volatile
+    var baseUrl: String? = null
 }

@@ -37,6 +37,7 @@ import ua.nails.core.network.model.DecisionDto
 import ua.nails.core.network.model.ListDto
 import ua.nails.core.network.model.MeDto
 import ua.nails.core.network.model.PageDto
+import ua.nails.core.network.model.RealtimeTokenDto
 import ua.nails.core.network.model.RescheduleDto
 import ua.nails.core.network.model.ServiceDto
 import ua.nails.core.network.model.StaffAvailabilityDto
@@ -289,4 +290,11 @@ internal interface MasterApi {
     /** Links for «Поділитись» (architecture 7.4, 7.15): any member; not cached by the server. */
     @GET("api/v1/tenant/share")
     suspend fun tenantShare(): TenantShareDto
+
+    /**
+     * A Mercure subscriber token for one SSE connection (architecture 7.7, plan 1.4.7): 201, at most 1 hour, only the
+     * topics the member may see. A disabled master or a suspended tenant gets 403 (`forbidden`, `tenant_suspended`).
+     */
+    @POST("api/v1/realtime/token")
+    suspend fun realtimeToken(): RealtimeTokenDto
 }

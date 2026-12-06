@@ -38,6 +38,7 @@ import ua.nails.core.data.connectivity.ConnectivityMonitor
 import ua.nails.core.data.connectivity.DefaultConnectivityMonitor
 import ua.nails.core.data.connectivity.NetworkAvailability
 import ua.nails.core.data.refresh.DataLayerStartup
+import ua.nails.core.data.refresh.DefaultDataLayerStartup
 import ua.nails.core.data.refresh.DefaultRefreshCoordinator
 import ua.nails.core.data.refresh.RefreshCoordinator
 import ua.nails.core.network.AuthTokenProvider
@@ -91,7 +92,7 @@ internal interface DataBindings {
     fun refreshCoordinator(impl: DefaultRefreshCoordinator): RefreshCoordinator
 
     @Binds
-    fun dataLayerStartup(impl: DefaultRefreshCoordinator): DataLayerStartup
+    fun dataLayerStartup(impl: DefaultDataLayerStartup): DataLayerStartup
 }
 
 @Module

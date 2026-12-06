@@ -3,7 +3,6 @@ package ua.nails.core.data.refresh
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
-import androidx.lifecycle.ProcessLifecycleOwner
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -30,7 +29,7 @@ import ua.nails.core.data.connectivity.ConnectivityStatus
 internal class DefaultRefreshCoordinator @Inject constructor(
     private val connectivity: ConnectivityMonitor,
     @ApplicationScope private val scope: CoroutineScope,
-) : RefreshCoordinator, DataLayerStartup {
+) : RefreshCoordinator {
 
     private val _signals = MutableSharedFlow<RefreshSignal>(
         extraBufferCapacity = SIGNAL_BUFFER,
@@ -40,9 +39,7 @@ internal class DefaultRefreshCoordinator @Inject constructor(
 
     private val started = AtomicBoolean(false)
 
-    /** Must be called on the main thread (ProcessLifecycleOwner); does nothing the second time. */
-    override fun start() = start(ProcessLifecycleOwner.get().lifecycle)
-
+    /** Must be called on the main thread with the process lifecycle; does nothing the second time. */
     fun start(processLifecycle: Lifecycle) {
         if (!started.compareAndSet(false, true)) return
         processLifecycle.addObserver(
@@ -89,6 +86,8 @@ internal class DefaultRefreshCoordinator @Inject constructor(
         }
         _signals.tryEmit(RefreshSignal(RefreshReason.Realtime, changed))
     }
+
+    override fun onRealtimeResumed() = emit(RefreshReason.Realtime)
 
     override fun onPushRefresh() = emit(RefreshReason.Push)
 

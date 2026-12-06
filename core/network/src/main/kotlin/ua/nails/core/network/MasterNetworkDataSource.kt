@@ -200,6 +200,9 @@ interface MasterNetworkDataSource {
     /** Links for «Поділитись» (architecture 7.4, 10.10); `telegram` is null until a bot is connected (stage 2). */
     suspend fun tenantShare(): ApiResult<TenantShare>
 
+    /** A new subscriber token of the realtime hub; one per SSE connection (architecture 7.7, [RealtimeClient]). */
+    suspend fun realtimeToken(): ApiResult<RealtimeToken>
+
     companion object {
         /** Server limit of GET /calendar and GET /availability. */
         const val MAX_CALENDAR_DAYS = 42
@@ -449,6 +452,11 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
     }
 
     override suspend fun tenantShare(): ApiResult<TenantShare> = apiCall(json) { api.tenantShare().toModel() }
+
+    override suspend fun realtimeToken(): ApiResult<RealtimeToken> = apiCall(json) {
+        val dto = api.realtimeToken()
+        RealtimeToken(dto.token, dto.expiresAt?.let(OffsetDateTime::parse), dto.subscribeUrl)
+    }
 
     private companion object {
         const val MAX_PAGES = 20

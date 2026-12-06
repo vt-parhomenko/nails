@@ -14,10 +14,13 @@ import ua.nails.core.network.MasterApi
 import ua.nails.core.network.MasterNetworkDataSource
 import ua.nails.core.network.NetworkConfig
 import ua.nails.core.network.NetworkJson
+import ua.nails.core.network.OkHttpRealtimeClient
+import ua.nails.core.network.RealtimeClient
 import ua.nails.core.network.RetrofitMasterNetworkDataSource
 import ua.nails.core.network.ServerStatus
 import ua.nails.core.network.createMasterApi
 import ua.nails.core.network.createOkHttpClient
+import ua.nails.core.network.realtimeHttpClient
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -30,6 +33,11 @@ internal object NetworkModule {
     @Singleton
     fun okHttpClient(config: NetworkConfig, tokens: AuthTokenProvider, status: DefaultServerStatus, json: Json): OkHttpClient =
         createOkHttpClient(config, tokens, serverStatus = status, json = json)
+
+    /** Mercure SSE (plan 1.4.7): the API client's pool and TLS, its own timeouts and no API interceptors. */
+    @Provides
+    @Singleton
+    fun realtimeClient(client: OkHttpClient): RealtimeClient = OkHttpRealtimeClient(realtimeHttpClient(client))
 
     @Provides
     @Singleton

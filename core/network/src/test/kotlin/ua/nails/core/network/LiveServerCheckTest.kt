@@ -6,7 +6,15 @@ import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
@@ -384,9 +392,117 @@ class LiveServerCheckTest {
         api.logout()
     }
 
-    private fun publicSlots(serviceId: String, date: LocalDate): List<String> {
+    /**
+     * Plan 1.4.7: a booking made on the booking page reaches the open app by the realtime stream within 3 s (no staging
+     * yet — a local stack with Horizon, which publishes the events), and the token of tenant A gets no events of tenant
+     * B. B is optional: `NAILS_LIVE_PHONE_B`, `NAILS_LIVE_CODE_B` (`auth:login-code` on the stack) and
+     * `NAILS_LIVE_SLUG_B` (the demo studio `demo-studio`); without them only A is checked.
+     */
+    @Test
+    fun realtimeBringsAWebBookingWithinThreeSecondsAndOnlyToItsTenant() = runBlocking<Unit> {
+        assumeTrue("NAILS_LIVE_API is not set", baseUrl != null)
+        val config = NetworkConfig(baseUrl!!, appVersionCode = 1)
+        val http = createOkHttpClient(config, tokens, extraInterceptors = emptyList())
+        api = RetrofitMasterNetworkDataSource(createMasterApi(config, http), json)
+        tokens.token = api.issueToken(phone, code, "live-check-${UUID.randomUUID()}", "LiveServerCheckTest").ok("sign-in").token
+        val zone = api.me().ok("me").timeZone
+        val realtime = OkHttpRealtimeClient(realtimeHttpClient(http, extraInterceptors = emptyList()))
+        val streamA = LiveStream(realtime, api.realtimeToken().ok("realtime token"), this)
+        streamA.awaitOpen()
+
+        val service = api.services().ok("services").first { it.isActive && it.kind == ServiceKind.Main && it.isBookableOnline }
+        val day = (21L..35L).map { LocalDate.now(zone).plusDays(it) }
+            .first { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY && publicSlots(service.id, it).isNotEmpty() }
+        val sent = System.nanoTime()
+        val (booked, answer) = publicBookingAttempt(service.id, day, "Реалтайм Перевірка", "+38067" + (1_000_000..9_999_999).random())
+        assertEquals("public booking: $answer", 201, booked)
+        val received = streamA.next("calendar.changed", REALTIME_LIMIT_MS)
+        assertNotNull("calendar.changed within 3 s", received)
+        val (arrived, event) = received!!
+        val elapsedMs = (arrived - sent) / 1_000_000
+        println("realtime: calendar.changed $elapsedMs ms after the booking was sent: ${event.data}")
+        assertTrue("arrived in $elapsedMs ms", elapsedMs <= REALTIME_LIMIT_MS)
+        val dates = json.parseToJsonElement(event.data).jsonObject
+        assertEquals(day.toString(), dates["from"]?.jsonPrimitive?.contentOrNull)
+        assertEquals(day.toString(), dates["to"]?.jsonPrimitive?.contentOrNull)
+
+        val phoneB = System.getenv("NAILS_LIVE_PHONE_B")
+        val codeB = System.getenv("NAILS_LIVE_CODE_B")
+        val slugB = System.getenv("NAILS_LIVE_SLUG_B") ?: "demo-studio"
+        if (phoneB != null && codeB != null) {
+            val tokensB = object : AuthTokenProvider {
+                @Volatile var token: String? = null
+
+                override fun currentToken(): String? = token
+
+                override fun onUnauthorized(token: String) = Unit
+            }
+            val httpB = createOkHttpClient(config, tokensB, extraInterceptors = emptyList())
+            val apiB = RetrofitMasterNetworkDataSource(createMasterApi(config, httpB), json)
+            tokensB.token = apiB.issueToken(phoneB, codeB, "live-check-${UUID.randomUUID()}", "LiveServerCheckTest B").ok("sign-in B").token
+            val streamB = LiveStream(realtime, apiB.realtimeToken().ok("realtime token B"), this)
+            streamB.awaitOpen()
+            val serviceB = apiB.services().ok("services B").first { it.isActive && it.kind == ServiceKind.Main && it.isBookableOnline }
+            val dayB = (21L..35L).map { LocalDate.now(zone).plusDays(it) }
+                .first { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY && publicSlots(serviceB.id, it, slugB).isNotEmpty() }
+
+            // B's booking: B gets it, A does not.
+            val (bookedB, answerB) = publicBookingAttempt(serviceB.id, dayB, "Реалтайм Студія", "+38067" + (1_000_000..9_999_999).random(), slugOverride = slugB)
+            assertEquals("public booking B: $answerB", 201, bookedB)
+            assertNotNull("tenant B gets its own event", streamB.next("calendar.changed", REALTIME_LIMIT_MS))
+            assertNull("tenant A gets no event of tenant B", streamA.next("calendar.changed", REALTIME_LIMIT_MS))
+
+            // And the other way round.
+            val (bookedA, answerA) = publicBookingAttempt(service.id, day, "Реалтайм Друга", "+38067" + (1_000_000..9_999_999).random())
+            assertEquals("public booking A: $answerA", 201, bookedA)
+            assertNotNull("tenant A gets its own event", streamA.next("calendar.changed", REALTIME_LIMIT_MS))
+            assertNull("tenant B gets no event of tenant A", streamB.next("calendar.changed", REALTIME_LIMIT_MS))
+            streamB.close()
+            apiB.logout()
+        }
+        streamA.close()
+        api.logout()
+    }
+
+    /** One SSE connection of the real client; events with the moment they arrived. */
+    private class LiveStream(client: RealtimeClient, token: RealtimeToken, scope: CoroutineScope) {
+        private val opened = CompletableDeferred<Unit>()
+        private val events = Channel<Pair<Long, RealtimeEvent.Message>>(Channel.UNLIMITED)
+        private val job = scope.launch(Dispatchers.IO) {
+            try {
+                client.events(token).collect { event ->
+                    when (event) {
+                        RealtimeEvent.Opened -> opened.complete(Unit)
+                        is RealtimeEvent.Message -> events.send(System.nanoTime() to event)
+                    }
+                }
+            } catch (e: RealtimeStreamException) {
+                opened.completeExceptionally(e)
+            }
+        }
+
+        suspend fun awaitOpen() = withTimeout(OPEN_LIMIT_MS) { opened.await() }
+
+        /** The next event of [type] within [timeoutMs], or null. */
+        suspend fun next(type: String, timeoutMs: Long): Pair<Long, RealtimeEvent.Message>? = withTimeoutOrNull(timeoutMs) {
+            var found: Pair<Long, RealtimeEvent.Message>? = null
+            while (found == null) {
+                val event = events.receive()
+                if (event.second.type == type) found = event
+            }
+            found
+        }
+
+        fun close() = job.cancel()
+
+        private companion object {
+            const val OPEN_LIMIT_MS = 10_000L
+        }
+    }
+
+    private fun publicSlots(serviceId: String, date: LocalDate, pageSlug: String = slug): List<String> {
         val (_, slots) = call(
-            Request.Builder().url("${baseUrl}api/public/v1/$slug/availability/slots?service=$serviceId&date=$date")
+            Request.Builder().url("${baseUrl}api/public/v1/$pageSlug/availability/slots?service=$serviceId&date=$date")
                 .header("Accept", "application/json").build(),
         )
         return slots["data"]?.jsonObject?.get("slots")?.jsonArray?.map { it.jsonObject["start"]!!.jsonPrimitive.content }.orEmpty()
@@ -400,13 +516,21 @@ class LiveServerCheckTest {
     private fun String.localTime(zone: ZoneId): LocalTime = OffsetDateTime.parse(this).atZoneSameInstant(zone).toLocalTime()
 
     /** A booking from the public page with [clientPhone]; the answer as it is (201, or 422 `contact_master`). */
-    private fun publicBookingAttempt(serviceId: String, date: LocalDate, name: String, clientPhone: String, src: String? = null): Pair<Int, JsonObject> {
-        val public = "${baseUrl}api/public/v1/$slug"
+    private fun publicBookingAttempt(
+        serviceId: String,
+        date: LocalDate,
+        name: String,
+        clientPhone: String,
+        src: String? = null,
+        slugOverride: String? = null,
+    ): Pair<Int, JsonObject> {
+        val pageSlug = slugOverride ?: slug
+        val public = "${baseUrl}api/public/v1/$pageSlug"
         val (_, consent) = call(Request.Builder().url("$public/consent").header("Accept", "application/json").build())
         val version = consent["data"]!!.jsonObject["version"]!!.jsonPrimitive.content
         val body = buildJsonObject {
             put("service_id", serviceId)
-            put("start", publicSlots(serviceId, date).first())
+            put("start", publicSlots(serviceId, date, pageSlug).first())
             put("name", name)
             put("phone", clientPhone)
             putJsonObject("consent") { put("document_version", version) }
@@ -489,5 +613,8 @@ class LiveServerCheckTest {
 
     private companion object {
         val JSON = "application/json".toMediaType()
+
+        /** Plan 1.4.7: "≤ 3 с на staging". */
+        const val REALTIME_LIMIT_MS = 3_000L
     }
 }

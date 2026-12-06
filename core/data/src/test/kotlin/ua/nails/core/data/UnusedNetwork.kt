@@ -31,6 +31,7 @@ import ua.nails.core.model.WeeklyTemplate
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.IssuedToken
 import ua.nails.core.network.MasterNetworkDataSource
+import ua.nails.core.network.RealtimeToken
 
 /** Base of network fakes: every call a test does not expect fails loudly; a fake overrides what it serves. */
 internal abstract class UnusedNetwork : MasterNetworkDataSource {
@@ -159,4 +160,6 @@ internal abstract class UnusedNetwork : MasterNetworkDataSource {
     override suspend fun deleteBookingRulesPeriod(id: String): ApiResult<Unit> = error("not used")
 
     override suspend fun tenantShare(): ApiResult<TenantShare> = error("not used")
+
+    override suspend fun realtimeToken(): ApiResult<RealtimeToken> = error("not used")
 }

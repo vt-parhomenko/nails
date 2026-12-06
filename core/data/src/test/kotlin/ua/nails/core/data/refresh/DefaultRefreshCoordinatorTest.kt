@@ -94,6 +94,9 @@ class DefaultRefreshCoordinatorTest {
             coordinator.onRealtimeEvent("turn.status", """{"text":"…"}""")
             coordinator.onPushRefresh()
             assertEquals(RefreshSignal(RefreshReason.Push), awaitItem())
+            // The stream opened again after a break: whatever changed in the gap, the open screen reloads it all.
+            coordinator.onRealtimeResumed()
+            assertEquals(RefreshSignal(RefreshReason.Realtime, RefreshScope.Everything), awaitItem())
         }
     }
 

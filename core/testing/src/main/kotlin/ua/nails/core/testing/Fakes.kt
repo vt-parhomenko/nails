@@ -96,6 +96,8 @@ class FakeRefreshCoordinator : RefreshCoordinator {
 
     override fun onRealtimeEvent(type: String, data: String?) = Unit
 
+    override fun onRealtimeResumed() = Unit
+
     override fun onPushRefresh() = Unit
 }
 

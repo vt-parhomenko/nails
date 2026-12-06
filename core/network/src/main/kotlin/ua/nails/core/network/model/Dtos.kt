@@ -503,3 +503,14 @@ internal data class InstagramShareDto(val url: String, val username: String)
 
 @Serializable
 internal data class ViberShareDto(val url: String)
+
+/**
+ * POST /realtime/token `data` (architecture 7.7): a Mercure subscriber JWT for one SSE connection and the hub address
+ * with the matchers the token allows. `topics` repeat what `subscribe_url` already carries and are not read.
+ */
+@Serializable
+internal data class RealtimeTokenDto(
+    val token: String,
+    @SerialName("expires_at") val expiresAt: String? = null,
+    @SerialName("subscribe_url") val subscribeUrl: String,
+)
