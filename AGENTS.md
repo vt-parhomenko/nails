@@ -19,5 +19,12 @@
   і лише в класах з переліку `tests/Arch/OpsTest.php` (арх. 5.5). Тексти консолі — `resources/lang/uk/ops.php`.
 - Дані іншого модуля — через його `Contracts` (реалізація реєструється в `<Модуль>ServiceProvider` як `scoped`), а не через моделі.
 - У `$signature` команд не пишіть фігурних дужок в описах опцій: парсер Laravel сприйме `{x}` як ще один аргумент.
+- API: маршрути — `routes/api.php`, HTTP-шар модуля — `Modules/<Модуль>/Http/{Controllers,Requests,Resources,Problems}`; ресурси обгортають
+  типізовані DTO. Помилки — лише `problem+json`: очікувана помилка з власним кодом — підклас `Platform\Http\Problems\ApiProblem` з
+  константами `STATUS` і `CODE` (новий код — і в каталог арх. 7.11, і заголовок у `resources/lang/uk/problems.php`).
+- Після зміни маршрутів, запитів чи ресурсів API — `php artisan scramble:export` (на мігрованій БД) і коміт `openapi/openapi.json`:
+  CI-джоб `openapi` падає на розбіжності. Класи Scramble (dev-залежність) у рантайм-коді — лише в `Platform\Http\OpenApi` і атрибутах
+  `#[Group]`; у `config/scramble.php` — лише як рядки `::class`.
+- Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена.
 - Перед комітом: `composer lint`, `composer analyse`, Pest (Unit, Feature, Arch) — у CI-образі або в dev-контейнері `app`.
 - Повідомлення комітів — лише опис зміни, без трейлерів і підписів.

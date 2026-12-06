@@ -1,0 +1,137 @@
+<?php
+
+namespace App\Platform\Security;
+
+use App\Platform\Support\PhoneNumber;
+use Monolog\LogRecord;
+use Monolog\Processor\ProcessorInterface;
+use Throwable;
+
+/**
+ * Процесор Monolog, що маскує ПД і секрети в журналах (арх. 14.5, загальний критерій 7 плану).
+ *
+ * Маскує в повідомленні, контексті й extra (рекурсивно, включно з повідомленнями винятків):
+ * - токени доступу: «Bearer …», токени Sanctum «<uuid>|<секрет>», JWT;
+ * - токени Telegram-ботів (\d{5,}:[A-Za-z0-9_-]{30,} будь-де, не лише в /bot<token>/, арх. 13.2.1);
+ * - українські телефони — до маски «+380*****1234» (PhoneNumber::mask);
+ * - значення чутливих ключів контексту (token, password, authorization, cookie, secret, init_data, коди входу…).
+ *
+ * Виняток у контексті замінюється масивом (клас, замасковане повідомлення, файл:рядок, стек без аргументів,
+ * попередній виняток), бо змінити повідомлення самого об'єкта не можна. Імена клієнтів регулярним виразом
+ * не розпізнати, тож тексти повідомлень і промпти в журнал не пишуться взагалі (арх. 14.5).
+ *
+ * Підключено до каналів журналу в config/logging.php (tap RedactSecretsInLogs).
+ */
+final class SecretRedactor implements ProcessorInterface
+{
+    public const string REDACTED = '[redacted]';
+
+    /** Ключі, значення яких маскуються повністю (порівняння без регістру). */
+    private const array SENSITIVE_KEYS = [
+        'password', 'password_confirmation', 'token', 'access_token', 'refresh_token', 'plain_text_token', 'plaintexttoken',
+        'authorization', 'cookie', 'set-cookie', 'secret', 'client_secret', 'webhook_secret', 'api_key', 'apikey',
+        'init_data', 'initdata', 'login_code', 'otp', 'code_hash', 'credentials', 'x-telegram-bot-api-secret-token',
+    ];
+
+    /** Ключі, значення яких маскуються, якщо схожі на одноразовий код (4–8 цифр). */
+    private const array CODE_KEYS = ['code', 'otp_code', 'verification_code'];
+
+    /** Найглибша вкладеність контексту, яку обходимо. */
+    private const int MAX_DEPTH = 8;
+
+    public function __invoke(LogRecord $record): LogRecord
+    {
+        return $record->with(
+            message: self::redactString($record->message),
+            context: self::redactArray($record->context, 0),
+            extra: self::redactArray($record->extra, 0),
+        );
+    }
+
+    public static function redactString(string $value): string
+    {
+        $patterns = [
+            // Authorization: Bearer <що завгодно>
+            '/\bBearer\s+[^\s"\',;]+/i' => 'Bearer '.self::REDACTED,
+            // Токен Sanctum «<uuid>|<секрет>»
+            '/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\|[A-Za-z0-9]{20,}/i' => self::REDACTED,
+            // JWT (Mercure, Cloudflare Access): три base64url-частини, перша — заголовок {"…
+            '/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/' => self::REDACTED,
+            // Токен Telegram-бота
+            '/\b\d{5,}:[A-Za-z0-9_-]{30,}/' => self::REDACTED,
+        ];
+
+        $value = (string) preg_replace(array_keys($patterns), array_values($patterns), $value);
+
+        // Українські телефони: +380…, 380…, 0XX… з пробілами, дефісами чи дужками між групами.
+        return (string) preg_replace_callback(
+            '/(?<![\d+])(?:\+?380|0)[\s\-()]*\d{2}[\s\-()]*\d{3}[\s\-]*\d{2}[\s\-]*\d{2}(?!\d)/',
+            static fn (array $m): string => PhoneNumber::mask($m[0]),
+            $value,
+        );
+    }
+
+    /**
+     * @param  array<mixed>  $values
+     * @return array<mixed>
+     */
+    private static function redactArray(array $values, int $depth): array
+    {
+        $result = [];
+
+        foreach ($values as $key => $value) {
+            $result[$key] = self::redactValue(is_string($key) ? $key : null, $value, $depth);
+        }
+
+        return $result;
+    }
+
+    private static function redactValue(?string $key, mixed $value, int $depth): mixed
+    {
+        $normalizedKey = $key === null ? null : strtolower($key);
+
+        if ($normalizedKey !== null && in_array($normalizedKey, self::SENSITIVE_KEYS, true) && $value !== null && $value !== '') {
+            return self::REDACTED;
+        }
+
+        if ($normalizedKey !== null && in_array($normalizedKey, self::CODE_KEYS, true)
+            && (is_string($value) || is_int($value)) && preg_match('/^\d{4,8}$/D', (string) $value) === 1) {
+            return self::REDACTED;
+        }
+
+        return match (true) {
+            is_string($value) => self::redactString($value),
+            $value instanceof Throwable => self::redactThrowable($value, $depth),
+            is_array($value) => $depth >= self::MAX_DEPTH ? self::REDACTED : self::redactArray($value, $depth + 1),
+            default => $value,
+        };
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function redactThrowable(Throwable $e, int $depth): array
+    {
+        $trace = [];
+
+        foreach ($e->getTrace() as $frame) {
+            if (isset($frame['file'])) {
+                $trace[] = $frame['file'].':'.($frame['line'] ?? 0);
+            }
+        }
+
+        $result = [
+            'class' => $e::class,
+            'message' => self::redactString($e->getMessage()),
+            'code' => $e->getCode(),
+            'file' => $e->getFile().':'.$e->getLine(),
+            'trace' => $trace,
+        ];
+
+        if ($e->getPrevious() !== null && $depth < self::MAX_DEPTH) {
+            $result['previous'] = self::redactThrowable($e->getPrevious(), $depth + 1);
+        }
+
+        return $result;
+    }
+}

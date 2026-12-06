@@ -22,6 +22,19 @@ final class WorkIntervals
      */
     public function forDate(iterable $intervals, string $date, string $timezone): array
     {
+        return $this->dayPlan($intervals, $date, $timezone)['work'];
+    }
+
+    /**
+     * Робочий день для календаря (GET /api/v1/calendar): work — ефективні робочі проміжки (як forDate), breaks —
+     * перерви в межах робочого часу. Обидва списки — [lo, hi) в epoch-секундах за зростанням.
+     *
+     * @param  iterable<array{weekday: int, start: string, end: string, kind: IntervalKind}>  $intervals  інтервали версії шаблону
+     * @param  string  $date  локальна дата тенанта, Y-m-d
+     * @return array{work: list<array{int, int}>, breaks: list<array{int, int}>}
+     */
+    public function dayPlan(iterable $intervals, string $date, string $timezone): array
+    {
         $day = CarbonImmutable::createFromFormat('!Y-m-d', $date, $timezone);
 
         if ($day === null || $day->format('Y-m-d') !== $date) {
@@ -45,8 +58,22 @@ final class WorkIntervals
             }
         }
 
-        $local = Intervals::subtract(Intervals::union($work), Intervals::union($breaks));
+        $allWork = Intervals::union($work);
+        $effective = Intervals::subtract($allWork, Intervals::union($breaks));
 
+        return [
+            'work' => self::toTimestamps($day, $effective),
+            // Перерви, що виходять за робочий час, обрізаються: поза роботою перерва нічого не означає.
+            'breaks' => self::toTimestamps($day, Intervals::subtract($allWork, $effective)),
+        ];
+    }
+
+    /**
+     * @param  list<array{int, int}>  $local  хвилини від початку локальної доби
+     * @return list<array{int, int}>
+     */
+    private static function toTimestamps(CarbonImmutable $day, array $local): array
+    {
         $result = [];
 
         foreach ($local as [$from, $to]) {

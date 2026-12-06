@@ -130,10 +130,41 @@ jobs:
       - name: Pest arch
         run: docker run --rm "$CI_IMAGE" vendor/bin/pest --testsuite=Arch
 
+  # Контракт API (арх. 7.1, 14.6): openapi/openapi.json, згенерований dedoc/scramble, має збігатися із закоміченим.
+  # Scramble бере типи атрибутів моделей зі схеми БД, тому генерація йде на мігрованій БД deploy/compose.ci.yaml.
+  openapi:
+    name: openapi
+    needs: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_IMAGE: ${{ needs.build-ci-image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate and compare openapi/openapi.json
+        run: >-
+          docker compose -f deploy/compose.ci.yaml run --rm ci
+          sh -c 'php artisan migrate --force --database=pgsql_migrator
+          && php artisan scramble:export --path=/tmp/openapi.json
+          && diff -u openapi/openapi.json /tmp/openapi.json'
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f deploy/compose.ci.yaml down -v
+
   build-push:
     name: build-push
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [quality, tests, arch]
+    needs: [quality, tests, arch, openapi]
     runs-on: ubuntu-24.04
     permissions:
       contents: read

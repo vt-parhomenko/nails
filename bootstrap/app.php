@@ -1,5 +1,7 @@
 <?php
 
+use App\Platform\Http\Middleware\EnsureSupportedAppVersion;
+use App\Platform\Http\ProblemRenderer;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
 use App\Platform\Tenancy\Middleware\TenantFromToken;
 use App\Platform\Tenancy\Middleware\TenantManual;
@@ -8,10 +10,13 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Laravel\Sanctum\Http\Middleware\CheckAbilities;
+use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -23,12 +28,24 @@ return Application::configure(basePath: dirname(__DIR__))
             headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
         );
 
-        // Визначення тенанта (арх. 5.5).
+        // Сторінки входу немає (вхід — лише API, адмінка — етап 3), тож гостей нікуди не перенаправляємо:
+        // неавтентифікований запит до API отримує 401 problem+json і без заголовка Accept: application/json.
+        $middleware->redirectGuestsTo(fn () => null);
+
         $middleware->alias([
+            // Визначення тенанта (арх. 5.5).
             'tenant.token' => TenantFromToken::class,
             'tenant.manual' => TenantManual::class,
             'tenant.slug' => TenantFromSlug::class,
+            // Мінімальна збірка Android-застосунку (арх. 7.1).
+            'api.version' => EnsureSupportedAppVersion::class,
+            // Abilities токенів Sanctum: abilities:staff пускає лише токен майстра (арх. 7.3).
+            'abilities' => CheckAbilities::class,
+            'ability' => CheckForAnyAbility::class,
         ]);
+
+        // Перевірка версії застосунку — раніше за автентифікацію: стара збірка з простроченим токеном отримає 426.
+        $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: EnsureSupportedAppVersion::class);
 
         // Тенант за slug — до автентифікації (токен Mini App належить ChannelIdentity під RLS);
         // тенант за токеном — одразу після неї. В обох випадках раніше за SubstituteBindings,
@@ -41,4 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // Усі помилки /api/* — application/problem+json з машинним кодом (арх. 7.1, 7.11).
+        $exceptions->render(fn (Throwable $e, Request $request) => ProblemRenderer::render($e, $request));
     })->create();

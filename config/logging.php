@@ -1,5 +1,6 @@
 <?php
 
+use App\Platform\Security\RedactSecretsInLogs;
 use Monolog\Formatter\JsonFormatter;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
@@ -64,6 +65,7 @@ return [
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
+            'tap' => [RedactSecretsInLogs::class],
         ],
 
         'daily' => [
@@ -72,6 +74,7 @@ return [
             'level' => env('LOG_LEVEL', 'debug'),
             'max_files' => env('LOG_DAILY_DAYS', 14),
             'replace_placeholders' => true,
+            'tap' => [RedactSecretsInLogs::class],
         ],
 
         'monthly' => [
@@ -112,6 +115,8 @@ return [
             ],
             'formatter' => env('LOG_STDERR_FORMATTER', JsonFormatter::class),
             'processors' => [PsrLogMessageProcessor::class],
+            // Маскування ПД і секретів (арх. 14.5).
+            'tap' => [RedactSecretsInLogs::class],
         ],
 
         'syslog' => [

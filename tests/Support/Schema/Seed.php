@@ -41,21 +41,24 @@ final class Seed
         return $id;
     }
 
-    public static function staff(string $tenantId, ?string $userId = null): string
+    /**
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function staff(string $tenantId, ?string $userId = null, array $attributes = []): string
     {
         $id = (string) Str::uuid7();
 
-        self::db()->table('staff')->insert([
+        self::db()->table('staff')->insert(array_merge([
             'id' => $id,
             'tenant_id' => $tenantId,
             'user_id' => $userId,
             'display_name' => 'Олена',
-        ]);
+        ], $attributes));
 
         return $id;
     }
 
-    public static function membership(string $tenantId, string $userId, string $staffId, string $status = 'active'): string
+    public static function membership(string $tenantId, string $userId, string $staffId, string $status = 'active', string $role = 'owner'): string
     {
         $id = (string) Str::uuid7();
 
@@ -64,9 +67,32 @@ final class Seed
             'tenant_id' => $tenantId,
             'user_id' => $userId,
             'staff_id' => $staffId,
-            'role' => 'owner',
+            'role' => $role,
             'status' => $status,
         ]);
+
+        return $id;
+    }
+
+    /**
+     * Позиція запису (appointment_items).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function appointmentItem(string $tenantId, string $appointmentId, string $serviceId, array $attributes = []): string
+    {
+        $id = (string) Str::uuid7();
+
+        self::db()->table('appointment_items')->insert(array_merge([
+            'id' => $id,
+            'tenant_id' => $tenantId,
+            'appointment_id' => $appointmentId,
+            'service_id' => $serviceId,
+            'kind' => 'main',
+            'name_snapshot' => 'Манікюр',
+            'duration_min' => 60,
+            'price_amount' => 50000,
+        ], $attributes));
 
         return $id;
     }

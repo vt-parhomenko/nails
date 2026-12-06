@@ -39,4 +39,18 @@ return [
         'max_attempts' => 5,
     ],
 
+    /*
+     * Токени майстра (арх. 7.3; App\Modules\Identity\Actions\IssueStaffToken, Listeners\RenewStaffToken):
+     * - строк дії 90 днів, ковзний: коли лишилося менше 60 днів, запит токеном продовжує його знову до 90;
+     * - last_used_at пишеться не частіше ніж раз на 15 хв (замість кожного запиту, як у Sanctum);
+     * - POST /api/v1/auth/token — до 10 запитів за 15 хв з однієї IP-адреси (арх. 7.10).
+     */
+    'staff_tokens' => [
+        'ttl_days' => 90,
+        'renew_below_days' => 60,
+        'last_used_resolution_minutes' => 15,
+        'login_attempts_per_ip' => 10,
+        'login_attempts_window_minutes' => 15,
+    ],
+
 ];

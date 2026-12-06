@@ -64,6 +64,28 @@ docker compose run --rm ops auth:login-code +380671234567       # однораз
 docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише не в production: усе вище одним викликом + послуги
 ```
 
+## API майстра
+
+`/api/v1` (арх. 7.4, як реалізовано — 7.12): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
+`GET calendar`. Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+на <http://localhost:8080/docs/api>. Після будь-якої зміни маршрутів, запитів чи ресурсів:
+
+```sh
+dc run --rm --no-deps app php artisan scramble:export   # потрібна мігрована dev-БД: Scramble читає схему моделей
+```
+
+Перевірка вручну (dev, демо-тенант з `demo:seed`):
+
+```sh
+dc run --rm --no-deps ops auth:login-code +380501234567
+curl -s -H 'Accept: application/json' -H 'X-App-Version: 1' -H 'Content-Type: application/json' \
+  -d '{"phone":"0501234567","code":"<код>","device_id":"dev-1","device_name":"curl"}' http://localhost:8080/api/v1/auth/token
+curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http://localhost:8080/api/v1/appointments?from=2026-12-07&to=2026-12-07'
+```
+
+Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`). Мінімальна збірка Android —
+`MIN_APP_VERSION` (заголовок `X-App-Version`, інакше 426 `app_update_required`).
+
 ## CI локально
 
 GitHub Actions (`.github/workflows/ci.yml`) виконують ті самі команди. З кореня репозиторію:
@@ -88,6 +110,11 @@ docker compose -f deploy/compose.ci.yaml down -v
 # arch
 docker run --rm "$CI_IMAGE" vendor/bin/pest --testsuite=Arch
 
+# openapi (Scramble читає схему моделей, тож потрібна мігрована БД з deploy/compose.ci.yaml)
+docker compose -f deploy/compose.ci.yaml run --rm ci \
+  sh -c 'php artisan migrate --force --database=pgsql_migrator && php artisan scramble:export --path=/tmp/openapi.json && diff -u openapi/openapi.json /tmp/openapi.json'
+docker compose -f deploy/compose.ci.yaml down -v
+
 # build-push (у CI — лише з main, у ghcr.io/<owner>/nails-server:<sha>)
 docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 ```
@@ -108,7 +135,12 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
 | `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `demo:seed` |
 | `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` v0 (арх. 6.7): робочий час із тижневого шаблону, зайнятість, сітка, хвіст, мінімальний час, горизонт |
-| `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy` (реалізації — у провайдерах модулів) |
+| `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments` (реалізації — у провайдерах модулів) |
+| `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12): контролери, запити, ресурси й коди помилок модулів |
+| `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
+| `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`) |
+| `openapi/openapi.json` | Згенерований контракт API (`php artisan scramble:export`, CI-джоб `openapi`) |
+| `resources/lang/uk/{problems,validation,auth}.php` | Заголовки помилок API, повідомлення валідації, тексти входу |
 | `database/seeders/data/catalog_uk.php` | Стандартний довідник послуг для `catalog:seed` (арх. 4.3.1) |
 | `resources/legal/{locale}/{kind}/{version}.md` | Тексти згоди й політики для `consent:publish` (один файл — одна версія) |
 | `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` і `ops` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |

@@ -2,6 +2,7 @@
 
 use App\Modules\Booking\BookingServiceProvider;
 use App\Modules\Catalog\CatalogServiceProvider;
+use App\Modules\Clients\ClientsServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Ops\OpsServiceProvider;
 use App\Modules\Tenants\TenantsServiceProvider;
@@ -15,6 +16,7 @@ return [
     IdentityServiceProvider::class,
     TenantsServiceProvider::class,
     CatalogServiceProvider::class,
+    ClientsServiceProvider::class,
     BookingServiceProvider::class,
     OpsServiceProvider::class,
     AppServiceProvider::class,
