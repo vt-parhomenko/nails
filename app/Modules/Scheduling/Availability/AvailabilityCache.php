@@ -9,6 +9,7 @@ use App\Modules\Scheduling\Data\DaySlots;
 use App\Modules\Scheduling\Data\ServiceSpec;
 use App\Modules\Scheduling\Data\Slot;
 use App\Modules\Scheduling\Data\StaffSlot;
+use App\Modules\Scheduling\Enums\NotOfferedReason;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Platform\Tenancy\TenantContext;
 use Carbon\CarbonImmutable;
@@ -33,6 +34,12 @@ use LogicException;
 #[Scoped]
 final readonly class AvailabilityCache
 {
+    /**
+     * Формат encode(): входить у ключ, тож після зміни формату записи старого вже не читаються (2 — причина
+     * NotOfferedReason і кроки сітки, задача 1.4.13).
+     */
+    public const int FORMAT = 2;
+
     public function __construct(
         private TenantContext $context,
         private TenantDirectory $tenants,
@@ -72,6 +79,7 @@ final readonly class AvailabilityCache
     public static function key(string $tenantId, int $calendarVersion, AvailabilityQuery $query): string
     {
         $fingerprint = hash('sha256', json_encode([
+            'format' => self::FORMAT,
             'staff' => $query->staffId,
             'service' => $query->serviceId,
             'addons' => $query->addonIds,
@@ -115,8 +123,9 @@ final readonly class AvailabilityCache
             ], $day->specs),
             'slots' => array_map(static fn (Slot $slot): array => [
                 $slot->start->getTimestamp(),
-                array_map(static fn (StaffSlot $s): array => [$s->staffId, $s->recommended, $s->gapMinutes], $slot->staff),
+                array_map(static fn (StaffSlot $s): array => [$s->staffId, $s->recommended, $s->gapMinutes, $s->notOfferedReason?->value], $slot->staff),
             ], $day->slots),
+            'steps' => $day->steps,
         ], $days);
     }
 
@@ -128,7 +137,7 @@ final readonly class AvailabilityCache
     {
         $days = [];
 
-        /** @var array{date: string, specs: array<string, array{d: int, bb: int, ba: int, price: int, services: list<array{string, string, string, int, int, int|null, int|null, bool, bool, bool}>}>, slots: list<array{int, list<array{string, bool, int|null}>}>} $day */
+        /** @var array{date: string, specs: array<string, array{d: int, bb: int, ba: int, price: int, services: list<array{string, string, string, int, int, int|null, int|null, bool, bool, bool}>}>, slots: list<array{int, list<array{string, bool, int|null, string|null}>}>, steps: array<string, int>} $day */
         foreach ($cached as $day) {
             $specs = [];
 
@@ -141,8 +150,8 @@ final readonly class AvailabilityCache
 
             $days[] = new DaySlots($day['date'], $specs, array_map(static fn (array $slot): Slot => new Slot(
                 CarbonImmutable::createFromTimestampUTC($slot[0]),
-                array_map(static fn (array $s): StaffSlot => new StaffSlot($s[0], $s[1], $s[2]), $slot[1]),
-            ), $day['slots']));
+                array_map(static fn (array $s): StaffSlot => new StaffSlot($s[0], $s[1], $s[2], $s[3] === null ? null : NotOfferedReason::from($s[3])), $slot[1]),
+            ), $day['slots']), $day['steps']);
         }
 
         return $days;

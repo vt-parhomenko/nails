@@ -14,11 +14,14 @@ final readonly class DaySlots
     /**
      * @param  array<string, ServiceSpec>  $specs  майстер → serviceSpec на цю дату (кожен кандидат, за staff.position)
      * @param  list<Slot>  $slots
+     * @param  array<string, int>  $steps  майстер → крок сітки вікон на цю дату, хв: slot_step_minutes правил дати
+     *                                     або D + bb + ba, коли кроку немає (вікна впритул, арх. 6.2)
      */
     public function __construct(
         public string $date,
         public array $specs,
         public array $slots,
+        public array $steps = [],
     ) {}
 
     /**

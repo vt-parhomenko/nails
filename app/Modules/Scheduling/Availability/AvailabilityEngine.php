@@ -12,6 +12,7 @@ use App\Modules\Scheduling\Data\ServiceSpec;
 use App\Modules\Scheduling\Data\Slot;
 use App\Modules\Scheduling\Data\StaffSlot;
 use App\Modules\Scheduling\Enums\Audience;
+use App\Modules\Scheduling\Enums\NotOfferedReason;
 use App\Modules\Scheduling\Exceptions\InvalidSelection;
 use App\Modules\Scheduling\Support\EffectiveRules;
 use App\Modules\Tenants\Contracts\TenantDirectory;
@@ -33,8 +34,9 @@ use InvalidArgumentException;
  * 3. кандидати сітки (SlotGrid: перезапуск від кожного вільного проміжку, «хвіст впритул»), gap кожного з них
  *    (Compaction) і вікна, які бачить клієнт: після мінімального часу (і в межах горизонту) — ущільнені до N
  *    найближчих до записів, якщо ущільнення увімкнено на цю дату;
- * 4. CLIENT отримує лише ці вікна; STAFF — усі кандидати з прапорцем recommended (бачать клієнти): на майстра
- *    мінімальний час, горизонт і ущільнення не діють.
+ * 4. CLIENT отримує лише ці вікна; STAFF — усі кандидати з прапорцем recommended (бачать клієнти) і причиною, чому
+ *    вікно не recommended (минуле, мінімальний час, горизонт, ущільнення — задача 1.4.13): на майстра мінімальний
+ *    час, горизонт і ущільнення не діють.
  * Далі вікна всіх кандидатів зливаються за часом (mergeByTime): кожен момент один раз, з майстрами в порядку
  * призначення (арх. 6.4): менший gap → менше заброньованих хвилин того дня → staff.position.
  *
@@ -136,17 +138,21 @@ final class AvailabilityEngine implements Availability
             // «Будь-який вільний» для клієнта — лише на датах, де його дозволено (allow_any_staff, арх. 6.4).
             $offered = ! ($isClient && $query->isAnyStaff() && ! $dayRules->allowAnyStaff);
             $specs = [];
+            $steps = [];
             $days = [];
 
             foreach ($performers as $staffId => $services) {
                 $spec = self::spec($services, $dayRules);
                 $specs[$staffId] = $spec;
+                // NULL — вікна впритул: крок дорівнює всьому, що займає запис (арх. 6.2).
+                $steps[$staffId] = $dayRules->slotStepMinutes ?? ($spec->durationMin + $spec->bufferBeforeMin + $spec->bufferAfterMin);
 
                 if ($offered) {
                     $days[$staffId] = $this->staffDay(
                         $plans[$staffId][$date]['work'] ?? [],
                         $occupied[$staffId] ?? [],
                         $spec,
+                        $steps[$staffId],
                         $dayRules,
                         $query,
                         $withinHorizon,
@@ -155,7 +161,7 @@ final class AvailabilityEngine implements Availability
                 }
             }
 
-            $result[] = new DaySlots($date, $specs, self::mergeByTime($days, $positions));
+            $result[] = new DaySlots($date, $specs, self::mergeByTime($days, $positions), $steps);
         }
 
         return $result;
@@ -216,10 +222,11 @@ final class AvailabilityEngine implements Availability
      *
      * @param  list<array{int, int}>  $work
      * @param  list<array{int, int}>  $occupied  зайнятості майстра на весь діапазон (з запасом у добу)
+     * @param  int  $step  крок сітки, хв (DaySlots::$steps)
      * @param  array{int, int}  $day  межі локальної доби в UTC
-     * @return array{slots: list<array{int, bool, int|null}>, booked: int} [початок, recommended, gap] і заброньовані хвилини дня
+     * @return array{slots: list<array{int, bool, int|null, NotOfferedReason|null}>, booked: int} [початок, recommended, gap, причина] і заброньовані хвилини дня
      */
-    private function staffDay(array $work, array $occupied, ServiceSpec $spec, EffectiveBookingRules $rules, AvailabilityQuery $query, bool $withinHorizon, array $day): array
+    private function staffDay(array $work, array $occupied, ServiceSpec $spec, int $step, EffectiveBookingRules $rules, AvailabilityQuery $query, bool $withinHorizon, array $day): array
     {
         // Зайнятості цієї доби: від них рахуються gap, ущільнення («день без записів») і навантаження майстра.
         $today = array_values(array_filter($occupied, static fn (array $b): bool => $b[0] < $day[1] && $b[1] > $day[0]));
@@ -229,30 +236,38 @@ final class AvailabilityEngine implements Availability
             return ['slots' => [], 'booked' => $booked];
         }
 
-        // NULL — вікна впритул: крок дорівнює всьому, що займає запис (арх. 6.2).
-        $step = $rules->slotStepMinutes ?? ($spec->durationMin + $spec->bufferBeforeMin + $spec->bufferAfterMin);
         $starts = $this->grid->candidates($work, $occupied, $spec, $step);
         $gaps = Compaction::gaps($starts, $today, $work, $spec);
 
         // Що бачить клієнт: мінімальний час до запису, потім ущільнення (інакше всі N вікон могли б опинитися в
         // минулому, арх. 6.2) — за правилами цієї дати.
-        $earliest = $query->now->getTimestamp() + $rules->minLeadMinutes * 60;
+        $now = $query->now->getTimestamp();
+        $earliest = $now + $rules->minLeadMinutes * 60;
         $eligible = $withinHorizon ? array_values(array_filter($starts, static fn (int $t): bool => $t >= $earliest)) : [];
         $visible = $rules->compactionEnabled ? Compaction::compact($eligible, $gaps, $rules->compactionSlots) : $eligible;
 
         if ($query->audience === Audience::Client) {
-            return ['slots' => array_map(static fn (int $t): array => [$t, true, $gaps[$t]], $visible), 'booked' => $booked];
+            return ['slots' => array_map(static fn (int $t): array => [$t, true, $gaps[$t], null], $visible), 'booked' => $booked];
         }
 
         $recommended = array_flip($visible);
+        // Для майстра — ще й на якому кроці вікно відпало для клієнта (сітка слотів дня, задача 1.4.13): ті самі
+        // фільтри, що вище, тож причина ніколи не розходиться з recommended.
+        $reason = static fn (int $t): ?NotOfferedReason => match (true) {
+            isset($recommended[$t]) => null,
+            $t < $now => NotOfferedReason::Past,
+            ! $withinHorizon => NotOfferedReason::BeyondHorizon,
+            $t < $earliest => NotOfferedReason::MinLead,
+            default => NotOfferedReason::Compaction,
+        };
 
-        return ['slots' => array_map(static fn (int $t): array => [$t, isset($recommended[$t]), $gaps[$t]], $starts), 'booked' => $booked];
+        return ['slots' => array_map(static fn (int $t): array => [$t, isset($recommended[$t]), $gaps[$t], $reason($t)], $starts), 'booked' => $booked];
     }
 
     /**
      * mergeByTime (арх. 6.2, 6.4): кожен момент один раз, майстри — у порядку призначення.
      *
-     * @param  array<string, array{slots: list<array{int, bool, int|null}>, booked: int}>  $days
+     * @param  array<string, array{slots: list<array{int, bool, int|null, NotOfferedReason|null}>, booked: int}>  $days
      * @param  array<string, int>  $positions
      * @return list<Slot>
      */
@@ -261,10 +276,10 @@ final class AvailabilityEngine implements Availability
         $byTime = [];
 
         foreach ($days as $staffId => $day) {
-            foreach ($day['slots'] as [$start, $recommended, $gap]) {
+            foreach ($day['slots'] as [$start, $recommended, $gap, $reason]) {
                 $byTime[$start][] = [
                     'rank' => [$gap ?? PHP_INT_MAX, $day['booked'], $positions[$staffId]],
-                    'slot' => new StaffSlot((string) $staffId, $recommended, $gap),
+                    'slot' => new StaffSlot((string) $staffId, $recommended, $gap, $reason),
                 ];
             }
         }

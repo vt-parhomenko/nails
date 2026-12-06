@@ -65,11 +65,17 @@
   `TenantLocks::rulesExclusive()`. Правила на дату — `Scheduling\Support\EffectiveRules` (дефолт + період, NULL у періоді —
   «успадкувати»), а не дефолтний рядок напряму; лише bootstrap сторінки запису бере дефолт (`BookingRules::clientWindow()`, арх. 7.18).
 - Вільні вікна — лише рушій `Scheduling\Contracts\Availability` (з БД без кешу: повторна перевірка під lock, альтернативи) або
-  `Scheduling\Availability\AvailabilityCache` (лише показ: сторінка запису, `GET /api/v1/availability`); вибір послуг і майстра
+  `Scheduling\Availability\AvailabilityCache` (лише показ: сторінка запису, `GET /api/v1/availability`, `GET /api/v1/calendar/slots`); вибір послуг і майстра
   (основна чи комбо, додаткові, «будь-який») перевіряє `Scheduling\Contracts\BookingTargets` — однаково для вікон, запису й API
   майстра (арх. 6.8). Ключ кешу містить `calendar_version`: будь-яка зміна, що впливає на вікна, збільшує її у своїй транзакції.
   У тестах кеш теж увімкнено (сховище `array`): дані, вставлені через `Seed` після першого читання вікон у тому самому тесті, без
   `calendar_version++` не видно. У кеші — лише масиви скалярів (`cache.serializable_classes = false`).
+- Сітка слотів дня (`GET /calendar/slots`, арх. 7.24) — лише `Scheduling\Availability\StaffCalendarSlots` поверх рушія (аудиторія
+  `STAFF` через `AvailabilityCache`): власної логіки слотів у ній немає. Причину, чому вікно не `recommended`, і крок сітки
+  рахує сам рушій (`StaffSlot::$notOfferedReason`, `DaySlots::$steps`) з тих самих фільтрів; онлайн-запис — `BookingTargets`
+  з аудиторією `CLIENT`. Нова причина — випадок `NotOfferedReason` (порядок = пріоритет) і рядок у рушії; зміна формату
+  `AvailabilityCache::encode()` — `AvailabilityCache::FORMAT++`. Рівність відкритих слотів із публічним `availability/slots`
+  стереже `CalendarSlotsTest`.
 - Записи змінюються лише через Actions модуля Booking (арх. 7.19): статус — через `Support\StatusTransition` (переходи —
   `AppointmentStatus::canBecome()`, із `cancelled` — лише `RestoreAppointment`), рядок — після `AppointmentRows::lock()` (lock-и
   майстер-дня в порядку `TenantLocks::forBooking()`, далі `FOR UPDATE`), журнали, `calendar_version++` і подія `AppointmentChanged` —

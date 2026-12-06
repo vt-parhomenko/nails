@@ -21,6 +21,7 @@ use App\Modules\Reporting\Http\Controllers\StatsSummaryController;
 use App\Modules\Scheduling\Http\Controllers\BookingRulesController;
 use App\Modules\Scheduling\Http\Controllers\BookingRulesPeriodController;
 use App\Modules\Scheduling\Http\Controllers\CalendarController;
+use App\Modules\Scheduling\Http\Controllers\CalendarSlotsController;
 use App\Modules\Scheduling\Http\Controllers\PublicAvailabilityController;
 use App\Modules\Scheduling\Http\Controllers\ScheduleExceptionController;
 use App\Modules\Scheduling\Http\Controllers\ScheduleTemplateController;
@@ -91,6 +92,8 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
                 });
             });
             Route::get('calendar', CalendarController::class)->name('calendar');
+            // Сітка слотів дня: вільні слоти й чи відкриті вони для клієнтів (задача 1.4.13, арх. 7.24).
+            Route::get('calendar/slots', CalendarSlotsController::class)->name('calendar.slots');
             Route::get('availability', StaffAvailabilityController::class)->name('availability');
             Route::get('stats/summary', StatsSummaryController::class)->name('stats.summary');
 

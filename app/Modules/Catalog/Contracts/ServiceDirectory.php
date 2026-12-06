@@ -78,4 +78,12 @@ interface ServiceDirectory
      * @return list<ServiceDetails>
      */
     public function bookableByClients(): array;
+
+    /**
+     * Послуги, які можна обрати основними (активні основні й комбо, без додаткових) — з онлайн-записом і без, у
+     * порядку position, потім назви. Для еталонної послуги сітки слотів дня (задача 1.4.13, арх. 7.24).
+     *
+     * @return list<ServiceDetails>
+     */
+    public function mainServices(): array;
 }

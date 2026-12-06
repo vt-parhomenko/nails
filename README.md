@@ -89,7 +89,7 @@ docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-
 
 `/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.7, 7.12, 7.15–7.22): `POST auth/token`, `POST auth/logout`, `GET me`, `POST realtime/token` (підписка на події, розділ «Realtime»), `GET appointments`,
 `GET|PATCH appointments/{id}`, `POST appointments` (запис майстром: будь-який час, поза графіком — з `outside_hours: true`),
-`POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника, `exclude_appointment_id` — без запису, який переносять), `GET|PATCH tenant` (профіль, публічні контакти й slug), `GET tenant/share` (посилання для «Поділитись»),
+`POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET calendar/slots` (сітка слотів дня: вільні слоти кожного майстра з кроком сітки й станом «відкритий для клієнтів» або причиною, чому ще ні — розділ «Сітка слотів дня»), `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника, `exclude_appointment_id` — без запису, який переносять), `GET|PATCH tenant` (профіль, публічні контакти й slug), `GET tenant/share` (посилання для «Поділитись»),
 `GET|PUT tenant/landing` (чернетка лендінгу), `POST tenant/landing/publish`, `POST|DELETE tenant/landing/photos/{hero|avatar}`,
 `GET|POST portfolio`, `PATCH|DELETE portfolio/{id}`, `PUT portfolio/order` (портфоліо до 30 фото),
 `GET catalog/services` (стандартний довідник), `GET|POST services`, `GET|PATCH|DELETE services/{id}`,
@@ -161,6 +161,16 @@ curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http:/
 `confirmed` через 12 год після кінця стає `completed`, а про `pending` понад 2 год майстру ставиться одне нагадування
 (подія `AppointmentPendingOverdue`; push — із задачею 1.4.6). Вручну: `dc exec app php artisan appointments:autocomplete`
 (задачі йдуть у чергу `default`, виконує Horizon).
+
+Сітка слотів дня (арх. 7.24): `GET /api/v1/calendar/slots?from&to[&staff][&service&addons[]]` (до 7 днів) — для кожного майстра
+вільні слоти дня (моменти, з яких вміщується еталонна послуга, як вікна сторінки запису) з `offered` і `not_offered_reason`
+(`past`, `online_booking_off`, `beyond_horizon`, `min_lead`, `compaction`), крок сітки й стан онлайн-запису майстра. Рахує
+той самий рушій вікон (`STAFF` через кеш), тож відкриті слоти — рівно ті, що пропонує сторінка запису. Без `service` у кожного
+майстра своя еталонна послуга — найкоротша з онлайн-записом. Записи, робочий час і перерви — у `GET /calendar`.
+
+```sh
+curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http://localhost:8080/api/v1/calendar/slots?from=2026-12-08&to=2026-12-08'
+```
 
 Студія (арх. 5.6, 7.21): власник бачить і змінює все; майстер студії — лише свої записи, графік, вікна й послуги та клієнтів
 зі своїми записами (чужий запис чи клієнт — 404, чужий майстер у запиті — 403). Правила — Policies модулів (`<Модуль>/Policies`)
@@ -414,7 +424,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
 | `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `tenant:staff:add`, `tenant:suspend`, `tenant:resume`, `auth:login-code`, `consent:publish`, `catalog:seed`, `names:seed`, `client:erase`, `demo:seed` (демо-записи — `Support/DemoAppointments`), `credits:set-allowance`, `credits:grant`, `credits:report` |
-| `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` (арх. 6.7, 6.8): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт, ущільнення (`Compaction`), комбо й додаткові (`SelectionCatalog`), «будь-який майстер», `recommended`; перевірка вибору — `BookingTargetResolver`; кеш для показу — `AvailabilityCache` (`AVAILABILITY_CACHE_TTL`); `StaffCalendar` для `GET calendar` |
+| `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` (арх. 6.7, 6.8): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт, ущільнення (`Compaction`), комбо й додаткові (`SelectionCatalog`), «будь-який майстер», `recommended`; перевірка вибору — `BookingTargetResolver`; кеш для показу — `AvailabilityCache` (`AVAILABILITY_CACHE_TTL`); `StaffCalendar` для `GET calendar`; сітка слотів дня `StaffCalendarSlots` для `GET calendar/slots` (вікна рушія `STAFF` з причиною `NotOfferedReason`, арх. 7.24) |
 | `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation`. Правила запису (арх. 7.18): `UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod` — lock правил, журнал, `calendar_version++`, подія `BookingRulesChanged` → purge; правила на дату — `Support/EffectiveRules` |
 | `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingTargets`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
 | `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |

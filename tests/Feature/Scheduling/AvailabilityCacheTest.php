@@ -90,6 +90,24 @@ it('keeps plain arrays in the cache under a key with the tenant, the calendar ve
         ->and(AvailabilityCache::key($this->a['tenant'], 1, $query))->not->toBe(AvailabilityCache::key($this->a['tenant'], 0, $query));
 });
 
+it('keeps the reason of each staff window and the grid step in the cache (format 2)', function () {
+    // Сітка слотів дня (задача 1.4.13) читає причину й крок саме з кешу: вони мають пережити сховище.
+    Seed::db()->table('booking_rules')->where('tenant_id', $this->a['tenant'])->update(['min_lead_minutes' => 120, 'compaction_enabled' => true]);
+    $query = new AvailabilityQuery($this->a['staff'], $this->a['service'], PublicApi::MONDAY, PublicApi::TUESDAY, Audience::Staff, CarbonImmutable::now());
+
+    $days = app(TenantDb::class)->run($this->a['tenant'], fn () => app(AvailabilityCache::class)->slots($query));
+    $stored = Cache::store()->get(AvailabilityCache::key($this->a['tenant'], 0, $query));
+    $reasons = array_map(fn ($slot) => $slot->staff[0]->notOfferedReason?->value, $days[0]->slots);
+
+    expect(AvailabilityCache::decode($stored))->toEqual($days)
+        ->and(json_decode(json_encode($stored, JSON_THROW_ON_ERROR), true))->toBe($stored)
+        ->and($days[0]->steps)->toBe([$this->a['staff'] => 60])
+        // Понеділок 08:00, мінімальний час 2 год: 09:00 рано, далі три вікна клієнта, решта — ущільнення.
+        ->and($reasons)->toBe(['min_lead', null, null, null, 'compaction', 'compaction', 'compaction', 'compaction', 'compaction'])
+        // Формат входить у ключ: записи старого формату після оновлення не читаються.
+        ->and(AvailabilityCache::FORMAT)->toBe(2);
+});
+
 it('rounds now up to the next minute so that a shown window still passes the lead time on the server', function () {
     expect(AvailabilityCache::nextMinute(CarbonImmutable::parse('2026-12-07 10:20:00', 'UTC'))->toIso8601String())->toBe('2026-12-07T10:20:00+00:00')
         ->and(AvailabilityCache::nextMinute(CarbonImmutable::parse('2026-12-07 10:20:01', 'UTC'))->toIso8601String())->toBe('2026-12-07T10:21:00+00:00')

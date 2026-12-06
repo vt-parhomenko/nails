@@ -125,9 +125,13 @@ final class EloquentServiceDirectory implements ServiceDirectory
 
     public function bookableByClients(): array
     {
+        return array_values(array_filter($this->mainServices(), static fn (ServiceDetails $service): bool => $service->canBeBookedByClients()));
+    }
+
+    public function mainServices(): array
+    {
         return array_values(Service::query()
             ->where('is_active', true)
-            ->where('is_bookable_online', true)
             ->where('kind', '!=', ServiceKind::Addon->value)
             ->orderBy('position')
             ->orderBy('name')
