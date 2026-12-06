@@ -11,7 +11,10 @@ import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
+import ua.nails.core.ui.navigation.AppointmentKey
 import ua.nails.core.ui.navigation.Navigator
+import ua.nails.feature.schedule.DayKey
+import ua.nails.feature.schedule.WeekKey
 
 /**
  * A back stack per tab (Navigation 3, architecture 10.3). Stacks are saved state: they survive configuration
@@ -45,6 +48,19 @@ internal class AppNavigationState(
 
     override fun navigate(key: NavKey) {
         currentStack.add(key)
+    }
+
+    /** A push or widget link (architecture 10.3): the "Сьогодні" tab, its root, the linked screen on top. */
+    fun open(link: AppLink) {
+        currentTab = TopLevelDestination.Start
+        while (currentStack.size > 1) currentStack.removeAt(currentStack.lastIndex)
+        currentStack.add(
+            when (link) {
+                is AppLink.Appointment -> AppointmentKey(link.id)
+                is AppLink.Day -> DayKey(link.date.toString())
+                is AppLink.Week -> WeekKey(link.date.toString())
+            },
+        )
     }
 
     override fun goBack(): Boolean = when {

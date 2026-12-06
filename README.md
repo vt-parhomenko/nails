@@ -1,8 +1,8 @@
 # nails-android
 
-Android-застосунок майстра (архітектура: `../docs/architecture.md`, розділи 2.4 і 10, реалізацію 1.4.1 описано в 10.13; план: `../docs/implementation-plan.md`, задачі 1.1.S3, 1.1.9 і 1.4.1).
+Android-застосунок майстра (архітектура: `../docs/architecture.md`, розділи 2.4 і 10, реалізацію 1.4.1 описано в 10.13, розклад і записи 1.4.2 — у 10.14; план: `../docs/implementation-plan.md`, задачі 1.1.S3, 1.1.9, 1.4.1 і 1.4.2).
 
-Зараз є: вхід за телефоном і одноразовим кодом; нижня панель «Сьогодні» | «Ще» зі стеком на кожну вкладку; «Сьогодні» — записи дня з календаря сервера з кешем у Room (видно без мережі, банер «Офлайн»), pull-to-refresh, свайп між днями; «Ще» — обліковий запис, версія, вихід; екран «Оновіть застосунок» на 426. Решта екранів віхи 1.4 додається в задачах 1.4.2–1.4.10 у вже створені модулі.
+Зараз є: вхід за телефоном і одноразовим кодом; нижня панель «Сьогодні» | «Ще» зі стеком на кожну вкладку; «Сьогодні» — день з робочим часом, записами, перервами, вільним часом (дотик — новий запис) і лінією «Зараз» (минулі записи приглушені), банер «Очікують підтвердження», чипи майстрів для власника студії, свайп між днями, pull-to-refresh; «Тиждень» — сім колонок, дотик відкриває день; «Сьогодні» й «Тиждень» видно без мережі з кешу Room під банером «Офлайн», а кнопки змін неактивні; деталі запису з усіма діями (підтвердити, відхилити, перенести, скасувати, виконано з сумою, не прийшов, нотатка); новий запис і перенесення з пошуком клієнта, послугою й додатковими, вільними вікнами (зірка — їх бачать і клієнти) і будь-яким іншим часом з попередженням; «Записи» з фільтрами й пошуком; «Ще» — обліковий запис, версія, вихід; екран «Оновіть застосунок» на 426. Решта екранів віхи 1.4 додається в задачах 1.4.3–1.4.12 у вже створені модулі.
 
 ## Вимоги
 
@@ -22,6 +22,7 @@ Android-застосунок майстра (архітектура: `../docs/ar
 | Unit-тести (debug-варіанти + JVM-модулі) | `./gradlew test` |
 | Lint усіх модулів | `./gradlew lint` |
 | Оновити lock-файли після зміни залежностей | `./gradlew resolveAndLockAll :build-logic:convention:resolveAndLockAll --write-locks` |
+| Перевірка дій із записами проти справжнього сервера (поза CI) | `NAILS_LIVE_API=http://localhost:8091/ ./gradlew :core:network:testDebugUnitTest --tests '*LiveServerCheckTest' --rerun` |
 | Зупинити демон | `./gradlew --stop` |
 
 Пам'ять обмежено в `gradle.properties` (`-Xmx2g`, 2 воркери, Kotlin компілюється в демоні). CI-команда на машині розробки: ≈ 2 хв з нуля (`--rerun-tasks`, завантажені залежності), ≈ 1 хв інкрементально.
@@ -41,6 +42,17 @@ Android-застосунок майстра (архітектура: `../docs/ar
 Перевизначити без правки файлу: `./gradlew assembleDebug -Pnails.apiBaseUrl.debug=https://api.staging.example.ua/`.
 Фізичний телефон із локальним сервером: `adb reverse tcp:8080 tcp:8080` і `-Pnails.apiBaseUrl.debug=http://localhost:8080/`.
 
+Відкрити екран ззовні (push 1.4.6, віджет 1.4.11 і перевірка на пристрої без дотиків): `MainActivity` — `singleTop`, тож запуск поверх відкритого застосунку не створює другу копію, а приходить в `onNewIntent`:
+```
+adb shell am start -n ua.example.nails.debug/ua.nails.app.MainActivity --es ua.nails.extra.OPEN week --es ua.nails.extra.DATE 2026-12-07
+adb shell am start -n ua.example.nails.debug/ua.nails.app.MainActivity --es ua.nails.extra.OPEN appointment --es ua.nails.extra.ID <uuid запису>
+```
+(`OPEN`: `appointment` з `ID`, `day` чи `week` з `DATE`; інше ігнорується.)
+
+### Перевірка проти сервера
+
+Staging ще немає (1.1.10). `LiveServerCheckTest` (`:core:network`) проходить усі дії із записами справжнім мережевим шаром проти будь-якого dev-стека з демо-акаунтом: запис з `Idempotency-Key` і його повтор, 409 з альтернативами, поза графіком з підтвердженням, деталі, перенесення, 412 на застарілій версії, нотатка, скасування й заборонені після нього дії, виконано з сумою і її зміна, неявка, а також підтвердження й відхилення онлайн-записів (на час тесту правила запису тенанта перемикаються на ручне підтвердження й повертаються). Без `NAILS_LIVE_API` тест пропускається. Окремий стек сервера, щоб не чіпати робочий: клон `nails-server`, `cd deploy && APP_PORT=8091 DB_FORWARD_PORT=5442 docker compose -p nails-andqa -f compose.yaml -f compose.dev.yaml up -d app`, після роботи — `... down -v`.
+
 Тестовий акаунт локального сервера (dev-стек `nails-server` готує його сам, README сервера): номер `0501234567`, постійний
 код `000000` — демо-кабінет `demo` з послугами, графіком пн–пт і записами на найближчі робочі дні. Код діє лише в dev
 (`APP_ENV=local`); на staging код видає оператор (`auth:login-code`).
@@ -57,12 +69,12 @@ Android-застосунок майстра (архітектура: `../docs/ar
 | `:core:network` | Retrofit/OkHttp, `X-App-Version`, Bearer, мапінг `problem+json` → `ApiError` (`Problem.extensions`, каталог `ProblemCode`), `ServerStatus` (сервер відповідає? потрібне оновлення?), `MasterNetworkDataSource` |
 | `:core:database` | Room 3: кеш останніх відповідей `GET /calendar` («Сьогодні», «Тиждень»), схема в `schemas/` |
 | `:core:datastore` | `SessionStore`: токен, профіль з `GET /me` і `device_id` у DataStore, зашифровані Tink AEAD з ключем в Android Keystore |
-| `:core:data` | `SessionRepository`, `CalendarRepository` (кеш + мережа), `AppointmentsRepository` (онлайн), `RefreshCoordinator`, `ConnectivityMonitor`, очищення кешу акаунта |
+| `:core:data` | `SessionRepository`, `CalendarRepository` (кеш + мережа), онлайн `AppointmentsRepository` (записи й дії; після змін перечитує кешовані дні), `ServicesRepository`, `ClientsRepository` (пошук), `AvailabilityRepository` (вікна майстра), `RefreshCoordinator`, `ConnectivityMonitor`, очищення кешу акаунта |
 | `:core:designsystem` | Тема Material 3: кольори, типографіка, форми й відступи токенами (арх. 1.5); `StateMessage`, `ButtonProgress` |
-| `:core:ui` | Спільне для екранів: `UserError` (тексти помилок), `OfflineBanner`, `LocalNetworkStatus`, `LocalTenantUi`, `Navigator`, `UpdateRequiredScreen`, `UkFormats` |
-| `:core:testing` | Фейки для тестів фіч: `FakeSessionRepository`, `FakeCalendarRepository`, `FakeRefreshCoordinator`, `FakeConnectivityMonitor`, `MainDispatcherRule`, `TestCalendar` |
+| `:core:ui` | Спільне для екранів: `UserError` (тексти помилок), `OfflineBanner`, `LocalNetworkStatus`, `LocalTenantUi`, `Navigator` і ключі, які відкривають різні фічі (`AppointmentKey`, `AppointmentFormKey`), `UpdateRequiredScreen`, `UkFormats`, суми й тривалості (`Money.text()`, `durationText`) |
+| `:core:testing` | Фейки для тестів фіч: `FakeSessionRepository`, `FakeCalendarRepository`, `FakeAppointmentsRepository`, `FakeServicesRepository`, `FakeClientsRepository`, `FakeAvailabilityRepository`, `FakeRefreshCoordinator`, `FakeConnectivityMonitor`, `MainDispatcherRule`, `TestCalendar` |
 | `:feature:auth` | Екран «Вхід» |
-| `:feature:schedule` | «Сьогодні»; далі «Тиждень», деталі й форма запису, «Записи» (1.4.2) |
+| `:feature:schedule` | «Сьогодні» і день із тижня, «Тиждень», деталі запису з діями, новий запис і перенесення, «Записи» (1.4.2) |
 | `:feature:settings` | Корінь вкладки «Ще»; далі профіль, лендінг, налаштування (1.4.5), «Поділитись» (1.4.10) |
 | `:feature:clients` | Порожній: клієнти (1.4.3) |
 | `:feature:services`, `:feature:rules` | Порожні: послуги, графік і правила (1.4.4) |

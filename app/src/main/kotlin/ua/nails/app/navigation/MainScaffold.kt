@@ -10,6 +10,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
@@ -29,8 +30,14 @@ import ua.nails.feature.settings.settingsEntries
  * FAB over all tabs comes with the voice layer (milestone 1.6).
  */
 @Composable
-internal fun MainScaffold() {
+internal fun MainScaffold(pendingLink: AppLink? = null, onLinkOpened: () -> Unit = {}) {
     val navigation = rememberAppNavigationState()
+    LaunchedEffect(pendingLink) {
+        if (pendingLink != null) {
+            navigation.open(pendingLink)
+            onLinkOpened()
+        }
+    }
     CompositionLocalProvider(LocalNavigator provides navigation) {
         Scaffold(
             // Screens draw their own top bars and insets; this Scaffold only reserves the bottom bar.

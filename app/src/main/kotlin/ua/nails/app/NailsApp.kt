@@ -17,6 +17,7 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.CreationExtras
 import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import ua.nails.app.navigation.AppLink
 import ua.nails.app.navigation.MainScaffold
 import ua.nails.core.ui.network.LocalNetworkStatus
 import ua.nails.core.ui.network.NetworkStatus
@@ -29,7 +30,12 @@ import ua.nails.feature.auth.LoginRoute
  * Provides the network status (read-only offline, 10.7) and solo/studio controls (`TenantUi`, 10.8) to all screens.
  */
 @Composable
-fun NailsApp(onUpdateApp: () -> Unit, viewModel: AppViewModel = hiltViewModel()) {
+fun NailsApp(
+    onUpdateApp: () -> Unit,
+    viewModel: AppViewModel = hiltViewModel(),
+    pendingLink: AppLink? = null,
+    onLinkOpened: () -> Unit = {},
+) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     CompositionLocalProvider(
         LocalNetworkStatus provides NetworkStatus(isOnline = state.isOnline),
@@ -39,7 +45,10 @@ fun NailsApp(onUpdateApp: () -> Unit, viewModel: AppViewModel = hiltViewModel())
             AppGate.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
             AppGate.UpdateRequired -> UpdateRequiredScreen(onUpdate = onUpdateApp)
             AppGate.SignedOut -> ScopedViewModels(viewModel.viewModelStoreFor(SIGNED_OUT_SCOPE)) { LoginRoute() }
-            is AppGate.SignedIn -> ScopedViewModels(viewModel.viewModelStoreFor(gate.sessionKey)) { MainScaffold() }
+            // A link waits while signed out and opens right after sign-in.
+            is AppGate.SignedIn -> ScopedViewModels(viewModel.viewModelStoreFor(gate.sessionKey)) {
+                MainScaffold(pendingLink = pendingLink, onLinkOpened = onLinkOpened)
+            }
         }
     }
 }
