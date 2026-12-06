@@ -53,6 +53,14 @@
 - Правила запису змінюються лише через Actions (`UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod`) під
   `TenantLocks::rulesExclusive()`. Правила на дату — `Scheduling\Support\EffectiveRules` (дефолт + період, NULL у періоді —
   «успадкувати»), а не дефолтний рядок напряму; лише bootstrap сторінки запису бере дефолт (`BookingRules::clientWindow()`, арх. 7.18).
+- Вільні вікна — лише рушій `Scheduling\Contracts\Availability` (з БД без кешу: повторна перевірка під lock, альтернативи) або
+  `Scheduling\Availability\AvailabilityCache` (лише показ: сторінка запису, `GET /api/v1/availability`); вибір послуг і майстра
+  (основна чи комбо, додаткові, «будь-який») перевіряє `Scheduling\Contracts\BookingTargets` — однаково для вікон, запису й API
+  майстра (арх. 6.8). Ключ кешу містить `calendar_version`: будь-яка зміна, що впливає на вікна, збільшує її у своїй транзакції.
+  У тестах кеш теж увімкнено (сховище `array`): дані, вставлені через `Seed` після першого читання вікон у тому самому тесті, без
+  `calendar_version++` не видно. У кеші — лише масиви скалярів (`cache.serializable_classes = false`).
+- Вкладені масиви в ресурсах API — `collect(...)->map(fn (...): array => [...])->values()->all()`, а не `array_map`: інакше Scramble
+  описує елементи як `{}`.
 - Ідентифікатор у шляху API — `->where(['param' => RoutePatterns::UUID])` (UUID у нижньому регістрі; не-UUID до БД не доходить,
   інакше 22P02 → 500). Довідникові списки (послуги, довідник) — без пагінації, решта списків — курсорні сторінки.
 - Адреси публічних сторінок тенанта — лише `Tenants\Support\TenantLinks` (з `PUBLIC_BASE_URL`); мітки `src` — `Booking\Enums\ReferralSource`.

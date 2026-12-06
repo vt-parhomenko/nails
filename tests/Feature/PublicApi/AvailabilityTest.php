@@ -35,6 +35,7 @@ it('lists the dates with free windows for the calendar, weekends excluded', func
 
     expect($response->json('data'))->toBe([
         'service_id' => $this->a['service'],
+        'addon_ids' => [],
         'staff_id' => $this->a['staff'],
         'timezone' => 'Europe/Kyiv',
         'from' => '2026-12-07',

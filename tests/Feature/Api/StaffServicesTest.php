@@ -115,7 +115,8 @@ it('applies the staff price and duration to serviceSpec: windows, slot price and
         audience: Audience::Staff,
         now: CarbonImmutable::now(),
     )));
-    expect([$days[0]->spec->durationMin, $days[0]->spec->priceAmount])->toBe([90, 70000]);
+    $spec = $days[0]->specs[$this->master['staff']];
+    expect([$spec->durationMin, $spec->priceAmount])->toBe([90, 70000]);
 
     $this->postJson("/api/public/v1/{$this->fixture['slug']}/bookings", PublicApi::booking(
         ['service' => $this->fixture['service'], 'staff' => $this->master['staff']],

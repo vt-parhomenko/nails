@@ -25,6 +25,9 @@ final class ClientDaysResource extends JsonResource
     {
         return [
             'service_id' => $this->days->serviceId,
+            /** Обрані додаткові послуги (порядок — як у послузі). */
+            'addon_ids' => $this->days->addonIds,
+            /** Майстер; `null` — «будь-який вільний майстер». */
             'staff_id' => $this->days->staffId,
             /** Часовий пояс IANA тенанта, у якому задано дати. */
             'timezone' => $this->days->timezone,

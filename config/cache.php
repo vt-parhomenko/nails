@@ -29,4 +29,10 @@ return [
 
     'prefix' => env('CACHE_PREFIX', Str::slug((string) env('APP_NAME', 'nails'), '_').'_cache_'),
 
+    /*
+     * У кеші — лише скаляри й масиви: unserialize() не відновлює жодних об'єктів PHP (захист від підміни значень
+     * у Redis). Кеш доступності кладе масиви (Scheduling\Availability\AvailabilityCache::encode()).
+     */
+    'serializable_classes' => false,
+
 ];

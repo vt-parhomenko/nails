@@ -216,7 +216,8 @@ it('rejects invalid input with field errors', function (array $overrides, string
     'no offset' => [['start' => '2026-12-08T10:00:00'], 'start'],
     'impossible date' => [['start' => '2026-02-31T10:00:00+02:00'], 'start'],
     'no consent' => [['consent' => null], 'consent'],
-    'addons' => [['addon_ids' => ['0193a4a0-0000-7000-8000-000000000000']], 'addon_ids'],
+    'addon not a uuid' => [['addon_ids' => ['manicure']], 'addon_ids.0'],
+    'too many addons' => [['addon_ids' => array_map(fn (int $i) => sprintf('0193a4a0-0000-7000-8000-%012d', $i), range(1, 11))], 'addon_ids'],
     'no turnstile token' => [['turnstile_token' => ''], 'turnstile_token'],
     'service not uuid' => [['service_id' => 'manicure'], 'service_id'],
 ]);

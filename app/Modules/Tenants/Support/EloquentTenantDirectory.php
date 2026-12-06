@@ -41,6 +41,13 @@ final class EloquentTenantDirectory implements TenantDirectory
         );
     }
 
+    public function calendarVersion(string $tenantId): ?int
+    {
+        $version = Tenant::query()->whereKey($tenantId)->value('calendar_version');
+
+        return $version === null ? null : (int) $version;
+    }
+
     public function staffMember(string $staffId): ?StaffMember
     {
         $staff = Staff::query()->find($staffId);

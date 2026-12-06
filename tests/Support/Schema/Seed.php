@@ -213,6 +213,65 @@ final class Seed
     }
 
     /**
+     * Додаткова послуга (kind = addon), дозволена до основних послуг чи комбо $toServices (service_addons).
+     *
+     * @param  list<string>  $toServices
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function addon(string $tenantId, array $toServices, int $durationMin = 30, array $attributes = []): string
+    {
+        $id = self::service($tenantId, $durationMin, array_merge(['kind' => 'addon', 'name' => 'Дизайн'], $attributes));
+
+        foreach ($toServices as $serviceId) {
+            self::db()->table('service_addons')->insert([
+                'tenant_id' => $tenantId,
+                'service_id' => $serviceId,
+                'addon_service_id' => $id,
+                'position' => self::db()->table('service_addons')->where('service_id', $serviceId)->count(),
+            ]);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Комбо (kind = combo) з власними тривалістю й ціною і складовими $items (service_combo_items).
+     *
+     * @param  list<string>  $items
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function combo(string $tenantId, array $items, int $durationMin = 120, array $attributes = []): string
+    {
+        $id = self::service($tenantId, $durationMin, array_merge(['kind' => 'combo', 'name' => 'Манікюр + педикюр', 'price_amount' => 90000], $attributes));
+
+        foreach ($items as $position => $itemId) {
+            self::db()->table('service_combo_items')->insert([
+                'tenant_id' => $tenantId,
+                'combo_service_id' => $id,
+                'item_service_id' => $itemId,
+                'position' => $position,
+            ]);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Перевизначення послуги для майстра (staff_services): null — як у послузі; is_enabled = false — не виконує.
+     */
+    public static function staffService(string $tenantId, string $staffId, string $serviceId, ?int $durationMin = null, ?int $priceAmount = null, bool $isEnabled = true): void
+    {
+        self::db()->table('staff_services')->insert([
+            'tenant_id' => $tenantId,
+            'staff_id' => $staffId,
+            'service_id' => $serviceId,
+            'duration_min' => $durationMin,
+            'price_amount' => $priceAmount,
+            'is_enabled' => $isEnabled,
+        ]);
+    }
+
+    /**
      * Рядок appointments для вставки (тригер сам заповнить occupied).
      *
      * @param  array<string, mixed>  $attributes

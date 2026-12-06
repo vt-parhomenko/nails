@@ -2,7 +2,9 @@
 
 namespace App\Modules\Scheduling\Http\Requests;
 
+use App\Modules\Scheduling\Data\AvailabilityQuery;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Http\Request;
 
 /**
  * GET /api/public/v1/{slug}/availability/slots?service&staff&date (арх. 7.5).
@@ -17,21 +19,27 @@ final class PublicAvailabilitySlotsRequest extends FormRequest
     public static function targetRules(): array
     {
         return [
-            /** Основна послуга (`id` з bootstrap сторінки запису). */
+            /** Основна послуга чи комбо (`id` з bootstrap сторінки запису). */
             'service' => ['required', 'uuid'],
-            /** Майстер (`staff_id`). У соло можна не вказувати: тоді — єдиний майстер, що приймає онлайн-запис. */
+            /**
+             * Майстер (`staff_id`). Можна не вказувати: у соло — єдиний майстер, що приймає онлайн-запис; у студії з
+             * увімкненим «будь-який вільний» (`allow_any_staff`) — будь-який майстер, що виконує вибір.
+             */
             'staff' => ['nullable', 'uuid'],
-            /** Додаткові послуги — з'являться в задачі 1.2.4; поки список має бути порожнім. */
-            'addons' => ['nullable', 'array', 'max:0'],
+            /** Додаткові послуги до основної (`addons[]=…`), до 10, без повторів. */
+            'addons' => ['nullable', 'array', 'max:'.AvailabilityQuery::MAX_ADDONS],
+            'addons.*' => ['uuid', 'distinct'],
         ];
     }
 
     /**
-     * @return array<string, string>
+     * @return list<string>
      */
-    public static function targetMessages(): array
+    public static function addonIdsOf(Request $request): array
     {
-        return ['addons.max' => (string) __('booking.addons_unsupported')];
+        $addons = $request->input('addons', []);
+
+        return is_array($addons) ? array_values(array_map(static fn (mixed $id): string => strtolower((string) $id), $addons)) : [];
     }
 
     /**
@@ -45,14 +53,6 @@ final class PublicAvailabilitySlotsRequest extends FormRequest
         ]);
     }
 
-    /**
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return self::targetMessages();
-    }
-
     public function serviceId(): string
     {
         return strtolower($this->string('service')->toString());
@@ -63,6 +63,14 @@ final class PublicAvailabilitySlotsRequest extends FormRequest
         $staff = $this->validated('staff');
 
         return is_string($staff) ? strtolower($staff) : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function addonIds(): array
+    {
+        return self::addonIdsOf($this);
     }
 
     public function localDate(): string

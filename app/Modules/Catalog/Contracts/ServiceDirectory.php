@@ -22,6 +22,31 @@ interface ServiceDirectory
     public function forStaff(string $serviceId, string $staffId): ?ServiceDetails;
 
     /**
+     * forStaff() для кількох послуг і майстрів двома запитами (вибір клієнта й «будь-який майстер», арх. 6.1, 6.4).
+     * Немає ключа послуги в майстра — послуги немає, її видалено або майстер її не виконує.
+     *
+     * @param  list<string>  $serviceIds
+     * @param  list<string>  $staffIds
+     * @return array<string, array<string, ServiceDetails>> майстер → послуга → як її виконує цей майстер
+     */
+    public function forStaffMembers(array $serviceIds, array $staffIds): array;
+
+    /**
+     * Додаткові послуги, які можна обрати до основної послуги чи комбо (service_addons), за position.
+     * Для додаткової послуги чи невідомого id — порожній список.
+     *
+     * @return list<string>
+     */
+    public function addonIdsFor(string $serviceId): array;
+
+    /**
+     * Складові комбо (service_combo_items) за position; для послуги, що не є комбо, — порожній список.
+     *
+     * @return list<string>
+     */
+    public function comboItemIds(string $comboServiceId): array;
+
+    /**
      * Послуги, на які клієнт може записатися сам (ServiceDetails::canBeBookedByClients(): активні, не додаткові,
      * дозволені для онлайн-запису), у порядку position, потім назви. Для картки послуг сторінки запису (арх. 11.4).
      *

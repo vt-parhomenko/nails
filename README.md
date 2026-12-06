@@ -68,8 +68,8 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 
 ## API майстра
 
-`/api/v1` (арх. 7.4, як реалізовано — 7.12, 7.15–7.18): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
-`GET calendar`, `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»),
+`/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.12, 7.15–7.18): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
+`GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника), `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»),
 `GET catalog/services` (стандартний довідник), `GET|POST services`, `GET|PATCH|DELETE services/{id}`,
 `PUT services/{id}/combo-items|addons|aliases`, `GET|PUT staff/{id}/services` (ціна й тривалість майстра),
 `GET|PUT staff/{id}/schedule/templates` (тижневий шаблон з дати), `GET|POST staff/{id}/schedule/exceptions`,
@@ -109,6 +109,8 @@ curl -s -X PUT -H 'Accept: application/json' -H 'Content-Type: application/json'
 curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' \
   -d '{"date_from":"2026-12-24","date_to":"2026-12-31","confirmation_mode":"manual","horizon_days":7}' \
   http://localhost:8080/api/v1/booking-rules/periods
+curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' \
+  'http://localhost:8080/api/v1/availability?service=<service_id>&from=2026-12-08&to=2026-12-12&staff=any'
 ```
 
 Після зміни профілю чи послуг задача `PurgeEdgeCache` (черга `default`) інвалідує HTML сторінок тенанта на Cloudflare, якщо задано
@@ -116,7 +118,9 @@ curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Au
 перевизначення майстра (`staff/{id}/services`) одразу змінюють його вікна й ціну на сторінці запису. Графік (шаблон і винятки)
 змінює власник для будь-якого майстра й майстер для себе; нові години одразу діють у вікнах сторінки запису й у `calendar`.
 Правила запису змінює лише власник; на кожну дату діють загальні правила з полями періоду, що її містить (`null` у періоді —
-«як у загальних»), а зміна правил чистить кеш `/{slug}/book` і `/{slug}/tg`.
+«як у загальних»), а зміна правил чистить кеш `/{slug}/book` і `/{slug}/tg`. Ущільнення (`compaction_enabled`, `compaction_slots`)
+і «будь-який вільний» (`allow_any_staff`, лише студія) — теж правила дати: клієнт бачить N вікон, найближчих до наявних записів
+(у порожній день — перші N), а майстер — усю сітку з прапорцем `recommended` (арх. 6.2–6.4, 6.8).
 
 Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`; каталог кодів — арх. 7.11,
 тест `tests/Unit/Http/ProblemCatalogTest.php`). Мінімальна збірка Android — `MIN_APP_VERSION` (заголовок `X-App-Version`,
@@ -126,8 +130,10 @@ curl -s -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Au
 
 ## Публічний API
 
-`/api/public/v1/{slug}` (арх. 7.5, як реалізовано — 7.13), без автентифікації: `GET availability/days`,
-`GET availability/slots`, `GET consent`, `POST bookings`. Тенант — за slug (`tenant_id_by_slug()`), запис —
+`/api/public/v1/{slug}` (арх. 7.5, як реалізовано — 7.13, 6.8), без автентифікації: `GET availability/days`,
+`GET availability/slots`, `GET consent`, `POST bookings`. Вибір — основна послуга чи комбо (`service`/`service_id`) і додаткові до
+неї (`addons[]`/`addon_ids`); без майстра — єдиний майстер з онлайн-записом або в студії «будь-який вільний» (сервер призначає того,
+чий графік лишиться найщільнішим). Тенант — за slug (`tenant_id_by_slug()`), запис —
 з обов'язковим `Idempotency-Key` (UUID) і токеном Cloudflare Turnstile. У dev і CI — офіційні тестові ключі Cloudflare
 (`deploy/env/dev.env`, `phpunit.xml`): secret `1x0000000000000000000000000000000AA` приймає будь-який токен, напр.
 `XXXX.DUMMY.TOKEN.XXXX`; на сервері ключі замовника — `TURNSTILE_*` у `env/app.env`.
@@ -226,11 +232,11 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
 | `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `demo:seed` |
-| `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` v0 (арх. 6.7): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт; `StaffCalendar` для `GET calendar` |
+| `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` (арх. 6.7, 6.8): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт, ущільнення (`Compaction`), комбо й додаткові (`SelectionCatalog`), «будь-який майстер», `recommended`; перевірка вибору — `BookingTargetResolver`; кеш для показу — `AvailabilityCache` (`AVAILABILITY_CACHE_TTL`); `StaffCalendar` для `GET calendar` |
 | `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation`. Правила запису (арх. 7.18): `UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod` — lock правил, журнал, `calendar_version++`, подія `BookingRulesChanged` → purge; правила на дату — `Support/EffectiveRules` |
-| `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
+| `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingTargets`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
 | `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |
-| `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и, повторна перевірка, `SAVEPOINT`, журнали) |
+| `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и на всіх кандидатів, повторна перевірка без кешу, призначення майстра в `SAVEPOINT`, журнали) |
 | `app/Modules/Catalog/` | Довідник і послуги (арх. 7.16): Actions `CreateService`, `UpdateService`, `DeleteService`, `Set{ComboItems,ServiceAddons,ServiceAliases,StaffServices}`, читання `Support/ServiceViews`, `ServiceDirectory::forStaff()` (serviceSpec майстра), подія `ServicesChanged` |
 | `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
 | `app/Platform/EdgeCache/` | Purge HTML публічних сторінок за URL: `CloudflareEdgeCache` / `NullEdgeCache`, задача `PurgeEdgeCache` |

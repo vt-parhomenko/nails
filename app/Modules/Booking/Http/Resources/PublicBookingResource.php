@@ -35,14 +35,19 @@ final class PublicBookingResource extends JsonResource
             /** @format date-time */
             'ends_at' => $this->moment($this->booking->endsAt),
             'timezone' => $this->booking->timezone,
+            /** Майстер запису; для «будь-якого вільного» — той, кого призначено. */
             'staff' => [
                 'id' => $this->booking->staffId,
                 'display_name' => $this->booking->staffName,
             ],
+            /** Основна послуга чи комбо. */
             'service' => [
                 'id' => $this->booking->serviceId,
                 'name' => $this->booking->serviceName,
             ],
+            /** Обрані додаткові послуги. */
+            'addons' => $this->booking->addons,
+            /** Тривалість запису (послуга чи комбо + додаткові) у майстра, хв. */
             'total_duration_min' => $this->booking->durationMin,
             /** Ціна в копійках. */
             'total_price_amount' => $this->booking->priceAmount,

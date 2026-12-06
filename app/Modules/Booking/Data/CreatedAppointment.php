@@ -3,6 +3,7 @@
 namespace App\Modules\Booking\Data;
 
 use App\Modules\Booking\Enums\AppointmentStatus;
+use App\Modules\Catalog\Data\ServiceDetails;
 use Carbon\CarbonImmutable;
 
 /**
@@ -11,9 +12,15 @@ use Carbon\CarbonImmutable;
  */
 final readonly class CreatedAppointment
 {
+    /**
+     * @param  list<ServiceDetails>  $services  позиції запису так, як їх виконує майстер: основна чи комбо, далі додаткові
+     */
     public function __construct(
         public string $id,
         public string $publicId,
+        /** Майстер запису: вказаний або призначений для «будь-якого» (арх. 6.4). */
+        public string $staffId,
+        public array $services,
         public AppointmentStatus $status,
         public CarbonImmutable $startsAt,
         public CarbonImmutable $endsAt,

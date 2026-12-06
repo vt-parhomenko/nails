@@ -19,8 +19,9 @@ final class PublicAvailabilityController
     /**
      * Дні з вільними вікнами.
      *
-     * Для календаря сторінки запису: дати періоду `from`–`to` (до 62 днів), де для послуги й майстра є хоча б одне
-     * вікно з урахуванням мінімального часу до запису й горизонту. Обмеження: 60 запитів за хвилину з IP на тенанта.
+     * Для календаря сторінки запису: дати періоду `from`–`to` (до 62 днів), де для вибору (послуга чи комбо,
+     * додаткові) і майстра — або «будь-якого вільного» — є хоча б одне вікно з урахуванням мінімального часу до
+     * запису, горизонту й ущільнення. Обмеження: 60 запитів за хвилину з IP на тенанта.
      *
      * @unauthenticated
      */
@@ -30,6 +31,7 @@ final class PublicAvailabilityController
 
         return new ClientDaysResource($availability->days(
             $request->serviceId(),
+            $request->addonIds(),
             $request->staffId(),
             $range->from->toDateString(),
             $range->to->toDateString(),
@@ -39,13 +41,15 @@ final class PublicAvailabilityController
     /**
      * Вільні вікна дня.
      *
-     * Час початку й кінця кожного вікна в зсуві часового поясу тенанта. Обраний `start` передається в
-     * `POST /bookings`. Обмеження: 60 запитів за хвилину з IP на тенанта.
+     * Час початку й кінця кожного вікна в зсуві часового поясу тенанта — уже після мінімального часу до запису й
+     * ущільнення (клієнт бачить лише N вікон, найближчих до наявних записів). Для комбо й додаткових послуг кожне
+     * вікно вміщує весь запис. Обраний `start` передається в `POST /bookings`. Обмеження: 60 запитів за хвилину з
+     * IP на тенанта.
      *
      * @unauthenticated
      */
     public function slots(PublicAvailabilitySlotsRequest $request, ClientAvailability $availability): ClientSlotsResource
     {
-        return new ClientSlotsResource($availability->slots($request->serviceId(), $request->staffId(), $request->localDate()));
+        return new ClientSlotsResource($availability->slots($request->serviceId(), $request->addonIds(), $request->staffId(), $request->localDate()));
     }
 }

@@ -14,23 +14,28 @@ use Carbon\CarbonImmutable;
  */
 final class EloquentStaffOccupancy implements StaffOccupancy
 {
-    public function occupied(string $staffId, CarbonImmutable $from, CarbonImmutable $to): array
+    public function occupied(array $staffIds, CarbonImmutable $from, CarbonImmutable $to, ?string $excludeAppointmentId = null): array
     {
+        $result = array_fill_keys($staffIds, []);
+
+        if ($staffIds === []) {
+            return $result;
+        }
+
         $rows = Appointment::query()
-            ->where('staff_id', $staffId)
+            ->whereIn('staff_id', $staffIds)
             ->whereIn('status', [AppointmentStatus::Pending->value, AppointmentStatus::Confirmed->value])
+            ->when($excludeAppointmentId !== null, fn ($q) => $q->where('id', '!=', $excludeAppointmentId))
             ->whereRaw("occupied && tstzrange(to_timestamp(?), to_timestamp(?), '[)')", [$from->getTimestamp(), $to->getTimestamp()])
             ->orderByRaw('lower(occupied)')
             ->toBase()
-            ->selectRaw('extract(epoch from lower(occupied))::bigint as lo, extract(epoch from upper(occupied))::bigint as hi')
+            ->selectRaw('staff_id, extract(epoch from lower(occupied))::bigint as lo, extract(epoch from upper(occupied))::bigint as hi')
             ->get();
 
-        $ranges = [];
-
         foreach ($rows as $row) {
-            $ranges[] = TimeRange::fromTimestamps((int) $row->lo, (int) $row->hi);
+            $result[(string) $row->staff_id][] = TimeRange::fromTimestamps((int) $row->lo, (int) $row->hi);
         }
 
-        return $ranges;
+        return $result;
     }
 }

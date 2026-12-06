@@ -22,6 +22,12 @@ interface TenantDirectory
     public function profile(string $tenantId): ?TenantProfile;
 
     /**
+     * Версія календаря тенанта (tenants.calendar_version, арх. 6.5): зростає в тій самій транзакції, що й будь-яка
+     * зміна записів, розкладу, правил чи послуг, тож годиться для ключа кешу доступності. null — тенанта не видно.
+     */
+    public function calendarVersion(string $tenantId): ?int;
+
+    /**
      * Майстер або null, якщо його немає чи його видалено (soft delete).
      */
     public function staffMember(string $staffId): ?StaffMember;
@@ -36,7 +42,7 @@ interface TenantDirectory
     /**
      * Майстер для клієнтського (онлайн) запису (арх. 6.1, 11.6): вказаний — якщо він активний і приймає онлайн-запис;
      * не вказаний — єдиний такий майстер тенанта (соло). null — майстра не знайдено, він не приймає онлайн-запис або
-     * таких майстрів кілька і треба обрати («будь-який вільний» — задача 1.2.4).
+     * таких майстрів кілька (тоді вибір майстра чи «будь-який вільний» — Scheduling\Contracts\BookingTargets, 1.2.4).
      */
     public function staffForClientBooking(?string $staffId): ?StaffMember;
 }

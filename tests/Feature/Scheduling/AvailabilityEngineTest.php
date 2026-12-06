@@ -3,7 +3,6 @@
 use App\Modules\Scheduling\Availability\AvailabilityEngine;
 use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Modules\Scheduling\Data\DaySlots;
-use App\Modules\Scheduling\Data\ServiceSpec;
 use App\Modules\Scheduling\Enums\Audience;
 use App\Platform\Tenancy\Exceptions\MissingTenantContext;
 use App\Platform\Tenancy\TenantDb;
@@ -86,7 +85,7 @@ function localTimes(array $days): array
     $result = [];
 
     foreach ($days as $day) {
-        $result[$day->date] = array_map(fn (CarbonImmutable $t) => $t->setTimezone(AVAILABILITY_TZ)->format('H:i'), $day->starts);
+        $result[$day->date] = array_map(fn (CarbonImmutable $t) => $t->setTimezone(AVAILABILITY_TZ)->format('H:i'), $day->starts());
     }
 
     return $result;
@@ -233,7 +232,7 @@ describe('occupancy, grid and tail', function () {
         $service = Seed::service($f['tenant'], 75, ['buffer_before_min' => 10, 'buffer_after_min' => 15]);
 
         $days = availability($f['tenant'], $f['staff'], $service, AVAILABILITY_MONDAY, AVAILABILITY_MONDAY, Audience::Staff, '2027-01-31 12:00');
-        $starts = $days[0]->starts;
+        $starts = $days[0]->starts();
         $accepted = [];
 
         app(TenantDb::class)->run($f['tenant'], function (Connection $db) use ($f, $starts, &$accepted) {
@@ -266,7 +265,7 @@ describe('time zone', function () {
         $utc = function (string $date) use ($f, $service): array {
             $days = availability($f['tenant'], $f['staff'], $service, $date, $date, Audience::Staff, '2027-01-01 12:00');
 
-            $starts = $days[0]->starts;
+            $starts = $days[0]->starts();
 
             return [$starts[0]->toIso8601String(), $starts[count($starts) - 1]->toIso8601String(), count($starts)];
         };
@@ -283,7 +282,7 @@ describe('time zone', function () {
 
         $days = availability($f['tenant'], $f['staff'], Seed::service($f['tenant']), AVAILABILITY_MONDAY, AVAILABILITY_MONDAY, Audience::Staff, '2027-01-31 12:00');
 
-        expect($days[0]->starts[0]->toIso8601String())->toBe('2027-02-01T08:00:00+00:00');
+        expect($days[0]->starts()[0]->toIso8601String())->toBe('2027-02-01T08:00:00+00:00');
     });
 });
 
@@ -369,7 +368,10 @@ describe('contract', function () {
         $f = availabilityFixture(['default_buffer_before_min' => 5]);
         $days = availability($f['tenant'], $f['staff'], Seed::service($f['tenant'], 90, ['buffer_after_min' => 15, 'price_amount' => 65000]), AVAILABILITY_MONDAY, AVAILABILITY_MONDAY, Audience::Client, '2027-01-31 12:00');
 
-        expect($days[0]->spec)->toEqual(new ServiceSpec(90, 5, 15, 65000))
-            ->and($days[0]->staffId)->toBe($f['staff']);
+        $spec = $days[0]->specs[$f['staff']];
+
+        expect([$spec->durationMin, $spec->bufferBeforeMin, $spec->bufferAfterMin, $spec->priceAmount])->toBe([90, 5, 15, 65000])
+            ->and(array_keys($days[0]->specs))->toBe([$f['staff']])
+            ->and($spec->services)->toHaveCount(1);
     });
 });

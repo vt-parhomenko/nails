@@ -10,6 +10,9 @@ use Carbon\CarbonImmutable;
  */
 final readonly class BookedAppointment
 {
+    /**
+     * @param  list<array{id: string, name: string}>  $addons  обрані додаткові послуги
+     */
     public function __construct(
         public string $publicId,
         public AppointmentStatus $status,
@@ -20,6 +23,7 @@ final readonly class BookedAppointment
         public string $staffName,
         public string $serviceId,
         public string $serviceName,
+        public array $addons,
         public int $durationMin,
         public int $priceAmount,
         public string $currency,

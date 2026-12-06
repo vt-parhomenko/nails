@@ -8,12 +8,16 @@ use App\Modules\Booking\Data\PublicBooking;
 use App\Modules\Booking\Enums\AppointmentSource;
 use App\Modules\Booking\Exceptions\ClientBlocked;
 use App\Modules\Booking\Exceptions\SlotUnavailable;
-use App\Modules\Catalog\Contracts\ServiceDirectory;
+use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Clients\Actions\FindOrCreateClientByPhone;
 use App\Modules\Clients\Actions\RecordClientConsent;
 use App\Modules\Clients\Contracts\ConsentTexts;
 use App\Modules\Clients\Data\NewClientConsent;
 use App\Modules\Clients\Enums\ConsentSource;
+use App\Modules\Scheduling\Contracts\BookingTargets;
+use App\Modules\Scheduling\Enums\Audience;
+use App\Modules\Scheduling\Enums\SelectionField;
+use App\Modules\Scheduling\Exceptions\InvalidSelection;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Platform\Audit\ActionLog;
 use App\Platform\Audit\ActorKind;
@@ -27,12 +31,13 @@ use LogicException;
  * Запис клієнта зі сторінки запису (POST /api/public/v1/{slug}/bookings, арх. 6.5, 7.5, 11.4).
  *
  * Ідемпотентність (крок 1) і Turnstile (крок 2) вже пройдено до виклику (middleware idempotent, контролер). Далі:
- * - послуга (одна основна, доступна онлайн) і майстер (вказаний або єдиний, що приймає онлайн-запис), який цю послугу
- *   виконує (staff_services) — інакше 422;
+ * - вибір (BookingTargets): послуга чи комбо, доступні онлайн, додаткові до неї і майстер — вказаний, єдиний, що
+ *   приймає онлайн-запис, або «будь-який вільний» у студії (арх. 6.4); невідповідний вибір — 422;
  * - згода: клієнт погодився з поточною версією тексту (consent.document_version) — інакше 422;
  * - клієнт за телефоном (знайти або створити, арх. 4.5); у чорному списку — ClientBlocked (422 contact_master),
  *   а спроба пишеться в action_log через pgsql_audit і переживає відкат транзакції запиту;
- * - запис (CreateAppointment: lock-и, повторна перевірка, вставка, журнали) і згода в client_consents з id запису.
+ * - запис (CreateAppointment: lock-и, повторна перевірка, призначення майстра, вставка, журнали) і згода в
+ *   client_consents з id запису.
  *
  * Усе — в одній транзакції тенанта запиту (tenant.slug): помилка відкочує й створеного клієнта, і ключ ідемпотентності.
  */
@@ -40,7 +45,7 @@ use LogicException;
 final readonly class CreatePublicBooking
 {
     public function __construct(
-        private ServiceDirectory $services,
+        private BookingTargets $targets,
         private TenantDirectory $tenants,
         private ConsentTexts $consents,
         private FindOrCreateClientByPhone $clients,
@@ -56,21 +61,14 @@ final readonly class CreatePublicBooking
      */
     public function handle(Connection $db, string $tenantId, PublicBooking $data): BookedAppointment
     {
-        $service = $this->services->find($data->serviceId);
+        $tenant = $this->tenants->profile($tenantId) ?? throw new LogicException('The tenant is not visible.');
+        $date = $data->start->setTimezone($tenant->timezone)->toDateString();
 
-        if ($service === null || ! $service->canBeBookedByClients()) {
-            throw ValidationException::withMessages(['service_id' => __('booking.service_unavailable')]);
+        try {
+            $target = $this->targets->resolve(Audience::Client, $data->serviceId, $data->addonIds, $data->staffId, $date, $date);
+        } catch (InvalidSelection $e) {
+            throw ValidationException::withMessages([self::field($e->field) => $e->getMessage()]);
         }
-
-        $staff = $this->tenants->staffForClientBooking($data->staffId);
-
-        if ($staff === null) {
-            throw ValidationException::withMessages(['staff_id' => __($data->staffId === null ? 'booking.staff_required' : 'booking.staff_unavailable')]);
-        }
-
-        // Послуга так, як її виконує цей майстер (ціна й тривалість — staff_services); не виконує — 422.
-        $service = $this->services->forStaff($service->id, $staff->id)
-            ?? throw ValidationException::withMessages(['staff_id' => __('booking.staff_does_not_perform')]);
 
         $consent = $this->consents->currentForBooking($tenantId);
 
@@ -80,7 +78,6 @@ final readonly class CreatePublicBooking
             ]);
         }
 
-        $tenant = $this->tenants->profile($tenantId) ?? throw new LogicException('The tenant is not visible.');
         $client = $this->clients->handle($db, $tenantId, $data->phoneE164, $data->name);
 
         if ($client->isBlocked) {
@@ -94,8 +91,8 @@ final readonly class CreatePublicBooking
                 entityId: $client->id,
                 operation: 'booking.rejected_blocked_client',
                 after: [
-                    'service_id' => $service->id,
-                    'staff_id' => $staff->id,
+                    'service_id' => $target->service->id,
+                    'staff_id' => $target->staff?->id,
                     'starts_at' => $data->start->toIso8601String(),
                 ],
             ));
@@ -104,8 +101,9 @@ final readonly class CreatePublicBooking
         }
 
         $created = $this->createAppointment->handle($db, $tenantId, new NewAppointment(
-            staffId: $staff->id,
-            service: $service,
+            staffId: $target->staff?->id,
+            serviceId: $target->service->id,
+            addonIds: $target->addonIds(),
             start: $data->start,
             clientId: $client->id,
             clientName: $data->name,
@@ -125,6 +123,9 @@ final readonly class CreatePublicBooking
             evidence: ['appointment_id' => $created->id],
         ));
 
+        $staff = $this->tenants->staffMember($created->staffId) ?? throw new LogicException('The booked staff member is not visible.');
+        $main = $created->services[0] ?? $target->service;
+
         return new BookedAppointment(
             publicId: $created->publicId,
             status: $created->status,
@@ -133,12 +134,23 @@ final readonly class CreatePublicBooking
             timezone: $tenant->timezone,
             staffId: $staff->id,
             staffName: $staff->displayName,
-            serviceId: $service->id,
-            serviceName: $service->name,
+            serviceId: $main->id,
+            serviceName: $main->name,
+            addons: array_map(static fn (ServiceDetails $addon): array => ['id' => $addon->id, 'name' => $addon->name], array_slice($created->services, 1)),
             durationMin: $created->durationMin,
             priceAmount: $created->priceAmount,
             currency: $tenant->currency,
             manageCode: $created->manageCode,
         );
+    }
+
+    /** Назва поля запиту запису для частини вибору. */
+    private static function field(SelectionField $field): string
+    {
+        return match ($field) {
+            SelectionField::Service => 'service_id',
+            SelectionField::Addons => 'addon_ids',
+            SelectionField::Staff => 'staff_id',
+        };
     }
 }

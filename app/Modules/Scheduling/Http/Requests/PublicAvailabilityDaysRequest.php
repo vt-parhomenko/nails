@@ -20,14 +20,6 @@ final class PublicAvailabilityDaysRequest extends LocalDateRangeRequest
         return array_merge($this->periodRules(), PublicAvailabilitySlotsRequest::targetRules());
     }
 
-    /**
-     * @return array<string, string>
-     */
-    public function messages(): array
-    {
-        return PublicAvailabilitySlotsRequest::targetMessages();
-    }
-
     protected function maxDays(): int
     {
         return self::MAX_DAYS;
@@ -43,5 +35,13 @@ final class PublicAvailabilityDaysRequest extends LocalDateRangeRequest
         $staff = $this->validated('staff');
 
         return is_string($staff) ? strtolower($staff) : null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function addonIds(): array
+    {
+        return PublicAvailabilitySlotsRequest::addonIdsOf($this);
     }
 }

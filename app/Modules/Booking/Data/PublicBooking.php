@@ -11,8 +11,13 @@ use Carbon\CarbonImmutable;
  */
 final readonly class PublicBooking
 {
+    /**
+     * @param  list<string>  $addonIds
+     */
     public function __construct(
         public string $serviceId,
+        public array $addonIds,
+        /** null — не вказано: єдиний майстер онлайн-запису або «будь-який вільний» (арх. 6.4). */
         public ?string $staffId,
         public CarbonImmutable $start,
         public string $name,

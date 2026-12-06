@@ -8,11 +8,14 @@ namespace App\Modules\Scheduling\Data;
 final readonly class ClientDays
 {
     /**
+     * @param  list<string>  $addonIds
      * @param  list<string>  $dates  локальні дати тенанта Y-m-d за зростанням, де є хоча б одне вікно
      */
     public function __construct(
         public string $serviceId,
-        public string $staffId,
+        public array $addonIds,
+        /** null — «будь-який вільний майстер» (арх. 6.4). */
+        public ?string $staffId,
         public string $timezone,
         public string $from,
         public string $to,

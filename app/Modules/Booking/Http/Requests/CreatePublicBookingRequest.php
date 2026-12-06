@@ -4,6 +4,7 @@ namespace App\Modules\Booking\Http\Requests;
 
 use App\Modules\Booking\Data\PublicBooking;
 use App\Modules\Booking\Enums\ReferralSource;
+use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Platform\Security\Turnstile\TurnstileVerifier;
 use App\Platform\Support\PhoneNumber;
 use Carbon\CarbonImmutable;
@@ -41,11 +42,15 @@ final class CreatePublicBookingRequest extends FormRequest
     public function rules(): array
     {
         return [
-            /** Основна послуга (`id` з bootstrap сторінки запису). */
+            /** Основна послуга чи комбо (`id` з bootstrap сторінки запису). */
             'service_id' => ['required', 'uuid'],
-            /** Додаткові послуги — з'являться в задачі 1.2.4; поки список має бути порожнім. */
-            'addon_ids' => ['nullable', 'array', 'max:0'],
-            /** Майстер. У соло можна не вказувати (`null`): тоді — єдиний майстер, що приймає онлайн-запис. */
+            /** Додаткові послуги до основної, до 10, без повторів. */
+            'addon_ids' => ['nullable', 'array', 'max:'.AvailabilityQuery::MAX_ADDONS],
+            'addon_ids.*' => ['uuid', 'distinct'],
+            /**
+             * Майстер. Можна не вказувати (`null`): у соло — єдиний майстер, що приймає онлайн-запис; у студії з
+             * «будь-який вільний» — майстра призначить сервер (найщільніший графік, далі менше навантаження).
+             */
             'staff_id' => ['nullable', 'uuid'],
             /** Початок обраного вікна — `start` з `GET /availability/slots`, ISO 8601 з будь-яким зсувом. */
             'start' => ['required', 'string', 'regex:'.self::START_PATTERN],
@@ -70,7 +75,6 @@ final class CreatePublicBookingRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'addon_ids.max' => (string) __('booking.addons_unsupported'),
             'name.regex' => (string) __('booking.name_format'),
             'start.regex' => (string) __('validation.custom.start.iso8601'),
         ];
@@ -102,9 +106,11 @@ final class CreatePublicBookingRequest extends FormRequest
     {
         $staffId = $this->validated('staff_id');
         $src = $this->validated('src');
+        $addonIds = $this->validated('addon_ids') ?? [];
 
         return new PublicBooking(
             serviceId: strtolower($this->string('service_id')->toString()),
+            addonIds: array_values(array_map(static fn (mixed $id): string => strtolower((string) $id), is_array($addonIds) ? $addonIds : [])),
             staffId: is_string($staffId) ? strtolower($staffId) : null,
             start: $this->start(),
             name: $this->string('name')->toString(),

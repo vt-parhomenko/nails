@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Http\Resources;
 
 use App\Modules\Scheduling\Data\ClientSlots;
+use App\Platform\Support\TimeRange;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -24,27 +25,33 @@ final class ClientSlotsResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
-        $duration = $this->slots->durationMin;
-
         return [
             'service_id' => $this->slots->serviceId,
+            /** Обрані додаткові послуги (порядок — як у послузі). */
+            'addon_ids' => $this->slots->addonIds,
+            /** Майстер; `null` — «будь-який вільний майстер». */
             'staff_id' => $this->slots->staffId,
             /** Часовий пояс IANA тенанта, у якому задано дату й зсуви моментів. */
             'timezone' => $this->slots->timezone,
             /** @format date */
             'date' => $this->slots->date,
-            /** Тривалість запису, хв. */
-            'duration_min' => $duration,
-            /** Ціна в копійках. */
+            /** Тривалість запису (послуга чи комбо + додаткові), хв; для «будь-якого» — найменша серед майстрів. */
+            'duration_min' => $this->slots->durationMin,
+            /** Ціна в копійках; для «будь-якого» — найменша серед майстрів. */
             'price_amount' => $this->slots->priceAmount,
+            /** Показувати «від …»: ціна послуги «від» або в майстрів різні ціни. */
+            'price_is_from' => $this->slots->priceIsFrom,
             'currency' => $this->slots->currency,
-            /** Вікна за зростанням часу: уже після мінімального часу до запису (ущільнення — з задачі 1.2.4). */
-            'slots' => array_map(fn (CarbonImmutable $start): array => [
+            /**
+             * Вікна за зростанням часу: уже після мінімального часу до запису й ущільнення. Кінець — за тривалістю
+             * майстра, якого призначимо на це вікно.
+             */
+            'slots' => collect($this->slots->windows)->map(fn (TimeRange $window): array => [
                 /** @format date-time */
-                'start' => $this->moment($start),
+                'start' => $this->moment($window->start),
                 /** @format date-time */
-                'end' => $this->moment($start->addMinutes($duration)),
-            ], $this->slots->starts),
+                'end' => $this->moment($window->end),
+            ])->values()->all(),
         ];
     }
 
