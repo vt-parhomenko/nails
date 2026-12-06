@@ -16,12 +16,14 @@ use Illuminate\Contracts\Config\Repository as Config;
  * - Новий код для того самого телефону замінює попередній і скидає лічильник спроб.
  * - Кожна перевірка, і вдала, і невдала, рахується як спроба; після max_attempts код знищується.
  * - Код одноразовий: з двох паралельних перевірок правильного коду пройде лише та, що першою видалить ключ.
+ * - Лише в оточенні local демо-майстер входить ще й постійним кодом (LocalLoginCode): без спроби й без видачі.
  */
 final class LoginCodes
 {
     public function __construct(
         private readonly CacheFactory $cache,
         private readonly Config $config,
+        private readonly LocalLoginCode $localCode,
     ) {}
 
     public function issue(string $phoneE164): string
@@ -37,6 +39,10 @@ final class LoginCodes
 
     public function verify(string $phoneE164, string $code): bool
     {
+        if ($this->localCode->matches($phoneE164, $code)) {
+            return true;
+        }
+
         $store = $this->store();
         $codeKey = $this->codeKey($phoneE164);
         $attemptsKey = $this->attemptsKey($phoneE164);

@@ -6,7 +6,9 @@ use App\Modules\Catalog\Actions\CreateService;
 use App\Modules\Catalog\Data\NewService;
 use App\Modules\Clients\Enums\ConsentDocumentKind;
 use App\Modules\Ops\Console\OperatorCommand;
+use App\Modules\Ops\Support\DemoAppointments;
 use App\Modules\Ops\Support\LegalTexts;
+use App\Modules\Ops\Support\TenantArgument;
 use App\Modules\Tenants\Actions\CreateTenant;
 use App\Modules\Tenants\Data\CreatedTenant;
 use App\Modules\Tenants\Data\NewTenant;
@@ -16,6 +18,7 @@ use App\Modules\Tenants\Support\TenantSlug;
 use App\Platform\Audit\ActorKind;
 use App\Platform\Support\PhoneNumber;
 use App\Platform\Tenancy\OpsDb;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 
 /**
@@ -26,10 +29,13 @@ use Illuminate\Database\Connection;
  *    журналу).
  * 2. Тенант як у tenant:create (власник, staff, правила, шаблон пн–пт 09:00–18:00) і демо-послуги — в одній
  *    транзакції pgsql_ops, тож або є все, або нічого.
+ * 3. З --appointments — записи на найближчі робочі дні (DemoAppointments, під nails_app), і для вже наявного тенанта:
+ *    так dev-стек (сервіс setup у compose.dev.yaml) щоразу має демо-кабінет із записами (ТЗ «Тестовий акаунт для
+ *    локальної розробки», арх. 14.7).
  *
  * Повторний запуск нічого не дублює. У production не працює.
  *
- *   docker compose run --rm ops demo:seed --owner-phone=+380671234567
+ *   docker compose run --rm ops demo:seed --owner-phone=+380671234567 [--appointments]
  */
 final class DemoSeedCommand extends OperatorCommand
 {
@@ -48,13 +54,14 @@ final class DemoSeedCommand extends OperatorCommand
     protected $signature = 'demo:seed
         {--owner-phone= : Телефон власника демо-тенанта (вхід через auth:login-code)}
         {--slug=demo : Адреса демо-сторінки}
-        {--name=Демо-майстер : Назва демо-тенанта}';
+        {--name=Демо-майстер : Назва демо-тенанта}
+        {--appointments : Додати записи на найближчі робочі дні, якщо майбутніх записів немає}';
 
     protected $description = 'Створити демо-тенант для staging: довідник, згода, тенант, розклад і послуги';
 
     protected array $maskedPhoneInputs = ['owner-phone'];
 
-    public function handle(OpsDb $opsDb, CreateTenant $createTenant, CreateService $createService): int
+    public function handle(OpsDb $opsDb, CreateTenant $createTenant, CreateService $createService, TenantArgument $tenants, DemoAppointments $appointments): int
     {
         if ($this->laravel->isProduction()) {
             $this->components->error(__('ops.demo_seed.production_forbidden'));
@@ -121,7 +128,7 @@ final class DemoSeedCommand extends OperatorCommand
         } catch (TenantAlreadyExists) {
             $this->components->info(__('ops.demo_seed.exists', ['slug' => $slug]));
 
-            return self::SUCCESS;
+            return $this->seedAppointments($tenants->resolve($slug), $appointments);
         }
 
         $this->components->info(__('ops.demo_seed.created', ['slug' => $slug, 'services' => count(self::SERVICES)]));
@@ -131,6 +138,31 @@ final class DemoSeedCommand extends OperatorCommand
             'url' => config()->string('app.public_url').'/'.$slug.'/book',
             'phone' => $phone,
         ]));
+
+        return $this->seedAppointments($created->tenantId, $appointments);
+    }
+
+    /**
+     * --appointments: записи на найближчі робочі дні, якщо в демо-майстра немає майбутніх. Тенант з тим самим slug,
+     * але призупинений, slug не знаходить — тоді записи не додаються.
+     */
+    private function seedAppointments(?string $tenantId, DemoAppointments $appointments): int
+    {
+        if (! $this->option('appointments')) {
+            return self::SUCCESS;
+        }
+
+        if ($tenantId === null) {
+            $this->components->error(__('ops.tenant_not_found', ['tenant' => $this->option('slug')]));
+
+            return self::FAILURE;
+        }
+
+        $created = $appointments->seed($tenantId, CarbonImmutable::now());
+
+        $this->components->info($created > 0
+            ? __('ops.demo_seed.appointments_created', ['count' => $created])
+            : __('ops.demo_seed.appointments_kept'));
 
         return self::SUCCESS;
     }

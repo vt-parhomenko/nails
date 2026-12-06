@@ -20,6 +20,8 @@
   окремою `TenantJob`/`#[SystemJob]`, арх. 3.2). Переліки значень — PHP-enum у `Modules/*/Enums`,
   і кожен звірено з CHECK-обмеженням колонки (`SliceSchemaTest`). Поліморфні зв'язки — лише через аліаси morph map.
 - Токени — лише `User::createTenantToken()` (тенант і строк дії обов'язкові); jsonb-об'єкти — каст `JsonObject`, text[] — `PostgresTextArray`.
+- Коди входу перевіряє лише `Identity\Support\LoginCodes::verify()`. Постійний код демо-майстра (`LOCAL_LOGIN_*`, лише
+  `deploy/env/dev.env`) — `LocalLoginCode`, умова `APP_ENV=local` у коді (тест `LocalLoginCodeTest`); не послаблюйте її.
 - Feature-тести не використовують `RefreshDatabase`/`DatabaseTransactions`: стан БД дає `Tests\Support\RefreshTestDatabase`.
 - Фікстури схеми для тестів — `Tests\Support\Schema\Seed` (пише через `pgsql_migrator`, перевірки йдуть під `nails_app`).
 - Команди оператора — лише в `app/Modules/Ops/Console/Commands`, наслідують `OperatorCommand` (журнал `ops_audit_log`); телефони

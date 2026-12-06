@@ -37,6 +37,16 @@ return [
     'login_codes' => [
         'ttl_minutes' => 15,
         'max_attempts' => 5,
+
+        /*
+         * Постійний код демо-майстра для локальної розробки (ТЗ «Тестовий акаунт для локальної розробки», арх. 14.7):
+         * задається лише в deploy/env/dev.env. Діє тільки за APP_ENV=local — це перевіряє код
+         * (App\Modules\Identity\Support\LocalLoginCode), а не цей файл: у production і staging значення ігноруються.
+         */
+        'local' => [
+            'phone' => env('LOCAL_LOGIN_PHONE'),
+            'code' => env('LOCAL_LOGIN_CODE'),
+        ],
     ],
 
     /*

@@ -4,8 +4,10 @@
 #   docker compose -f compose.yaml -f compose.dev.yaml up
 #
 # Перший старт: сервіс setup ставить залежності Composer і npm у робочу копію, збирає фронтенд у public/build
-# (якщо збірки ще немає), створює .env з APP_KEY і проганяє міграції під nails_migrator (робоча БД nails
-# і тестова nails_test). Після змін острівця збірку оновлює npm run build (або --profile frontend).
+# (якщо збірки ще немає), створює .env з APP_KEY, проганяє міграції під nails_migrator (робоча БД nails
+# і тестова nails_test) і готує демо-кабінет: тенант demo з власником LOCAL_LOGIN_PHONE (+380501234567, вхід кодом
+# LOCAL_LOGIN_CODE 000000 — env/dev.env), послугами, графіком і записами на найближчі дні (demo:seed --appointments,
+# ідемпотентно). Після змін острівця збірку оновлює npm run build (або --profile frontend).
 # Ролі БД створює docker/postgres/initdb/01-roles.sql; тестові БД — test/postgres-initdb/10-test-dbs.sql.
 # Застосунок: http://localhost:8080 (APP_PORT), PostgreSQL: 127.0.0.1:5432 (DB_FORWARD_PORT).
 # Додатково: --profile frontend (Vite dev server), --profile tunnel (quick-тунель cloudflared).
@@ -41,6 +43,7 @@ services:
         php artisan optimize:clear
         php artisan migrate --force --database=pgsql_migrator
         DB_DATABASE=nails_test php artisan migrate --force --database=pgsql_migrator
+        php artisan demo:seed --owner-phone="$$LOCAL_LOGIN_PHONE" --appointments
     restart: "no"
     networks:
       - backend

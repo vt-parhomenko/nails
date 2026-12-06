@@ -62,3 +62,25 @@ it('runs the isolation E2E against a single Octane worker that keeps its connect
         ->toContain('--testsuite=OctaneIsolation')
         ->toContain('OCTANE_ISOLATION_URL: http://octane:8080');
 });
+
+it('prepares the demo account in the dev setup after the migrations', function () {
+    // ТЗ «Тестовий акаунт для локальної розробки» (арх. 14.7): демо-тенант з'являється сам під час підняття dev-стека.
+    $setup = composeService('compose.dev.yaml', 'setup');
+
+    expect($setup)->toContain('php artisan demo:seed --owner-phone="$$LOCAL_LOGIN_PHONE" --appointments')
+        ->and(strrpos($setup, 'demo:seed'))->toBeGreaterThan(strrpos($setup, 'migrate --force'));
+});
+
+it('sets the permanent demo login code only in the dev environment file', function () {
+    $env = fn (string $file): string => (string) file_get_contents(dirname(__DIR__, 2).'/deploy/env/'.$file);
+
+    expect($env('dev.env'))
+        ->toContain("APP_ENV=local\n")
+        ->toContain("LOCAL_LOGIN_PHONE=+380501234567\n")
+        ->toContain("LOCAL_LOGIN_CODE=000000\n");
+
+    // Зразки env-файлів сервера (production, staging) — без постійного коду; діяти він там однаково не може.
+    foreach (['app.env.example', 'ops.env.example', 'migrator.env.example', 'postgres.env.example'] as $file) {
+        expect($env($file))->not->toContain('LOCAL_LOGIN_');
+    }
+});

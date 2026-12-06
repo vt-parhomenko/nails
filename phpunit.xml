@@ -63,6 +63,9 @@
         <env name="MERCURE_PUBLISHER_JWT_KEY" value="test-publisher-key-0123456789abcdef0123456789abcdef" force="true"/>
         <env name="MERCURE_SUBSCRIBER_JWT_KEY" value="test-subscriber-key-0123456789abcdef0123456789abcdef" force="true"/>
         <env name="MERCURE_COOKIE_NAME" value="" force="true"/>
+        <!-- Постійний код демо-майстра з dev.env (dev-контейнер) не потрапляє в тести: його вмикає лише сам тест. -->
+        <env name="LOCAL_LOGIN_PHONE" value="" force="true"/>
+        <env name="LOCAL_LOGIN_CODE" value="" force="true"/>
         <!-- Паралельний запуск Pest: кожен процес створює власну nails_test_N з шаблону (tests/Support/TestDatabase.php),
              тож вбудоване створення БД Laravel вимкнено. Суперкористувач - лише dev/CI-кластера. -->
         <server name="LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES" value="1"/>

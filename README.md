@@ -23,8 +23,14 @@ docker compose -f compose.yaml -f compose.dev.yaml up
 - Перший старт збирає образ `nails-server-dev:local` (stage `dev`) і образ PostgreSQL з pgBackRest.
   Одноразовий сервіс `setup` ставить залежності Composer і npm у робочу копію, збирає фронтенд у `public/build`,
   якщо збірки ще немає (без неї `/{slug}/book` падає на manifest Vite), створює `.env`
-  з `APP_KEY`, проганяє міграції в робочу БД `nails` і тестову `nails_test`. Після змін острівця збірку
-  оновлюють вручну (розділ «Сторінка запису»).
+  з `APP_KEY`, проганяє міграції в робочу БД `nails` і тестову `nails_test` і готує демо-кабінет
+  (`demo:seed --appointments`, ідемпотентно). Після змін острівця збірку оновлюють вручну (розділ «Сторінка запису»).
+- **Тестовий акаунт** (ТЗ, арх. 14.7): тенант `demo` (соло) з власником **+380501234567**, 4 послугами, графіком пн–пт
+  09:00–18:00 і записами на три найближчі робочі дні; сторінка запису — <http://localhost:8080/demo/book>.
+  Вхід у застосунок — номером `0501234567` і **постійним кодом `000000`** (`LOCAL_LOGIN_PHONE`, `LOCAL_LOGIN_CODE`
+  у `deploy/env/dev.env`). Код діє лише за `APP_ENV=local` (`Identity\Support\LocalLoginCode`), у production і
+  staging його не ввімкнути. Коли всі демо-записи минуть, наступний `up` додасть нові на найближчі дні. На томі,
+  де тенант `demo` уже створено з іншим номером, код не діє — `dc down -v` або `auth:login-code`.
 - Застосунок: <http://localhost:8080>, liveness: <http://localhost:8080/up>,
   Horizon: <http://localhost:8080/horizon> (лише в `APP_ENV=local`).
 - PostgreSQL для IDE: `127.0.0.1:5432` (`DB_FORWARD_PORT` змінює порт хоста). Ролі такі самі, як на сервері (арх. 5.1):
@@ -69,6 +75,7 @@ docker compose run --rm ops tenant:resume olena-nails           # віднови
 docker compose run --rm ops names:seed                          # розмовні форми імен для пошуку клієнтів (ідемпотентно)
 docker compose run --rm ops client:erase olena-nails <client_id>   # стерти ПД клієнта на його запит (арх. 15.2)
 docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише не в production: усе вище одним викликом + послуги
+docker compose run --rm ops demo:seed --owner-phone=+380671234567 --appointments   # + записи на найближчі робочі дні, якщо майбутніх немає
 ```
 
 ## API майстра
@@ -91,12 +98,11 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 dc run --rm --no-deps app php artisan scramble:export   # потрібна мігрована dev-БД: Scramble читає схему моделей
 ```
 
-Перевірка вручну (dev, демо-тенант з `demo:seed`):
+Перевірка вручну (dev, демо-кабінет, який готує `setup`; постійний код `000000` — лише в dev, на staging код дає `auth:login-code`):
 
 ```sh
-dc run --rm --no-deps ops auth:login-code +380501234567
 curl -s -H 'Accept: application/json' -H 'X-App-Version: 1' -H 'Content-Type: application/json' \
-  -d '{"phone":"0501234567","code":"<код>","device_id":"dev-1","device_name":"curl"}' http://localhost:8080/api/v1/auth/token
+  -d '{"phone":"0501234567","code":"000000","device_id":"dev-1","device_name":"curl"}' http://localhost:8080/api/v1/auth/token
 curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http://localhost:8080/api/v1/appointments?from=2026-12-07&to=2026-12-07'
 curl -s -X PATCH -H 'Accept: application/json' -H 'Content-Type: application/json' -H 'Authorization: Bearer <token>' \
   -H 'If-Match: <version з GET tenant>' -d '{"city":"Київ","contacts":{"instagram_username":"instagram.com/demo.nails"}}' \
@@ -198,7 +204,7 @@ curl -N -H 'Authorization: Bearer <jwt з відповіді>' '<subscribe_url �
 (`deploy/env/dev.env`, `phpunit.xml`): secret `1x0000000000000000000000000000000AA` приймає будь-який токен, напр.
 `XXXX.DUMMY.TOKEN.XXXX`; на сервері ключі замовника — `TURNSTILE_*` у `env/app.env`.
 
-Перевірка вручну (dev, демо-тенант `demo` з `demo:seed`; id послуги — `select id from services` у БД `nails`):
+Перевірка вручну (dev, демо-тенант `demo`; id послуги — `select id from services` у БД `nails`):
 
 ```sh
 curl -s 'http://localhost:8080/api/public/v1/demo/availability/days?service=<service_id>&from=2026-12-07&to=2026-12-31'
@@ -214,7 +220,7 @@ curl -s -H 'Content-Type: application/json' -H 'Accept: application/json' -H "Id
 
 `/{slug}/book` (арх. 11.2–11.4, як реалізовано — 11.9): Blade (`resources/views/public/book.blade.php`) з bootstrap-JSON
 і острівець Preact (`resources/js/booking`, Tailwind 4 з темою `resources/css/public.css`). Публічні маршрути — `routes/public.php`
-(група `public`: без сесії, cookies і CSRF). У dev — демо-тенант з `demo:seed`: <http://localhost:8080/demo/book>.
+(група `public`: без сесії, cookies і CSRF). У dev — демо-тенант `demo`: <http://localhost:8080/demo/book>.
 
 ```sh
 dc run --rm --no-deps app npm run build     # зібрати фронтенд у public/build (або --profile frontend: Vite dev server з HMR)
@@ -298,7 +304,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
-| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `tenant:staff:add`, `tenant:suspend`, `tenant:resume`, `auth:login-code`, `consent:publish`, `catalog:seed`, `names:seed`, `client:erase`, `demo:seed` |
+| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `tenant:staff:add`, `tenant:suspend`, `tenant:resume`, `auth:login-code`, `consent:publish`, `catalog:seed`, `names:seed`, `client:erase`, `demo:seed` (демо-записи — `Support/DemoAppointments`) |
 | `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` (арх. 6.7, 6.8): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт, ущільнення (`Compaction`), комбо й додаткові (`SelectionCatalog`), «будь-який майстер», `recommended`; перевірка вибору — `BookingTargetResolver`; кеш для показу — `AvailabilityCache` (`AVAILABILITY_CACHE_TTL`); `StaffCalendar` для `GET calendar` |
 | `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation`. Правила запису (арх. 7.18): `UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod` — lock правил, журнал, `calendar_version++`, подія `BookingRulesChanged` → purge; правила на дату — `Support/EffectiveRules` |
 | `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingTargets`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
