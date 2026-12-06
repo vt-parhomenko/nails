@@ -28,10 +28,13 @@ use InvalidArgumentException;
  * кожного вільного проміжку, «хвіст впритул», мінімальний час до запису й горизонт для CLIENT, переведення
  * локального часу тенанта в UTC через Carbon.
  *
+ * Перевизначення майстра (staff_services, задача 1.2.1) уже діють: тривалість і ціна serviceSpec — як у цього
+ * майстра, а послуга, яку він не виконує, вікон не має.
+ *
  * Чого ще немає (задачі 1.2.x): винятків розкладу (1.2.2), періодів правил — береться лише дефолтний рядок
- * (1.2.3), перевизначень майстра staff_services, комбо з додатковими, «будь-якого майстра», ущільнення
- * і прапорця recommended, exclude_appointment_id для перенесення, кешу (1.2.4). Тобто зараз CLIENT отримує
- * всю сітку після фільтрів мінімального часу й горизонту — як з вимкненим ущільненням.
+ * (1.2.3), комбо з додатковими у виборі, «будь-якого майстра», ущільнення і прапорця recommended,
+ * exclude_appointment_id для перенесення, кешу (1.2.4). Тобто зараз CLIENT отримує всю сітку після фільтрів
+ * мінімального часу й горизонту — як з вимкненим ущільненням.
  *
  * Працює в транзакції тенанта (TenantDb::run або middleware tenant.*): усі дані — поточного тенанта під RLS.
  * Іншим модулям доступний через контракт Scheduling\Contracts\Availability (публічний запис, 1.1.6).
@@ -65,7 +68,8 @@ final class AvailabilityEngine implements Availability
         $timezone = $this->tenants->timezone($tenantId);
         $rules = BookingRule::query()->defaults()->first();
         $staff = $this->tenants->staffMember($query->staffId);
-        $service = $this->services->find($query->serviceId);
+        // Ціна й тривалість — як у цього майстра (перевизначення staff_services, арх. 6.1); не виконує — null.
+        $service = $this->services->forStaff($query->serviceId, $query->staffId);
         $isClient = $query->audience === Audience::Client;
 
         if ($timezone === null || $rules === null || $staff === null || ! $staff->isActive

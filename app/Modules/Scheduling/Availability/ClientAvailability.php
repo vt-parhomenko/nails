@@ -21,7 +21,8 @@ use LogicException;
  * Вікна для сторінки запису (аудиторія CLIENT, арх. 6.1, 7.5): дні з вікнами для календаря й вікна дня.
  *
  * Послуга — одна основна, на яку клієнт може записатися онлайн; майстер — вказаний або єдиний, що приймає онлайн-запис
- * (соло). Інакше — 422 з помилкою поля: календар не має мовчки показувати порожнечу через неправильний запит.
+ * (соло), і він цю послугу виконує (staff_services). Інакше — 422 з помилкою поля: календар не має мовчки показувати
+ * порожнечу через неправильний запит.
  * Рахує AvailabilityEngine у транзакції тенанта запиту (tenant.slug), без кешу (кеш — 1.2.4).
  */
 #[Scoped]
@@ -87,6 +88,10 @@ final readonly class ClientAvailability
         if ($staff === null) {
             throw ValidationException::withMessages(['staff' => __($staffId === null ? 'booking.staff_required' : 'booking.staff_unavailable')]);
         }
+
+        // Ціна й тривалість — як у цього майстра (staff_services); послугу, якої він не виконує, не пропонуємо.
+        $service = $this->services->forStaff($service->id, $staff->id)
+            ?? throw ValidationException::withMessages(['staff' => __('booking.staff_does_not_perform')]);
 
         return [$service, $staff];
     }

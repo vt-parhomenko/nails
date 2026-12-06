@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use ReflectionClass;
 use Symfony\Component\HttpKernel\Exception\HttpException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Помилки в openapi.json — як їх насправді віддає ProblemRenderer: application/problem+json зі схемою
@@ -77,7 +78,8 @@ final class ProblemResponses extends HttpExceptionToResponseExtension
             $type->isInstanceOf(ValidationException::class) => 422,
             $type->isInstanceOf(AuthenticationException::class) => 401,
             $type->isInstanceOf(AuthorizationException::class) => 403,
-            $type->isInstanceOf(ModelNotFoundException::class), $type->isInstanceOf(RecordsNotFoundException::class) => 404,
+            $type->isInstanceOf(ModelNotFoundException::class), $type->isInstanceOf(RecordsNotFoundException::class),
+            $type->isInstanceOf(NotFoundHttpException::class) => 404,
             default => $this->httpStatus($type),
         };
 

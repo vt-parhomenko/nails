@@ -13,6 +13,7 @@ use App\Modules\Tenants\Data\NewTenant;
 use App\Modules\Tenants\Enums\TenantMode;
 use App\Modules\Tenants\Exceptions\TenantAlreadyExists;
 use App\Modules\Tenants\Support\TenantSlug;
+use App\Platform\Audit\ActorKind;
 use App\Platform\Support\PhoneNumber;
 use App\Platform\Tenancy\OpsDb;
 use Illuminate\Database\Connection;
@@ -111,7 +112,7 @@ final class DemoSeedCommand extends OperatorCommand
                         catalogCode: $service['catalog'],
                         bufferAfterMin: $service['buffer_after'],
                         position: $position + 1,
-                    ));
+                    ), ActorKind::Ops, null);
                 }
 
                 return $created;

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Tenants;
 
+use App\Modules\Catalog\Events\ServicesChanged;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Modules\Tenants\Events\TenantProfileChanged;
 use App\Modules\Tenants\Listeners\PurgeTenantPages;
@@ -28,7 +29,9 @@ final class TenantsServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
-        // Подія — після коміту; слухач лише ставить purge у чергу (арх. 3.2, 11.3).
+        // Події — після коміту; слухач лише ставить purge у чергу (арх. 3.2, 11.3). Сторінки тенанта — тут, тож
+        // і послуги (подія модуля Catalog) чистить цей слухач.
         Event::listen(TenantProfileChanged::class, PurgeTenantPages::class);
+        Event::listen(ServicesChanged::class, PurgeTenantPages::class);
     }
 }

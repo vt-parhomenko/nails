@@ -40,6 +40,11 @@
   Гонки — `Tests\Support\Concurrency\ParallelRequests` (окремі процеси PHP; лише закомічені дані, реальний час).
 - Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена. SQL у журнал іде лише з плейсхолдерами
   (`mask_bindings_in_exception_messages`, `QueryException` у `SecretRedactor`), PostgreSQL не пише значень параметрів.
+- Послуги змінюються лише через Actions модуля Catalog (журнал, `calendar_version++`, подія `ServicesChanged` → purge), не через
+  модель `Service`. Ціна й тривалість послуги в конкретного майстра — `ServiceDirectory::forStaff()` (перевизначення `staff_services`,
+  `null` — не виконує), а не `find()`; `staff_services` зберігає лише відмінності від типового (арх. 4.3, 7.16).
+- Ідентифікатор у шляху API — `->where(['param' => RoutePatterns::UUID])` (UUID у нижньому регістрі; не-UUID до БД не доходить,
+  інакше 22P02 → 500). Довідникові списки (послуги, довідник) — без пагінації, решта списків — курсорні сторінки.
 - Адреси публічних сторінок тенанта — лише `Tenants\Support\TenantLinks` (з `PUBLIC_BASE_URL`); мітки `src` — `Booking\Enums\ReferralSource`.
   Purge HTML після змін — задача `Platform\EdgeCache\PurgeEdgeCache`, яку ставить синхронний слухач доменної події (зразок —
   `TenantProfileChanged` → `PurgeTenantPages`); без `CLOUDFLARE_*` purge лише пишеться в журнал.

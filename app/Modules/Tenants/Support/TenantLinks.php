@@ -7,7 +7,7 @@ use App\Modules\Booking\Enums\ReferralSource;
 /**
  * Публічні адреси сторінок тенанта на хості example.ua (арх. 7.2, 11.3): база — PUBLIC_BASE_URL
  * (config('app.public_url')), далі slug. Єдине місце, звідки беруться посилання «Поділитись» (GET /tenant/share)
- * і перелік сторінок для purge після змін профілю.
+ * і переліки сторінок для purge після змін профілю й послуг.
  */
 final class TenantLinks
 {
@@ -37,6 +37,19 @@ final class TenantLinks
         $landing = self::landing($slug);
 
         return [$landing, $landing.'/book', $landing.'/tg', $landing.'/privacy'];
+    }
+
+    /**
+     * Сторінки, у HTML яких є послуги (bootstrap сторінки запису, блок послуг лендінгу, вхід Mini App) — purge після
+     * ServicesChanged (арх. 11.3).
+     *
+     * @return list<string>
+     */
+    public static function pagesWithServices(string $slug): array
+    {
+        $landing = self::landing($slug);
+
+        return [$landing, $landing.'/book', $landing.'/tg'];
     }
 
     private static function base(): string

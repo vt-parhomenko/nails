@@ -4,6 +4,7 @@ use App\Modules\Booking\Enums\AppointmentSource;
 use App\Modules\Booking\Enums\AppointmentStatus;
 use App\Modules\Booking\Enums\ReferralSource;
 use App\Modules\Booking\Models\Appointment;
+use App\Modules\Catalog\Enums\AliasSource;
 use App\Modules\Catalog\Enums\ServiceKind;
 use App\Modules\Catalog\Models\CatalogService;
 use App\Modules\Catalog\Models\Service;
@@ -352,6 +353,7 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [MembershipStatus::class, 'tenant_memberships', 'tenant_memberships_status_check'],
     [ServiceKind::class, 'services', 'services_kind_check'],
     [ServiceKind::class, 'appointment_items', 'appointment_items_kind_check'],
+    [AliasSource::class, 'service_aliases', 'service_aliases_source_check'],
     [IntervalKind::class, 'schedule_template_intervals', 'schedule_template_intervals_kind_check'],
     [ConfirmationMode::class, 'booking_rules', 'booking_rules_confirmation_mode_check'],
     [ConsentSource::class, 'client_consents', 'client_consents_source_check'],

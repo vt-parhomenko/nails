@@ -7,12 +7,14 @@ use App\Platform\Tenancy\Eloquent\BelongsToTenant;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Carbon;
 
 /**
  * Послуга тенанта (арх. 4.3): з довідника (catalog_service_id) або кастомна (NULL).
  * Назву, ціну й тривалість майстер задає сам; ціна — у копійках. buffer_*_min: NULL — з правил запису.
+ * Зміни — лише через Actions модуля (журнал, calendar_version, подія ServicesChanged); модель — для читання.
  *
  * @property string $id
  * @property string $tenant_id
@@ -77,5 +79,33 @@ final class Service extends Model
     public function catalogCategory(): BelongsTo
     {
         return $this->belongsTo(CatalogCategory::class);
+    }
+
+    /**
+     * Складові комбо в порядку position.
+     *
+     * @return HasMany<ServiceComboItem, $this>
+     */
+    public function comboItems(): HasMany
+    {
+        return $this->hasMany(ServiceComboItem::class, 'combo_service_id')->orderBy('position')->orderBy('item_service_id');
+    }
+
+    /**
+     * Додаткові послуги, які можна обрати до цієї, у порядку position.
+     *
+     * @return HasMany<ServiceAddon, $this>
+     */
+    public function addons(): HasMany
+    {
+        return $this->hasMany(ServiceAddon::class, 'service_id')->orderBy('position')->orderBy('addon_service_id');
+    }
+
+    /**
+     * @return HasMany<ServiceAlias, $this>
+     */
+    public function aliases(): HasMany
+    {
+        return $this->hasMany(ServiceAlias::class, 'service_id')->orderBy('alias_normalized');
     }
 }

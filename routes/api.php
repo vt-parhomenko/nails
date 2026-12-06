@@ -2,6 +2,9 @@
 
 use App\Modules\Booking\Http\Controllers\AppointmentController;
 use App\Modules\Booking\Http\Controllers\PublicBookingController;
+use App\Modules\Catalog\Http\Controllers\CatalogController;
+use App\Modules\Catalog\Http\Controllers\ServiceController;
+use App\Modules\Catalog\Http\Controllers\StaffServiceController;
 use App\Modules\Clients\Http\Controllers\PublicConsentController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
@@ -10,6 +13,7 @@ use App\Modules\Scheduling\Http\Controllers\CalendarController;
 use App\Modules\Scheduling\Http\Controllers\PublicAvailabilityController;
 use App\Modules\Tenants\Http\Controllers\TenantController;
 use App\Platform\Http\RateLimits;
+use App\Platform\Http\RoutePatterns;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -22,7 +26,8 @@ use Illuminate\Support\Facades\Route;
  * - tenant.token — тенант із токена, активне членство й транзакція тенанта на весь запит (арх. 5.5);
  * - idempotent:{scope} — на створенні даних з арх. 7.8 (запис майстром, відповідь у розмові, план агента);
  *   перелік закріплено тестом tests/Feature/Api/RouteConventionsTest.php;
- * - if.match — на PATCH: If-Match з версією ресурсу, інакше 428; розбіжність — 412 (арх. 7.1).
+ * - if.match — на PATCH: If-Match з версією ресурсу, інакше 428; розбіжність — 412 (арх. 7.1);
+ * - ідентифікатори в шляху — UUID у нижньому регістрі, як їх віддає API (RoutePatterns::UUID); інше — 404.
  *
  * /api/public/v1/{slug} — публічний API сторінки запису (хост example.ua, арх. 7.5), без автентифікації й cookies:
  * - tenant.slug — тенант за slug (tenant_id_by_slug()), транзакція тенанта на весь запит; невідомий slug — 404;
@@ -49,6 +54,24 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::get('tenant', [TenantController::class, 'show'])->name('tenant.show');
             Route::patch('tenant', [TenantController::class, 'update'])->middleware('if.match')->name('tenant.update');
             Route::get('tenant/share', [TenantController::class, 'share'])->name('tenant.share');
+
+            Route::get('catalog/services', CatalogController::class)->name('catalog.services');
+
+            Route::get('services', [ServiceController::class, 'index'])->name('services.index');
+            Route::post('services', [ServiceController::class, 'store'])->name('services.store');
+            Route::prefix('services/{service}')->where(['service' => RoutePatterns::UUID])->name('services.')->group(function () {
+                Route::get('/', [ServiceController::class, 'show'])->name('show');
+                Route::patch('/', [ServiceController::class, 'update'])->middleware('if.match')->name('update');
+                Route::delete('/', [ServiceController::class, 'destroy'])->name('destroy');
+                Route::put('combo-items', [ServiceController::class, 'comboItems'])->name('combo-items');
+                Route::put('addons', [ServiceController::class, 'addons'])->name('addons');
+                Route::put('aliases', [ServiceController::class, 'aliases'])->name('aliases');
+            });
+
+            Route::prefix('staff/{staff}')->where(['staff' => RoutePatterns::UUID])->name('staff.')->group(function () {
+                Route::get('services', [StaffServiceController::class, 'index'])->name('services.index');
+                Route::put('services', [StaffServiceController::class, 'update'])->name('services.update');
+            });
         });
     });
 });

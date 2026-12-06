@@ -27,7 +27,8 @@ use LogicException;
  * Запис клієнта зі сторінки запису (POST /api/public/v1/{slug}/bookings, арх. 6.5, 7.5, 11.4).
  *
  * Ідемпотентність (крок 1) і Turnstile (крок 2) вже пройдено до виклику (middleware idempotent, контролер). Далі:
- * - послуга (одна основна, доступна онлайн) і майстер (вказаний або єдиний, що приймає онлайн-запис) — інакше 422;
+ * - послуга (одна основна, доступна онлайн) і майстер (вказаний або єдиний, що приймає онлайн-запис), який цю послугу
+ *   виконує (staff_services) — інакше 422;
  * - згода: клієнт погодився з поточною версією тексту (consent.document_version) — інакше 422;
  * - клієнт за телефоном (знайти або створити, арх. 4.5); у чорному списку — ClientBlocked (422 contact_master),
  *   а спроба пишеться в action_log через pgsql_audit і переживає відкат транзакції запиту;
@@ -66,6 +67,10 @@ final readonly class CreatePublicBooking
         if ($staff === null) {
             throw ValidationException::withMessages(['staff_id' => __($data->staffId === null ? 'booking.staff_required' : 'booking.staff_unavailable')]);
         }
+
+        // Послуга так, як її виконує цей майстер (ціна й тривалість — staff_services); не виконує — 422.
+        $service = $this->services->forStaff($service->id, $staff->id)
+            ?? throw ValidationException::withMessages(['staff_id' => __('booking.staff_does_not_perform')]);
 
         $consent = $this->consents->currentForBooking($tenantId);
 

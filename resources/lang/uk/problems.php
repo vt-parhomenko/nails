@@ -34,6 +34,7 @@ return [
     'idempotency_key_reuse' => 'Цей ключ Idempotency-Key уже використано з іншим запитом.',
     'version_mismatch' => 'Дані вже змінилися. Оновіть екран і спробуйте ще раз.',
     'precondition_required' => 'Потрібна версія ресурсу.',
+    'service_in_use' => 'Послуга входить до комбо.',
 
     // Тексти detail (не коди).
     'details' => [
