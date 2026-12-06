@@ -86,6 +86,13 @@
 - Адреси публічних сторінок тенанта — лише `Tenants\Support\TenantLinks` (з `PUBLIC_BASE_URL`); мітки `src` — `Booking\Enums\ReferralSource`.
   Purge HTML після змін — задача `Platform\EdgeCache\PurgeEdgeCache`, яку ставить синхронний слухач доменної події (зразок —
   `TenantProfileChanged` → `PurgeTenantPages`); без `CLOUDFLARE_*` purge лише пишеться в журнал.
+- Realtime (арх. 7.7, `docs/spike-1.1.S1.md`): хаб — Mercure **1.x** у FrankenPHP (токени RFC 9068 `typ: at+jwt` з
+  `authorization_details`, підписка `match=`/`match_urlpattern=`, а не 0.x `mercure.subscribe`/`topic=`). Подію публікує лише задача
+  `Platform\Realtime\PublishRealtimeUpdate`, яку ставить синхронний слухач доменної події (зразок — `Booking\Listeners\PublishCalendarChanged`);
+  топіки — лише `RealtimeTopics` (усі з тенантом, усі приватні), токени — лише `MercureTokens`. Нова подія — тип і дані в арх. 7.7;
+  у дані не кладіть нічого, що не можна показати кожному, хто має право хоча б на один із топіків (альтернативні топіки). Права токена
+  підписника — `Identity\Actions\IssueRealtimeToken` за `Member::staffScope()`. Директиви хаба — `MercureHub::directives()` (Octane бере їх
+  з `octane.mercure`); `MercureIsolationTest` запускає справжній хаб з бінарника FrankenPHP, тож Pest — лише в контейнері.
 - Публічні сторінки — `routes/public.php` (група `public`: без сесії, cookies і CSRF; HTML кешується на edge, тож нічого персонального).
   Дані іншого модуля для сторінки — через контракти (`BookingPageQuery`). Bootstrap-JSON острівця і `resources/js/booking/bootstrap.ts`
   змінюються разом.

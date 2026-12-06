@@ -12,6 +12,7 @@ use App\Modules\Clients\Http\Controllers\ClientMergeController;
 use App\Modules\Clients\Http\Controllers\PublicConsentController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
+use App\Modules\Identity\Http\Controllers\RealtimeTokenController;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Scheduling\Http\Controllers\BookingRulesController;
 use App\Modules\Scheduling\Http\Controllers\BookingRulesPeriodController;
@@ -60,6 +61,8 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
 
         Route::middleware('tenant.token')->group(function () {
             Route::get('me', MeController::class)->name('me');
+            // JWT підписника Mercure на 1 год лише з дозволеними топіками (арх. 7.3, 7.7).
+            Route::post('realtime/token', RealtimeTokenController::class)->name('realtime.token');
             Route::get('appointments', [AppointmentController::class, 'index'])->name('appointments.index');
             Route::post('appointments', [AppointmentController::class, 'store'])->middleware('idempotent:staff_appointment')->name('appointments.store');
             Route::prefix('appointments/{appointment}')->where(['appointment' => RoutePatterns::UUID])->name('appointments.')->group(function () {

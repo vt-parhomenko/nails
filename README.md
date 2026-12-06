@@ -73,7 +73,7 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 
 ## API майстра
 
-`/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.12, 7.15–7.19): `POST auth/token`, `POST auth/logout`, `GET me`, `GET appointments`,
+`/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.7, 7.12, 7.15–7.19): `POST auth/token`, `POST auth/logout`, `GET me`, `POST realtime/token` (підписка на події, розділ «Realtime»), `GET appointments`,
 `GET|PATCH appointments/{id}`, `POST appointments` (запис майстром: будь-який час, поза графіком — з `outside_hours: true`),
 `POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника), `GET|PATCH tenant` (профіль і публічні контакти), `GET tenant/share` (посилання для «Поділитись»),
 `GET catalog/services` (стандартний довідник), `GET|POST services`, `GET|PATCH|DELETE services/{id}`,
@@ -158,6 +158,29 @@ curl -s -X POST -H 'Accept: application/json' -H 'Content-Type: application/json
 інакше 426 `app_update_required`). PATCH вимагає `If-Match: <version>` (middleware `if.match`): без нього — 428
 `precondition_required`, з чужою версією — 412 `version_mismatch`. Ліміти арх. 7.10 — `App\Platform\Http\RateLimits`
 і `config/api.php`: 300 запитів за хвилину на токен майстра, 3 створені записи за годину на телефон клієнта тощо (арх. 7.14).
+
+## Realtime
+
+Події в застосунок (арх. 7.7; спайк 1.1.S1 — [`docs/spike-1.1.S1.md`](docs/spike-1.1.S1.md)) йдуть через хаб Mercure 1.x, вбудований
+у FrankenPHP: `/.well-known/mercure` на тому самому порту, що й застосунок. Хаб вмикається, коли задано обидва ключі
+(`MERCURE_PUBLISHER_JWT_KEY`, `MERCURE_SUBSCRIBER_JWT_KEY`; у dev — `deploy/env/dev.env`, на сервері — `env/app.env` для `app` і `horizon`):
+директиви збирає `App\Platform\Realtime\MercureHub` з `config/realtime.php`, Octane вставляє їх у `deploy/Caddyfile`.
+
+- `POST /api/v1/realtime/token` → JWT підписника на 1 год (RFC 9068) лише з дозволеними топіками: свій `…/rt/t/{tenant}/u/{user}` і майстри
+  (власнику — усі, майстру студії — свій `…/s/{staff}`), а також готовий `subscribe_url`.
+- Подія `calendar.changed {from, to}` приходить у топіки майстрів після коміту будь-якої зміни запису чи розкладу. Публікує задача
+  `PublishRealtimeUpdate` (черга `notifications`, Horizon) HTTP POST на `MERCURE_URL` (`http://app:8080/.well-known/mercure`) з JWT видавця;
+  без `MERCURE_URL` — лише запис у журнал.
+- Історії немає, SSE не є джерелом істини: після перепідключення застосунок перечитує екран через REST.
+
+```sh
+curl -s -X POST -H 'Accept: application/json' -H 'Authorization: Bearer <token>' http://localhost:8080/api/v1/realtime/token
+curl -N -H 'Authorization: Bearer <jwt з відповіді>' '<subscribe_url з відповіді>'   # heartbeat «:» кожні 25 с
+# у другому терміналі — будь-яка зміна запису чи розкладу через API → event: calendar.changed
+```
+
+Ізоляцію топіків перевіряє `tests/Feature/Realtime/MercureIsolationTest.php` на справжньому хабі: тест сам запускає бінарник FrankenPHP
+(є в образах `dev` і `ci`) на випадковому порту, тож тести треба запускати в контейнері.
 
 ## Публічний API
 
@@ -272,6 +295,8 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Modules/Catalog/` | Довідник і послуги (арх. 7.16): Actions `CreateService`, `UpdateService`, `DeleteService`, `Set{ComboItems,ServiceAddons,ServiceAliases,StaffServices}`, читання `Support/ServiceViews`, `ServiceDirectory::forStaff()` (serviceSpec майстра), подія `ServicesChanged` |
 | `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
 | `app/Platform/EdgeCache/` | Purge HTML публічних сторінок за URL: `CloudflareEdgeCache` / `NullEdgeCache`, задача `PurgeEdgeCache` |
+| `app/Platform/Realtime/`, `config/realtime.php` | Realtime (арх. 7.7): токени Mercure (`MercureTokens`), топіки, `MercurePublisher` / `NullRealtimePublisher`, задача `PublishRealtimeUpdate`, директиви хаба (`MercureHub`); слухачі `calendar.changed` — `Booking\Listeners`, `Scheduling\Listeners` |
+| `docs/` | Висновки спайків сервера (`spike-1.1.S1.md` — Mercure) |
 | `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`); `Turnstile/TurnstileVerifier` — siteverify |
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
 | `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |
