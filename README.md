@@ -21,8 +21,10 @@ docker compose -f compose.yaml -f compose.dev.yaml up
 ```
 
 - Перший старт збирає образ `nails-server-dev:local` (stage `dev`) і образ PostgreSQL з pgBackRest.
-  Одноразовий сервіс `setup` ставить залежності Composer і npm у робочу копію, створює `.env`
-  з `APP_KEY`, проганяє міграції в робочу БД `nails` і тестову `nails_test`.
+  Одноразовий сервіс `setup` ставить залежності Composer і npm у робочу копію, збирає фронтенд у `public/build`,
+  якщо збірки ще немає (без неї `/{slug}/book` падає на manifest Vite), створює `.env`
+  з `APP_KEY`, проганяє міграції в робочу БД `nails` і тестову `nails_test`. Після змін острівця збірку
+  оновлюють вручну (розділ «Сторінка запису»).
 - Застосунок: <http://localhost:8080>, liveness: <http://localhost:8080/up>,
   Horizon: <http://localhost:8080/horizon> (лише в `APP_ENV=local`).
 - PostgreSQL для IDE: `127.0.0.1:5432` (`DB_FORWARD_PORT` змінює порт хоста). Ролі такі самі, як на сервері (арх. 5.1):

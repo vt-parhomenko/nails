@@ -40,3 +40,12 @@ it('starts PostgreSQL without logging bind parameter values', function (string $
         ->toContain('log_parameter_max_length=0')
         ->toContain('log_parameter_max_length_on_error=0');
 })->with(['compose.yaml', 'compose.dev.yaml', 'compose.ci.yaml']);
+
+it('builds the frontend in the dev setup when a fresh clone has no Vite manifest', function () {
+    // Без public/build/manifest.json сторінка /{slug}/book падає на @vite (resources/views/public/book.blade.php).
+    $setup = composeService('compose.dev.yaml', 'setup');
+
+    expect($setup)->toContain('[ -f public/build/manifest.json ] || npm run build')
+        // Збірка — після npm ci, до старту app (він чекає на успіх setup).
+        ->and(strpos($setup, 'npm run build'))->toBeGreaterThan(strpos($setup, 'npm ci'));
+});

@@ -3,8 +3,9 @@
 #
 #   docker compose -f compose.yaml -f compose.dev.yaml up
 #
-# Перший старт: сервіс setup ставить залежності Composer і npm у робочу копію,
-# створює .env з APP_KEY і проганяє міграції під nails_migrator (робоча БД nails і тестова nails_test).
+# Перший старт: сервіс setup ставить залежності Composer і npm у робочу копію, збирає фронтенд у public/build
+# (якщо збірки ще немає), створює .env з APP_KEY і проганяє міграції під nails_migrator (робоча БД nails
+# і тестова nails_test). Після змін острівця збірку оновлює npm run build (або --profile frontend).
 # Ролі БД створює docker/postgres/initdb/01-roles.sql; тестові БД — test/postgres-initdb/10-test-dbs.sql.
 # Застосунок: http://localhost:8080 (APP_PORT), PostgreSQL: 127.0.0.1:5432 (DB_FORWARD_PORT).
 # Додатково: --profile frontend (Vite dev server), --profile tunnel (quick-тунель cloudflared).
@@ -35,6 +36,7 @@ services:
         set -e
         composer install --no-progress
         [ -d node_modules ] || npm ci --no-audit --no-fund
+        [ -f public/build/manifest.json ] || npm run build
         if [ ! -f .env ]; then cp .env.example .env && php artisan key:generate --no-interaction; fi
         php artisan optimize:clear
         php artisan migrate --force --database=pgsql_migrator
