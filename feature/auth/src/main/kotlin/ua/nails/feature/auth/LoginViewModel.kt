@@ -21,7 +21,13 @@ data class LoginUiState(
     val code: String = "",
     val isSubmitting: Boolean = false,
     val phoneInvalid: Boolean = false,
+    /** The typed code is not 6 digits (checked before calling the server). */
     val codeInvalid: Boolean = false,
+    /**
+     * The server rejected a well-formed code (422 `login_code_invalid` names the `code` field): the field is
+     * marked, but its text must not say "6 digits" — the form error tells what is wrong.
+     */
+    val codeRejected: Boolean = false,
     val error: LoginError? = null,
 )
 
@@ -46,11 +52,15 @@ class LoginViewModel @Inject constructor(
     val state: StateFlow<LoginUiState> = _state.asStateFlow()
 
     fun onPhoneChange(input: String) {
-        _state.update { it.copy(phoneDigits = UaPhone.nationalDigits(input), phoneInvalid = false, error = null) }
+        _state.update {
+            it.copy(phoneDigits = UaPhone.nationalDigits(input), phoneInvalid = false, codeRejected = false, error = null)
+        }
     }
 
     fun onCodeChange(input: String) {
-        _state.update { it.copy(code = input.filter(Char::isDigit).take(CODE_LENGTH), codeInvalid = false, error = null) }
+        _state.update {
+            it.copy(code = input.filter(Char::isDigit).take(CODE_LENGTH), codeInvalid = false, codeRejected = false, error = null)
+        }
     }
 
     fun submit() {
@@ -77,7 +87,7 @@ class LoginViewModel @Inject constructor(
         return copy(
             isSubmitting = false,
             phoneInvalid = "phone" in fields,
-            codeInvalid = "code" in fields,
+            codeRejected = "code" in fields,
             error = when (error) {
                 is ApiError.Unauthorized -> LoginError.InvalidCredentials
                 is ApiError.Http -> when {

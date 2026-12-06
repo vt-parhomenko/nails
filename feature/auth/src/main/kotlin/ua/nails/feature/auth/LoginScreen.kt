@@ -101,7 +101,7 @@ fun LoginScreen(
                         .testTag(TAG_CODE)
                         .semantics { contentType = ContentType.SmsOtpCode },
                     label = { Text(stringResource(R.string.login_code_label)) },
-                    isError = state.codeInvalid,
+                    isError = state.codeInvalid || state.codeRejected,
                     supportingText = {
                         Text(
                             stringResource(

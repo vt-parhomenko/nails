@@ -45,6 +45,30 @@ class LoginScreenTest {
     }
 
     @Test
+    fun rejectedCodeKeepsTheHintInsteadOfTheLengthError() {
+        // On a device the wrong 6-digit code showed "Код має містити 6 цифр" under the field.
+        compose.setContent {
+            NailsTheme {
+                LoginScreen(
+                    state = LoginUiState(
+                        phoneDigits = "501234567",
+                        code = "000000",
+                        codeRejected = true,
+                        error = LoginError.InvalidCredentials,
+                    ),
+                    onPhoneChange = {},
+                    onCodeChange = {},
+                    onSubmit = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("Неправильний номер або код. Перевірте й спробуйте ще раз.").assertExists()
+        compose.onNodeWithText("6 цифр із SMS або від оператора").assertExists()
+        compose.onNodeWithText("Код має містити 6 цифр").assertDoesNotExist()
+    }
+
+    @Test
     fun formIsDisabledWhileSubmitting() {
         compose.setContent {
             NailsTheme {

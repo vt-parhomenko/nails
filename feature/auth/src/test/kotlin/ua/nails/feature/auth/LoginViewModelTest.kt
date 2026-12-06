@@ -81,11 +81,15 @@ class LoginViewModelTest {
             assertEquals(error.toString(), expected, viewModel.state.value.error)
             assertFalse(viewModel.state.value.isSubmitting)
         }
-        // The 422 case marked the code field.
+        // The 422 case marked the code field as rejected, not as "not 6 digits" (it has 6 digits).
         sessions.next = CompletableDeferred(ApiResult.Failure(cases.first().first))
         viewModel.submit()
-        assertTrue(viewModel.state.value.codeInvalid)
+        assertTrue(viewModel.state.value.codeRejected)
+        assertFalse(viewModel.state.value.codeInvalid)
         assertFalse(viewModel.state.value.phoneInvalid)
+        // Editing the code or the phone clears the mark.
+        viewModel.onCodeChange("654321")
+        assertFalse(viewModel.state.value.codeRejected)
     }
 
     @Test
