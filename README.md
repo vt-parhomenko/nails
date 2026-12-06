@@ -88,6 +88,10 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `deploy/test/postgres-initdb/` | Лише dev і CI: тестові БД `nails_test` і шаблон `nails_test_template` |
 | `app/Platform/Tenancy/` | Ядро тенантності (арх. 5.4): `TenantContext`, `TenantDb`, middleware `tenant.*`, `RunAsTenant`, RLS-макроси, запобіжник |
 | `tests/Feature/Tenancy/` | Тести ізоляції арх. 5.7 п. 1–6 на тестових таблицях `rls_probe_*` (`tests/database/migrations`) |
+| `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking` — моделі й перелічення схеми зрізу |
+| `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
+| `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
+| `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
 | `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |
 | `deploy/compose.dev.yaml` | Dev-оверлей: bind mount, `setup`, знижені ліміти, `vite`, `tunnel` |
 | `deploy/compose.ci.yaml` | Сервіси для джобу `tests` |

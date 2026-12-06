@@ -37,7 +37,41 @@ it('checks the tenant tables built by the migration macros', function () {
         "select relname from pg_class where relnamespace = 'public'::regnamespace and relrowsecurity and relforcerowsecurity"
     ))->pluck('relname')->sort()->values()->all();
 
-    expect($tables)->toBe(['rls_probe_comments', 'rls_probe_events', 'rls_probe_notes']);
+    expect($tables)->toBe([
+        'action_log', 'appointment_events', 'appointment_items', 'appointments', 'booking_rules', 'client_consents',
+        'clients', 'idempotency_keys', 'rls_probe_comments', 'rls_probe_events', 'rls_probe_notes',
+        'schedule_template_intervals', 'schedule_templates', 'services', 'staff', 'tenants',
+    ]);
+});
+
+it('keeps every global table of the allowlist in the schema', function () {
+    $tables = collect(Probe::migrator()->select(
+        "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'"
+    ))->pluck('relname')->all();
+
+    expect(array_diff(RlsCatalog::GLOBAL_TABLES, $tables))->toBe([])
+        ->and(array_diff(RlsCatalog::GLOBAL_TABLES_WITH_TENANT_ID, RlsCatalog::GLOBAL_TABLES))->toBe([]);
+});
+
+it('fails on a global table with tenant_id or row level security unless it is explicitly allowed', function () {
+    $violations = catalogViolationsWith(function (Connection $db) {
+        $db->statement('alter table catalog_services add column tenant_id uuid');
+        $db->statement('alter table consent_documents enable row level security');
+        $db->statement('alter table tenant_memberships add column extra text');
+    });
+
+    expect($violations)->toBe([
+        'catalog_services: global table must not have tenant_id',
+        'consent_documents: global table must not have row level security',
+    ]);
+});
+
+it('fails on a non-composite foreign key from a global table to a tenant table', function () {
+    $violations = catalogViolationsWith(function (Connection $db) {
+        $db->statement('alter table tenant_memberships add constraint rls_bad_global_fk foreign key (staff_id) references staff (id)');
+    });
+
+    expect($violations)->toBe(['tenant_memberships: foreign key rls_bad_global_fk to tenant table staff must include tenant_id']);
 });
 
 it('fails on a tenant table without row level security', function () {

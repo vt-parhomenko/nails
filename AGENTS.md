@@ -7,6 +7,12 @@
 - Версії лише точні: Composer і npm без діапазонів, образи за digest, дії CI за SHA.
 - Тенантні дані — лише через `App\Platform\Tenancy\TenantDb` (або middleware `tenant.*` і `TenantJob`); рантайм працює під `nails_app`
   з RLS. Нова таблиця — макросами `tenantId()`/`tenantForeign()`/`tenantRls()` і має пройти `RlsCatalogTest` (арх. 5.4, 5.7).
+- Глобальна таблиця (без RLS) — лише свідомо: додати в allowlist `tests/Support/Tenancy/RlsCatalog.php`; `tenant_id` у глобальній
+  таблиці дозволено тільки `tenant_memberships` і `personal_access_tokens` (арх. 4.12).
+- Модуль не чіпає моделей іншого модуля (`tests/Arch/ModulesTest.php`); переліки значень — PHP-enum у `Modules/*/Enums`,
+  і кожен звірено з CHECK-обмеженням колонки (`SliceSchemaTest`). Поліморфні зв'язки — лише через аліаси morph map.
+- Токени — лише `User::createTenantToken()` (тенант і строк дії обов'язкові); jsonb-об'єкти — каст `JsonObject`, text[] — `PostgresTextArray`.
 - Feature-тести не використовують `RefreshDatabase`/`DatabaseTransactions`: стан БД дає `Tests\Support\RefreshTestDatabase`.
+- Фікстури схеми для тестів — `Tests\Support\Schema\Seed` (пише через `pgsql_migrator`, перевірки йдуть під `nails_app`).
 - Перед комітом: `composer lint`, `composer analyse`, Pest (Unit, Feature, Arch) — у CI-образі або в dev-контейнері `app`.
 - Повідомлення комітів — лише опис зміни, без трейлерів і підписів.

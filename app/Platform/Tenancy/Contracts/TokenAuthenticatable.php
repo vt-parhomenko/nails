@@ -3,8 +3,8 @@
 namespace App\Platform\Tenancy\Contracts;
 
 /**
- * Користувач, автентифікований токеном доступу. Модель користувача (задачі 1.1.3, 1.1.8) реалізує
- * цей інтерфейс через трейт Sanctum HasApiTokens, а сам токен — TenantScopedToken.
+ * Користувач, автентифікований токеном доступу. Модель користувача (App\Modules\Identity\Models\User)
+ * реалізує цей інтерфейс через трейт Sanctum HasApiTokens, а сам токен — TenantScopedToken.
  */
 interface TokenAuthenticatable
 {

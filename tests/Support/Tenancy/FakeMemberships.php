@@ -7,7 +7,7 @@ use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
  * Членства: [user_id => [tenant_id => membership_id]]. Запам'ятовує, який тенант стояв у сесії БД
- * під час перевірки (вона має йти вже в транзакції тенанта, бо tenant_memberships під RLS).
+ * під час перевірки (вона має йти вже в транзакції тенанта, де й решта запиту).
  */
 final class FakeMemberships implements MembershipResolver
 {

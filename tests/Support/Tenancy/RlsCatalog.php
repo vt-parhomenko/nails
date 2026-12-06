@@ -10,6 +10,8 @@ use Illuminate\Database\Connection;
  * - Кожна таблиця схеми public або є в allowlist глобальних, або має tenant_id uuid NOT NULL,
  *   relrowsecurity, relforcerowsecurity і політику tenant_isolation (FOR ALL TO nails_app,
  *   USING і WITH CHECK через app_tenant_id()); інших дозвільних (permissive) політик немає.
+ * - Глобальна таблиця не має RLS і tenant_id; tenant_id дозволено лише окремому переліку
+ *   GLOBAL_TABLES_WITH_TENANT_ID (членства й токени, арх. 4.1).
  * - Власник кожної таблиці — nails_migrator (інакше не діють права за замовчуванням з 01-roles.sql).
  * - Кожен FK на тенантну таблицю складений із tenant_id.
  * - Кожна SECURITY DEFINER-функція має search_path у proconfig, належить nails_migrator
@@ -23,8 +25,26 @@ final class RlsCatalog
     public const array GLOBAL_TABLES = [
         'migrations',
         'failed_jobs',
+        // Ідентичність і доступ: потрібні до визначення тенанта (арх. 4.1, 5.5).
+        'users',
+        'tenant_memberships',
+        'personal_access_tokens',
+        // Спільні довідники й шаблони: nails_app лише читає (catalog_*) або лише додає (consent_documents).
+        'catalog_categories',
+        'catalog_services',
+        'consent_documents',
         // Лише в тестових БД: зразок глобального довідника (tests/database/migrations).
         'rls_probe_dictionary',
+    ];
+
+    /**
+     * Глобальні таблиці, яким tenant_id дозволено: членства й токени шукаються до визначення тенанта
+     * (вхід, auth:sanctum), тож RLS на них немає, а запити завжди фільтрують за user_id або id токена.
+     * FK з них на тенантні таблиці однаково мають бути складеними.
+     */
+    public const array GLOBAL_TABLES_WITH_TENANT_ID = [
+        'tenant_memberships',
+        'personal_access_tokens',
     ];
 
     /** Тенантні таблиці, ключ яких — сам id (арх. 5.2). */
@@ -62,8 +82,12 @@ final class RlsCatalog
             }
 
             if (in_array($table->name, self::GLOBAL_TABLES, true)) {
-                if ($table->has_tenant_id) {
+                if ($table->has_tenant_id && ! in_array($table->name, self::GLOBAL_TABLES_WITH_TENANT_ID, true)) {
                     $violations[] = "{$table->name}: global table must not have tenant_id";
+                }
+
+                if ($table->rls) {
+                    $violations[] = "{$table->name}: global table must not have row level security";
                 }
 
                 continue;

@@ -5,7 +5,7 @@ namespace Tests\Support\Tenancy;
 use App\Platform\Tenancy\Contracts\TenantScopedToken;
 
 /**
- * Токен із tenant_id — замінник моделі PAT Sanctum (з'явиться в 1.1.3/1.1.8).
+ * Токен із tenant_id — легкий замінник моделі PAT (App\Modules\Identity\Models\PersonalAccessToken) для тестів middleware.
  */
 final readonly class FakeToken implements TenantScopedToken
 {

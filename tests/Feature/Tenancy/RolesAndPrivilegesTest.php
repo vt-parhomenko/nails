@@ -2,6 +2,7 @@
 
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\Schema\Seed;
 use Tests\Support\Tenancy\Probe;
 
 /*
@@ -111,3 +112,48 @@ it('grants functions to nobody by default, app_tenant_id only to the runtime rol
     expect([$probe->app, $probe->ops])->toBe([false, false])
         ->and([$tenantFn->app, $tenantFn->ops, $tenantFn->public])->toBe([true, true, false]);
 });
+
+/*
+ * Те саме на справжніх таблицях схеми (задача 1.1.3).
+ */
+
+it('lets nails_app only read the global service catalog', function () {
+    $catalog = Seed::catalog();
+
+    expect(DB::connection('pgsql')->table('catalog_services')->where('id', $catalog['service'])->count())->toBe(1)
+        ->and(DB::connection('pgsql')->table('catalog_categories')->where('id', $catalog['category'])->count())->toBe(1)
+        ->and(sqlStateAsApp("insert into catalog_categories (code, name_uk) values ('hacked', 'x')"))->toBe('42501')
+        ->and(sqlStateAsApp("insert into catalog_services (category_id, code, name_uk, default_kind) values ('{$catalog['category']}', 'hacked', 'x', 'main')"))->toBe('42501')
+        ->and(sqlStateAsApp("update catalog_services set name_uk = 'x'"))->toBe('42501')
+        ->and(sqlStateAsApp("update catalog_categories set name_uk = 'x'"))->toBe('42501')
+        ->and(sqlStateAsApp('delete from catalog_services'))->toBe('42501')
+        ->and(sqlStateAsApp('delete from catalog_categories'))->toBe('42501');
+});
+
+it('lets nails_ops seed the catalog but never delete from it', function () {
+    $privileges = Probe::migrator()->selectOne(<<<'SQL'
+        select has_table_privilege('nails_ops', 'catalog_services', 'INSERT') as ins,
+               has_table_privilege('nails_ops', 'catalog_services', 'UPDATE') as upd,
+               has_table_privilege('nails_ops', 'catalog_services', 'DELETE') as del,
+               has_table_privilege('nails_ops', 'catalog_categories', 'DELETE') as del_categories
+        SQL);
+
+    expect([$privileges->ins, $privileges->upd, $privileges->del, $privileges->del_categories])->toBe([true, true, false, false]);
+});
+
+it('forbids nails_app to create or delete tenants', function () {
+    $tenant = Seed::tenant();
+
+    expect(sqlStateAsApp("insert into tenants (slug, name) values ('hacked', 'x')"))->toBe('42501')
+        ->and(sqlStateAsApp("delete from tenants where id = '{$tenant}'"))->toBe('42501')
+        ->and(Probe::migrator()->table('tenants')->where('id', $tenant)->count())->toBe(1);
+});
+
+it('keeps appointment_events, action_log and published consent texts append-only', function (string $table) {
+    expect(sqlStateAsApp("update {$table} set id = id"))->toBe('42501')
+        ->and(sqlStateAsApp("delete from {$table}"))->toBe('42501');
+})->with(['appointment_events', 'action_log', 'consent_documents']);
+
+it('forbids TRUNCATE of real tables to nails_app', function (string $table) {
+    expect(sqlStateAsApp("truncate {$table}"))->toBe('42501');
+})->with(['tenants', 'appointments', 'users', 'catalog_services']);

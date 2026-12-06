@@ -6,8 +6,8 @@ use App\Platform\Tenancy\Contracts\MembershipResolver;
 use Illuminate\Contracts\Auth\Authenticatable;
 
 /**
- * Заглушка за замовчуванням: доступу немає ні в кого (закрито, доки модуль Identity не зареєструє
- * справжню перевірку членства в задачах 1.1.3 і 1.1.8).
+ * Заглушка за замовчуванням: доступу немає ні в кого. Модуль Identity замінює її справжньою перевіркою
+ * (IdentityServiceProvider); заглушка лишається запобіжником, якщо модуль не зареєстровано.
  */
 final class DenyAllMemberships implements MembershipResolver
 {

@@ -20,7 +20,7 @@ trait ResolvesTenantFromToken
      */
     private function tenantFromToken(Request $request): array
     {
-        // Larastan виводить тип із конфігурації auth (App\Models\User, з'явиться в 1.1.3), тож явно звужуємо до контракту.
+        // Larastan виводить тип із конфігурації auth (App\Modules\Identity\Models\User), а тут потрібен будь-який Authenticatable.
         /** @var Authenticatable|null $user */
         $user = $request->user();
 
