@@ -4,6 +4,7 @@ namespace App\Modules\Catalog\Support;
 
 use App\Modules\Catalog\Contracts\ServiceDirectory;
 use App\Modules\Catalog\Data\ServiceDetails;
+use App\Modules\Catalog\Enums\ServiceKind;
 use App\Modules\Catalog\Models\Service;
 
 final class EloquentServiceDirectory implements ServiceDirectory
@@ -12,10 +13,25 @@ final class EloquentServiceDirectory implements ServiceDirectory
     {
         $service = Service::query()->find($serviceId);
 
-        if ($service === null) {
-            return null;
-        }
+        return $service === null ? null : self::details($service);
+    }
 
+    public function bookableByClients(): array
+    {
+        return array_values(Service::query()
+            ->where('is_active', true)
+            ->where('is_bookable_online', true)
+            ->where('kind', '!=', ServiceKind::Addon->value)
+            ->orderBy('position')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Service $service): ServiceDetails => self::details($service))
+            ->all());
+    }
+
+    private static function details(Service $service): ServiceDetails
+    {
         return new ServiceDetails(
             id: $service->id,
             kind: $service->kind,
@@ -26,6 +42,7 @@ final class EloquentServiceDirectory implements ServiceDirectory
             bufferAfterMin: $service->buffer_after_min,
             isActive: $service->is_active,
             isBookableOnline: $service->is_bookable_online,
+            priceIsFrom: $service->price_is_from,
         );
     }
 }

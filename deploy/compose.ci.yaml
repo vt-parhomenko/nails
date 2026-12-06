@@ -1,9 +1,13 @@
-# Оточення CI-джобу tests (арх. 14.6). Ті самі команди запускаються локально з кореня репозиторію:
+# Оточення CI-джобів tests, openapi і e2e-public (арх. 14.6). Ті самі команди запускаються локально з кореня репозиторію:
 #
 #   docker build -f docker/Dockerfile --target ci -t nails-server-ci:local .
 #   docker compose -f deploy/compose.ci.yaml run --rm ci \
 #     sh -c 'php artisan migrate --force --database=pgsql_migrator && vendor/bin/pest --parallel --testsuite=Unit,Feature'
 #   docker compose -f deploy/compose.ci.yaml down -v
+#
+#   # e2e-public: застосунок (web) на чистій БД з демо-тенантом і Playwright у мобільному viewport (e2e)
+#   docker compose -f deploy/compose.ci.yaml --profile e2e run --rm e2e
+#   docker compose -f deploy/compose.ci.yaml --profile e2e down -v
 #
 # CI_IMAGE — образ stage ci (у GitHub Actions: ghcr.io/<owner>/nails-server-ci:<sha>).
 #
@@ -13,32 +17,105 @@
 
 name: nails-ci
 
+x-ci-env: &ci-env
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: nails_test
+  DB_USERNAME: nails_app
+  DB_PASSWORD: nails_app
+  DB_MIGRATOR_USERNAME: nails_migrator
+  DB_MIGRATOR_PASSWORD: nails_migrator
+  DB_OPS_USERNAME: nails_ops
+  DB_OPS_PASSWORD: nails_ops
+  DB_TEST_ADMIN_USERNAME: nails
+  DB_TEST_ADMIN_PASSWORD: nails
+  REDIS_QUEUE_HOST: redis-queue
+  REDIS_CACHE_HOST: redis-cache
+
 services:
 
   ci:
     image: ${CI_IMAGE:-nails-server-ci:local}
     environment:
+      <<: *ci-env
       APP_ENV: testing
-      DB_CONNECTION: pgsql
-      DB_HOST: postgres
-      DB_PORT: "5432"
-      DB_DATABASE: nails_test
-      DB_USERNAME: nails_app
-      DB_PASSWORD: nails_app
-      DB_MIGRATOR_USERNAME: nails_migrator
-      DB_MIGRATOR_PASSWORD: nails_migrator
-      DB_OPS_USERNAME: nails_ops
-      DB_OPS_PASSWORD: nails_ops
-      DB_TEST_ADMIN_USERNAME: nails
-      DB_TEST_ADMIN_PASSWORD: nails
-      REDIS_QUEUE_HOST: redis-queue
-      REDIS_CACHE_HOST: redis-cache
     depends_on:
       postgres:
         condition: service_healthy
       redis-queue:
         condition: service_healthy
       redis-cache:
+        condition: service_healthy
+
+  # e2e-public (арх. 14.6, задача 1.1.7): застосунок з того самого образу ci в Octane на чистій БД nails_test з демо-тенантом
+  # (demo:seed, slug demo) і зібраним фронтендом. Turnstile — офіційні тестові ключі Cloudflare, як у dev: і віджет у
+  # браузері, і siteverify на сервері ходять у challenges.cloudflare.com, тож потрібен інтернет.
+  web:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    profiles: ["e2e"]
+    environment:
+      <<: *ci-env
+      # demo:seed не працює лише в production.
+      APP_ENV: staging
+      APP_DEBUG: "false"
+      # Ключ лише для CI (той самий, що в phpunit.xml).
+      APP_KEY: base64:CpBMjkZt4Xr3TThro70QYF01J7hLdnLb/Y4qDBTuz1M=
+      APP_URL: http://web:8080
+      PUBLIC_BASE_URL: http://web:8080
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+      OPS_OPERATOR: ci
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      TURNSTILE_ALLOW_TEST_KEYS: "true"
+    command:
+      - sh
+      - -c
+      - >-
+        php artisan migrate --force --database=pgsql_migrator
+        && php artisan demo:seed --owner-phone=+380501234567
+        && npm run build
+        && exec php artisan octane:frankenphp --host=0.0.0.0 --port=8080 --workers=1 --max-requests=500
+        --caddyfile=/app/deploy/Caddyfile --log-level=info
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 3s
+      timeout: 3s
+      start_period: 30s
+      retries: 40
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+
+  # Playwright з офіційного образу (Chromium тієї самої версії, що й @playwright/test у package-lock.json).
+  # Репозиторій монтується лише для читання: залежності npm ставляться в копію, а не в робочу копію розробника.
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+    profiles: ["e2e"]
+    init: true
+    ipc: host
+    environment:
+      CI: "true"
+      E2E_BASE_URL: http://web:8080
+      E2E_SLUG: demo
+    volumes:
+      - ..:/src:ro
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /tmp/e2e
+        && cd /src && cp -r package.json package-lock.json .npmrc playwright.config.ts tsconfig.json tests resources /tmp/e2e/
+        && cd /tmp/e2e && npm ci --no-audit --no-fund && npx playwright test
+    depends_on:
+      web:
         condition: service_healthy
 
   postgres:

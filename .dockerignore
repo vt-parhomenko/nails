@@ -26,3 +26,6 @@ bootstrap/cache/*.php
 build
 coverage
 *.log
+test-results
+playwright-report
+blob-report

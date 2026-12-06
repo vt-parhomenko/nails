@@ -62,7 +62,7 @@ final class TenantCreateCommand extends OperatorCommand
         $this->components->twoColumnDetail('schedule valid_from', $created->scheduleValidFrom);
         $this->newLine();
         $this->line(__('ops.tenant_create.next_steps', [
-            'url' => rtrim((string) config('app.url'), '/').'/'.$data->slug,
+            'url' => config()->string('app.public_url').'/'.$data->slug.'/book',
             'phone' => $data->ownerPhoneE164,
         ]));
 

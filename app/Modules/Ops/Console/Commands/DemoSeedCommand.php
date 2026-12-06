@@ -126,7 +126,7 @@ final class DemoSeedCommand extends OperatorCommand
         $this->components->twoColumnDetail('tenant_id', $created->tenantId);
         $this->components->twoColumnDetail('staff_id', $created->staffId);
         $this->line(__('ops.tenant_create.next_steps', [
-            'url' => rtrim((string) config('app.url'), '/').'/'.$slug,
+            'url' => config()->string('app.public_url').'/'.$slug.'/book',
             'phone' => $phone,
         ]));
 

@@ -19,6 +19,8 @@ final readonly class ServiceDetails
         public ?int $bufferAfterMin,
         public bool $isActive,
         public bool $isBookableOnline,
+        /** Ціна «від»: остаточна залежить від роботи (сторінка запису показує «від 500 ₴»). */
+        public bool $priceIsFrom = false,
     ) {}
 
     /**

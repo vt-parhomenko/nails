@@ -38,6 +38,19 @@ final class PhoneNumber
     }
 
     /**
+     * Номер для показу людям (публічні контакти майстра): «+380 67 123 4567». Те, що не розбирається як номер,
+     * повертається як є.
+     */
+    public static function formatInternational(string $phone): string
+    {
+        try {
+            return (new LibPhoneNumber($phone, 'UA'))->formatInternational();
+        } catch (Throwable) {
+            return $phone;
+        }
+    }
+
+    /**
      * Маска для журналів (арх. 14.5): код країни й останні 4 цифри, решта — зірочки: «+380*****4567».
      * Український мобільний у будь-якому записі спершу нормалізується; рядок, що не схожий на номер,
      * маскується повністю.

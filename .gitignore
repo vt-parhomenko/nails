@@ -41,3 +41,8 @@ _ide_helper.php
 /.cursor/
 /.codex
 /.nova
+
+# Playwright (E2E сторінки запису)
+/test-results
+/playwright-report
+/blob-report

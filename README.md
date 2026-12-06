@@ -106,6 +106,34 @@ curl -s -H 'Content-Type: application/json' -H 'Accept: application/json' -H "Id
   http://localhost:8080/api/public/v1/demo/bookings
 ```
 
+## Сторінка запису
+
+`/{slug}/book` (арх. 11.2–11.4, як реалізовано — 11.9): Blade (`resources/views/public/book.blade.php`) з bootstrap-JSON
+і острівець Preact (`resources/js/booking`, Tailwind 4 з темою `resources/css/public.css`). Публічні маршрути — `routes/public.php`
+(група `public`: без сесії, cookies і CSRF). У dev — демо-тенант з `demo:seed`: <http://localhost:8080/demo/book>.
+
+```sh
+dc run --rm --no-deps app npm run build     # зібрати фронтенд у public/build (або --profile frontend: Vite dev server з HMR)
+dc restart app                              # Octane тримає manifest Vite у пам'яті воркера: після нової збірки — перезапуск
+dc run --rm --no-deps app npm test          # Vitest: телефон, ім'я, дати, розбір відповідей API
+dc run --rm --no-deps app npm run size      # розмір JS острівця (бюджет 30 КБ gzip)
+```
+
+npm-залежності ставляться лише в контейнері (`dc run --rm --no-deps app npm install …`): `node_modules` спільна з хостом,
+а нативні пакети (rolldown, Tailwind oxide) мають бути для Linux.
+
+Playwright (мобільний viewport, `tests/e2e/booking.spec.ts`) запускається з хоста проти запущеного стенда: пакет `@playwright/test`
+чистий JS, тож працює з тією самою `node_modules`; браузер ставиться один раз на машину.
+
+```sh
+npx playwright install chromium                                  # один раз
+E2E_BASE_URL=http://localhost:8080 E2E_SLUG=demo npx playwright test
+E2E_BASE_URL=https://<staging> npx playwright test               # staging (поки там тестові ключі Turnstile)
+```
+
+Сценарій «запис проходить» справді створює запис у БД стенда (клієнт «Тест Плейрайт» з випадковим номером) і ходить
+у Cloudflare Turnstile з тестовим ключем; решта сценаріїв підміняє відповідь `POST /bookings` і нічого не пише.
+
 ## CI локально
 
 GitHub Actions (`.github/workflows/ci.yml`) виконують ті самі команди. З кореня репозиторію:
@@ -121,6 +149,8 @@ docker run --rm "$CI_IMAGE" composer analyse
 docker run --rm "$CI_IMAGE" composer audit --locked
 docker run --rm "$CI_IMAGE" npm run lint
 docker run --rm "$CI_IMAGE" npm run typecheck
+docker run --rm "$CI_IMAGE" npm test
+docker run --rm "$CI_IMAGE" sh -c 'npm run build && npm run size'
 
 # tests (PostgreSQL 19.0 і обидва Redis — deploy/compose.ci.yaml)
 docker compose -f deploy/compose.ci.yaml run --rm ci \
@@ -134,6 +164,10 @@ docker run --rm "$CI_IMAGE" vendor/bin/pest --testsuite=Arch
 docker compose -f deploy/compose.ci.yaml run --rm ci \
   sh -c 'php artisan migrate --force --database=pgsql_migrator && php artisan scramble:export --path=/tmp/openapi.json && diff -u openapi/openapi.json /tmp/openapi.json'
 docker compose -f deploy/compose.ci.yaml down -v
+
+# e2e-public (застосунок з образу ci на чистій БД з демо-тенантом + Playwright з образу mcr.microsoft.com/playwright; потрібен інтернет)
+docker compose -f deploy/compose.ci.yaml --profile e2e run --rm e2e
+docker compose -f deploy/compose.ci.yaml --profile e2e down -v
 
 # build-push (у CI — лише з main, у ghcr.io/<owner>/nails-server:<sha>)
 docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
@@ -163,6 +197,10 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
 | `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |
 | `openapi/openapi.json` | Згенерований контракт API (`php artisan scramble:export`, CI-джоб `openapi`) |
+| `routes/public.php`, `resources/views/public/` | Публічні сторінки клієнтів (група `public` без сесії й cookies): `/{slug}/book` (`Booking\Http\Controllers\BookingPageController`) |
+| `resources/js/booking/`, `resources/css/public.css` | Острівець запису (Preact, TSX; тексти — `lang/uk.ts`, unit-тести — `*.test.ts`) і тема Tailwind публічних сторінок |
+| `tests/e2e/`, `playwright.config.ts` | Playwright: потік запису в мобільному viewport (CI-джоб `e2e-public`) |
+| `scripts/island-size.mjs` | Розмір JS острівця після збірки (`npm run size`) |
 | `resources/lang/uk/{problems,validation,auth,booking}.php` | Заголовки помилок API, повідомлення валідації, тексти входу й публічного запису |
 | `database/seeders/data/catalog_uk.php` | Стандартний довідник послуг для `catalog:seed` (арх. 4.3.1) |
 | `resources/legal/{locale}/{kind}/{version}.md` | Тексти згоди й політики для `consent:publish` (один файл — одна версія) |

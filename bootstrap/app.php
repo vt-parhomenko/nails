@@ -11,7 +11,9 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Routing\Middleware\ThrottleRequests;
+use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
@@ -21,6 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
+        // Публічні сторінки клієнтів (/{slug}/book тощо, арх. 11.3) — окрема група без сесії, cookies і CSRF.
+        then: function (): void {
+            Route::middleware('public')->group(base_path('routes/public.php'));
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Вхідних портів немає: до PHP доходять лише запити від cloudflared через Caddy (арх. 14.1),
@@ -33,6 +39,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // Сторінки входу немає (вхід — лише API, адмінка — етап 3), тож гостей нікуди не перенаправляємо:
         // неавтентифікований запит до API отримує 401 problem+json і без заголовка Accept: application/json.
         $middleware->redirectGuestsTo(fn () => null);
+
+        // Публічні сторінки (routes/public.php): лише прив'язка моделей маршруту. Групи web (сесія, cookies, CSRF)
+        // тут немає: HTML кешується на edge і не може містити нічого персонального (арх. 11.3).
+        $middleware->group('public', [SubstituteBindings::class]);
 
         $middleware->alias([
             // Визначення тенанта (арх. 5.5).

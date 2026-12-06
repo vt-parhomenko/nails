@@ -33,5 +33,13 @@
   `Http::swap(new Illuminate\Http\Client\Factory)`. Час БД (`now()` у SQL) не підкоряється `CarbonImmutable::setTestNow()`.
   Гонки — `Tests\Support\Concurrency\ParallelRequests` (окремі процеси PHP; лише закомічені дані, реальний час).
 - Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена.
-- Перед комітом: `composer lint`, `composer analyse`, Pest (Unit, Feature, Arch) — у CI-образі або в dev-контейнері `app`.
+- Публічні сторінки — `routes/public.php` (група `public`: без сесії, cookies і CSRF; HTML кешується на edge, тож нічого персонального).
+  Дані іншого модуля для сторінки — через контракти (`BookingPageQuery`). Bootstrap-JSON острівця і `resources/js/booking/bootstrap.ts`
+  змінюються разом.
+- Острівець запису (`resources/js/booking`): тексти — лише в `lang/uk.ts`; кольори, шрифт і радіуси — токени `resources/css/public.css`
+  (стандартної палітри Tailwind немає), без довільних значень на кшталт `text-[13px]`; ref-и називати `…Ref` (правила react-hooks 7).
+- npm-пакети ставити лише в контейнері (`node_modules` спільна з хостом, нативні пакети — для Linux). Після `npm run build` у dev
+  перезапустити `app`: Octane тримає manifest Vite у пам'яті. Playwright запускається з хоста (`npx playwright test`, `E2E_BASE_URL`).
+- Перед комітом: `composer lint`, `composer analyse`, Pest (Unit, Feature, Arch), `npm run lint`, `npm run typecheck`, `npm test` — у CI-образі
+  або в dev-контейнері `app`; після змін острівця — ще Playwright проти dev.
 - Повідомлення комітів — лише опис зміни, без трейлерів і підписів.

@@ -85,6 +85,10 @@
 		file_server
 	}
 
+	# Зібраний фронтенд (Vite, public/build/assets): ім'я файлу містить хеш вмісту, тож кеш назавжди (арх. 7.2).
+	@buildAssets path /build/assets/*
+	header @buildAssets Cache-Control "public, max-age=31536000, immutable"
+
 	# Хост веб-адмінки (етап 3): SPA з public/admin з фолбеком на index.html,
 	# API, прев'ю лендінгу й Mercure — у PHP.
 	@admin host {$ADMIN_HOST:app.example.ua}
