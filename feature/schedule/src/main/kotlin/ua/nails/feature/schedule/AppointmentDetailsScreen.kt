@@ -77,6 +77,7 @@ import ua.nails.core.ui.error.UserError
 import ua.nails.core.ui.error.text
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.format.durationText
+import ua.nails.core.ui.format.parseHryvnias
 import ua.nails.core.ui.format.text
 import ua.nails.core.ui.navigation.AppointmentFormKey
 import ua.nails.core.ui.navigation.ClientKey

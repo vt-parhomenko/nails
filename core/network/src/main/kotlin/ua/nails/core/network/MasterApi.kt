@@ -1,12 +1,27 @@
 package ua.nails.core.network
 
+import kotlinx.serialization.json.JsonObject
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import ua.nails.core.network.model.AddonIdsDto
+import ua.nails.core.network.model.AliasesDto
+import ua.nails.core.network.model.BookingRulesDto
+import ua.nails.core.network.model.BookingRulesPeriodDto
+import ua.nails.core.network.model.CatalogCategoryDto
+import ua.nails.core.network.model.ComboItemsDto
+import ua.nails.core.network.model.CreateServiceDto
+import ua.nails.core.network.model.ScheduleExceptionDto
+import ua.nails.core.network.model.StaffServiceDto
+import ua.nails.core.network.model.StaffServicesDto
+import ua.nails.core.network.model.WeeklyTemplateBodyDto
+import ua.nails.core.network.model.WeeklyTemplateDto
 import ua.nails.core.network.model.AppointmentDto
 import ua.nails.core.network.model.BlockClientDto
 import ua.nails.core.network.model.CalendarDto
@@ -102,6 +117,101 @@ internal interface MasterApi {
     /** All services of the tenant at once, inactive too (architecture 7.16). */
     @GET("api/v1/services")
     suspend fun services(): ListDto<ServiceDto>
+
+    // Services, the catalog and per-master settings (architecture 7.16). Changes are for the owner only (403 for a
+    // studio master).
+
+    /** Active categories of the standard catalog with their active items, the whole list. */
+    @GET("api/v1/catalog/services")
+    suspend fun catalog(): ListDto<CatalogCategoryDto>
+
+    @GET("api/v1/services/{id}")
+    suspend fun service(@Path("id") id: String): ServiceDto
+
+    /** No idempotency here (architecture 7.8): a retry after a lost answer may create a second service. */
+    @POST("api/v1/services")
+    suspend fun createService(@Body body: CreateServiceDto): ServiceDto
+
+    /** Only the given fields change; the body is built by hand to send explicit nulls (`ServiceChanges.toJson`). */
+    @PATCH("api/v1/services/{id}")
+    suspend fun updateService(@Path("id") id: String, @Header(HEADER_IF_MATCH) version: Long, @Body body: JsonObject): ServiceDto
+
+    /** 204; a part of a live combo — 409 `service_in_use` with `combos`. */
+    @DELETE("api/v1/services/{id}")
+    suspend fun deleteService(@Path("id") id: String)
+
+    @PUT("api/v1/services/{id}/combo-items")
+    suspend fun setComboItems(@Path("id") id: String, @Body body: ComboItemsDto): ServiceDto
+
+    @PUT("api/v1/services/{id}/addons")
+    suspend fun setServiceAddons(@Path("id") id: String, @Body body: AddonIdsDto): ServiceDto
+
+    @PUT("api/v1/services/{id}/aliases")
+    suspend fun setServiceAliases(@Path("id") id: String, @Body body: AliasesDto): ServiceDto
+
+    /** Every live service as this master does it (the owner — anyone, a master — themselves). */
+    @GET("api/v1/staff/{id}/services")
+    suspend fun staffServices(@Path("id") staffId: String): ListDto<StaffServiceDto>
+
+    /** The master's settings whole (owner only). */
+    @PUT("api/v1/staff/{id}/services")
+    suspend fun setStaffServices(@Path("id") staffId: String, @Body body: StaffServicesDto): ListDto<StaffServiceDto>
+
+    // Schedule of a master (architecture 7.17): the owner — anyone's, a studio master — their own.
+
+    /** The version in force and the later ones, by `valid_from`. */
+    @GET("api/v1/staff/{id}/schedule/templates")
+    suspend fun scheduleTemplates(@Path("id") staffId: String): ListDto<WeeklyTemplateDto>
+
+    /** The template whole from `valid_from`; answers with the versions as after the change. */
+    @PUT("api/v1/staff/{id}/schedule/templates")
+    suspend fun setScheduleTemplate(@Path("id") staffId: String, @Body body: WeeklyTemplateBodyDto): ListDto<WeeklyTemplateDto>
+
+    /** Exceptions touching [from]..[to] (at most 366 days), the whole list. */
+    @GET("api/v1/staff/{id}/schedule/exceptions")
+    suspend fun scheduleExceptions(
+        @Path("id") staffId: String,
+        @Query("from") from: String,
+        @Query("to") to: String,
+    ): ListDto<ScheduleExceptionDto>
+
+    @POST("api/v1/staff/{id}/schedule/exceptions")
+    suspend fun createScheduleException(@Path("id") staffId: String, @Body body: JsonObject): ScheduleExceptionDto
+
+    @PATCH("api/v1/staff/{id}/schedule/exceptions/{exception}")
+    suspend fun updateScheduleException(
+        @Path("id") staffId: String,
+        @Path("exception") id: String,
+        @Header(HEADER_IF_MATCH) version: Long,
+        @Body body: JsonObject,
+    ): ScheduleExceptionDto
+
+    /** 204. */
+    @DELETE("api/v1/staff/{id}/schedule/exceptions/{exception}")
+    suspend fun deleteScheduleException(@Path("id") staffId: String, @Path("exception") id: String)
+
+    // Booking rules (architecture 7.18): shared by the studio, changes by the owner only.
+
+    @GET("api/v1/booking-rules")
+    suspend fun bookingRules(): BookingRulesDto
+
+    /** Every field (`slot_step_minutes` even when null); no `If-Match` — a whole replacement. */
+    @PUT("api/v1/booking-rules")
+    suspend fun setBookingRules(@Body body: JsonObject): BookingRulesDto
+
+    /** Periods in force and later ones, by `date_from`. */
+    @GET("api/v1/booking-rules/periods")
+    suspend fun bookingRulesPeriods(): ListDto<BookingRulesPeriodDto>
+
+    @POST("api/v1/booking-rules/periods")
+    suspend fun createBookingRulesPeriod(@Body body: JsonObject): BookingRulesPeriodDto
+
+    @PATCH("api/v1/booking-rules/periods/{id}")
+    suspend fun updateBookingRulesPeriod(@Path("id") id: String, @Header(HEADER_IF_MATCH) version: Long, @Body body: JsonObject): BookingRulesPeriodDto
+
+    /** 204. */
+    @DELETE("api/v1/booking-rules/periods/{id}")
+    suspend fun deleteBookingRulesPeriod(@Path("id") id: String)
 
     /**
      * Without [query] — the visible clients by name in cursor pages; with [query] — one page of the best matches

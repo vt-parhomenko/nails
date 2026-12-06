@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Перевірте введені дані.","status":422,"code":"validation_failed","errors":{"combo_item_ids":["Поле склад комбо має містити щонайменше 2 елементів."]}}

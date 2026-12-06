@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import java.math.BigDecimal
 import ua.nails.core.model.CancelReason
 
 /**
@@ -68,19 +67,6 @@ private fun CancelReason.choiceRes(): Int = when (this) {
     CancelReason.Other -> R.string.cancel_choice_other
 }
 
-/**
- * "650", "650,50", "1 250.5" → kopiyky; null for anything else, a negative amount, more than two decimals or more
- * than the server allows (1 000 000 ₴, architecture 7.19).
- */
-fun parseHryvnias(input: String): Long? {
-    val normalized = input.filterNot { it.isWhitespace() || it == ' ' || it == ' ' }.replace(',', '.')
-    if (normalized.isEmpty() || !AMOUNT.matches(normalized)) return null
-    val kopiyky = BigDecimal(normalized).movePointRight(2).longValueExact()
-    return kopiyky.takeIf { it in 0..MAX_AMOUNT_MINOR }
-}
-
-private val AMOUNT = Regex("""\d{1,9}(\.\d{1,2})?""")
-private const val MAX_AMOUNT_MINOR = 100_000_000L
 
 internal const val TAG_NOTIFY_CLIENT = "notify_client"
 internal const val TAG_CANCEL_REASON_PREFIX = "cancel_reason_"

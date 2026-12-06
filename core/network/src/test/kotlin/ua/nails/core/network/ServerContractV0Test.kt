@@ -1,9 +1,15 @@
 package ua.nails.core.network
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
 import okhttp3.Headers.Companion.headersOf
@@ -18,6 +24,17 @@ import ua.nails.core.model.AppointmentSource
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientChoice
+import ua.nails.core.model.ConfirmationMode
+import ua.nails.core.model.DayMinute
+import ua.nails.core.model.ExceptionMode
+import ua.nails.core.model.IntervalKind
+import ua.nails.core.model.NewService
+import ua.nails.core.model.Patch
+import ua.nails.core.model.RuleOverrides
+import ua.nails.core.model.ScheduleExceptionDraft
+import ua.nails.core.model.ScheduleInterval
+import ua.nails.core.model.ServiceChanges
+import ua.nails.core.model.StaffServiceSetting
 import ua.nails.core.model.NewAppointment
 import ua.nails.core.model.NewClient
 import ua.nails.core.model.Reschedule
@@ -414,6 +431,258 @@ class ServerContractV0Test {
             listOf("Цей номер уже має інший клієнт. Знайдіть його в пошуку або об'єднайте клієнтів."),
             taken.problem?.fieldErrors?.get("phone"),
         )
+    }
+
+    // Services, schedule and booking rules (plan 1.4.4), recorded from a local server: see README.md of the fixtures.
+
+    @Test
+    fun catalogAndServiceChangesAreRead() = runTest {
+        tokens.token = "t"
+        reply(200, "catalog_services_200.json")
+        reply(201, "service_create_201.json")
+        reply(200, "service_update_200.json")
+        reply(200, "service_aliases_200.json")
+        reply(409, "problem_409_service_in_use.json", "application/problem+json")
+        reply(422, "problem_422_combo_items.json", "application/problem+json")
+
+        val catalog = (source.catalog() as ApiResult.Success).value
+        val created = (
+            source.createService(
+                NewService(
+                    kind = ServiceKind.Main,
+                    name = "Манікюр для перевірки",
+                    catalogServiceId = "01a24c51-68b4-717c-8649-dbe8531e4583",
+                    catalogCategoryId = null,
+                    description = null,
+                    durationMin = 50,
+                    priceMinor = 42_050,
+                    priceIsFrom = true,
+                    bufferAfterMin = 10,
+                    isBookableOnline = true,
+                    isActive = true,
+                    addonIds = listOf("01a24c52-36b5-78d9-9bf1-d5afcb05f836"),
+                    aliases = listOf("манік"),
+                ),
+            ) as ApiResult.Success
+            ).value
+        val updated = (
+            source.updateService(
+                created.id,
+                created.version,
+                ServiceChanges(name = "Манікюр перевірочний", description = Patch(null), bufferAfterMin = Patch(null), isBookableOnline = false),
+            ) as ApiResult.Success
+            ).value
+        val named = (source.setServiceAliases(created.id, listOf("Манік", "гелька")) as ApiResult.Success).value
+        val inUse = (source.deleteService("01a24c52-36b5-78d9-9bf1-d5afcb05f836") as ApiResult.Failure).error
+        val tooFew = (source.setComboItems("01a24c52-3837-7c3d-a260-f656fbaafb66", listOf(created.id)) as ApiResult.Failure).error
+
+        assertEquals("10 categories of the catalog", 10, catalog.size)
+        val manicure = catalog.first()
+        assertEquals("manicure", manicure.code)
+        assertEquals("Манікюр класичний (обрізний)", manicure.items.first().name)
+        assertEquals(ServiceKind.Main, manicure.items.first().defaultKind)
+        assertTrue("манік" in manicure.items.first().synonyms)
+        assertTrue("add-ons are in the catalog", catalog.flatMap { it.items }.any { it.defaultKind == ServiceKind.Addon })
+        assertEquals("the category comes from the catalog item", manicure.id, created.catalogCategoryId)
+        assertEquals(10, created.bufferAfterMin)
+        assertEquals(Money(42_050, "UAH"), created.price)
+        assertTrue(created.priceIsFrom)
+        assertEquals(listOf("01a24c52-36b5-78d9-9bf1-d5afcb05f836"), created.addonIds)
+        assertEquals(listOf("манік"), created.aliases)
+        assertEquals("Манікюр перевірочний", updated.name)
+        assertNull("back to the booking rules", updated.bufferAfterMin)
+        assertEquals(false, updated.isBookableOnline)
+        assertEquals(2L, updated.version)
+        assertEquals("normalized by the server", listOf("гелька", "манік"), named.aliases)
+        assertEquals(ProblemCode.SERVICE_IN_USE, inUse.problemCode)
+        assertEquals(listOf("Манікюр і парафін"), inUse.serviceInUseCombos)
+        assertEquals(ProblemCode.VALIDATION_FAILED, tooFew.problemCode)
+        assertTrue(tooFew.problem?.fieldErrors?.containsKey("combo_item_ids") == true)
+
+        assertEquals("/api/v1/catalog/services", server.takeRequest().url.encodedPath)
+        val post = server.takeRequest()
+        val body = NetworkJson.parseToJsonElement(post.body!!.utf8()).jsonObject
+        assertEquals("main", body["kind"]?.jsonPrimitive?.content)
+        assertNull("the server takes the category of a catalog item", body["catalog_category_id"])
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals("1", patch.headers["If-Match"])
+        val patchBody = NetworkJson.parseToJsonElement(patch.body!!.utf8()).jsonObject
+        assertEquals(JsonNull, patchBody["buffer_after_min"])
+        assertEquals(setOf("name", "description", "buffer_after_min", "is_bookable_online"), patchBody.keys)
+        assertEquals("PUT", server.takeRequest().method)
+        assertEquals("DELETE", server.takeRequest().method)
+    }
+
+    @Test
+    fun staffServicesAreReadAndOnlyOverridesAreSent() = runTest {
+        tokens.token = "t"
+        reply(200, "staff_services_200.json")
+        reply(200, "staff_services_put_200.json")
+        val staffId = "01a24c51-68e3-790a-a6a3-a557af9cb73d"
+
+        val settings = (source.staffServices(staffId) as ApiResult.Success).value
+        val changed = settings.map {
+            if (it.serviceId == "01a24c52-37aa-785a-a8a9-cbbb6d2149ab") it.copy(priceMinor = 45_000, durationMin = 55) else it
+        }
+        val saved = (source.setStaffServices(staffId, changed) as ApiResult.Success).value
+
+        assertEquals("every live service", 7, settings.size)
+        assertTrue(settings.all { it.isDefault })
+        assertEquals(StaffServiceSetting("01a24c52-37aa-785a-a8a9-cbbb6d2149ab", true, 45_000, 55), saved.first { !it.isDefault })
+        server.takeRequest()
+        val put = server.takeRequest()
+        assertEquals("/api/v1/staff/$staffId/services", put.url.encodedPath)
+        val sent = NetworkJson.parseToJsonElement(put.body!!.utf8()).jsonObject["services"]!!.jsonArray
+        assertEquals("default settings are not sent", 1, sent.size)
+    }
+
+    @Test
+    fun weeklyTemplateWithSeveralIntervalsAndItsErrorsAreRead() = runTest {
+        tokens.token = "t"
+        reply(200, "schedule_templates_200.json")
+        reply(422, "problem_422_schedule_intervals.json", "application/problem+json")
+        reply(200, "schedule_template_put_200.json")
+        val staffId = "01a24c51-68e3-790a-a6a3-a557af9cb73d"
+
+        val current = (source.scheduleTemplates(staffId) as ApiResult.Success).value.single()
+        val wrong = (source.setScheduleTemplate(staffId, null, current.intervals) as ApiResult.Failure).error
+        val monday = listOf(
+            ScheduleInterval(DayOfWeek.MONDAY, DayMinute.of(9), DayMinute.of(13)),
+            ScheduleInterval(DayOfWeek.MONDAY, DayMinute.of(15), DayMinute.END_OF_DAY),
+            ScheduleInterval(DayOfWeek.MONDAY, DayMinute.of(17), DayMinute.of(17, 30), IntervalKind.Break),
+        )
+        val versions = (source.setScheduleTemplate(staffId, LocalDate.of(2026, 12, 26), monday) as ApiResult.Success).value
+
+        assertEquals(LocalDate.of(2026, 12, 6), current.validFrom)
+        assertNull(current.validTo)
+        assertEquals(DayMinute.of(9), current.intervalsOf(DayOfWeek.MONDAY).single().start)
+        assertTrue("weekend is off", current.intervalsOf(DayOfWeek.SATURDAY).isEmpty())
+        assertEquals(setOf("intervals.1", "intervals.3"), wrong.problem?.fieldErrors?.keys)
+        assertEquals(2, versions.size)
+        assertEquals("the version in force closes the day before", LocalDate.of(2026, 12, 25), versions.first().validTo)
+        val next = versions.last()
+        assertEquals(LocalDate.of(2026, 12, 26), next.validFrom)
+        assertEquals(DayMinute.END_OF_DAY, next.intervalsOf(DayOfWeek.MONDAY).first { it.start == DayMinute.of(15) }.end)
+        assertEquals(IntervalKind.Break, next.intervalsOf(DayOfWeek.MONDAY).last().kind)
+
+        server.takeRequest()
+        val first = NetworkJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        assertNull("no valid_from — today", first["valid_from"])
+        val put = NetworkJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        assertEquals("2026-12-26", put["valid_from"]?.jsonPrimitive?.content)
+        val sent = put["intervals"]!!.jsonArray.map { it.jsonObject }
+        assertEquals("24:00", sent[1]["end"]?.jsonPrimitive?.content)
+        assertEquals(1, sent[0]["weekday"]?.jsonPrimitive?.int)
+        assertEquals("break", sent[2]["kind"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun scheduleExceptionsAreReadCreatedChangedAndRefused() = runTest {
+        tokens.token = "t"
+        reply(201, "schedule_exception_201.json")
+        reply(200, "schedule_exceptions_200.json")
+        reply(200, "schedule_exception_update_200.json")
+        reply(422, "problem_422_exception_past.json", "application/problem+json")
+        val staffId = "01a24c51-68e3-790a-a6a3-a557af9cb73d"
+        val from = LocalDate.of(2026, 12, 26)
+
+        val draft = ScheduleExceptionDraft(
+            dateFrom = from,
+            dateTo = from.plusDays(2),
+            mode = ExceptionMode.Replace,
+            note = "Перевірка",
+            intervals = listOf(
+                ScheduleInterval(null, DayMinute.of(10), DayMinute.of(14)),
+                ScheduleInterval(null, DayMinute.of(12), DayMinute.of(12, 30), IntervalKind.Break),
+            ),
+        )
+        val created = (source.createScheduleException(staffId, draft) as ApiResult.Success).value
+        val listed = (source.scheduleExceptions(staffId, LocalDate.of(2026, 12, 6), LocalDate.of(2027, 12, 6)) as ApiResult.Success).value
+        val dayOff = ScheduleExceptionDraft(from, from, ExceptionMode.DayOff, null, draft.intervals)
+        val changed = (source.updateScheduleException(staffId, created.id, created.version, dayOff) as ApiResult.Success).value
+        val past = (source.createScheduleException(staffId, dayOff.copy(dateFrom = LocalDate.of(2026, 1, 5))) as ApiResult.Failure).error
+
+        assertEquals(ExceptionMode.Replace, created.mode)
+        assertEquals("Перевірка", created.note)
+        assertEquals("manual", created.source)
+        assertEquals(listOf(null, null), created.intervals.map { it.weekday })
+        assertEquals(1L, created.version)
+        assertEquals(created.id, listed.single().id)
+        assertEquals(ExceptionMode.DayOff, changed.mode)
+        assertNull(changed.note)
+        assertTrue(changed.intervals.isEmpty())
+        assertEquals(2L, changed.version)
+        assertEquals(setOf("date_from"), past.problem?.fieldErrors?.keys)
+
+        val post = NetworkJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        assertEquals("replace", post["mode"]?.jsonPrimitive?.content)
+        assertNull("every day of the period", post["intervals"]!!.jsonArray.first().jsonObject["weekday"])
+        val list = server.takeRequest()
+        assertEquals("2026-12-06", list.url.queryParameter("from"))
+        val patch = server.takeRequest()
+        assertEquals("1", patch.headers["If-Match"])
+        val patchBody = NetworkJson.parseToJsonElement(patch.body!!.utf8()).jsonObject
+        assertEquals("the note is removed explicitly", JsonNull, patchBody["note"])
+        assertEquals("a day off has no rows", 0, patchBody["intervals"]!!.jsonArray.size)
+    }
+
+    @Test
+    fun bookingRulesAndPeriodsAreReadAndSentWithExplicitNulls() = runTest {
+        tokens.token = "t"
+        reply(200, "booking_rules_200.json")
+        reply(200, "booking_rules_200.json")
+        reply(201, "booking_rules_period_201.json")
+        reply(200, "booking_rules_periods_200.json")
+        reply(200, "booking_rules_period_update_200.json")
+        reply(422, "problem_422_period_overlap.json", "application/problem+json")
+        reply(422, "problem_422_period_no_rules.json", "application/problem+json")
+
+        val rules = (source.bookingRules() as ApiResult.Success).value
+        (source.setBookingRules(rules) as ApiResult.Success).value
+        val from = LocalDate.of(2027, 1, 5)
+        val period = (
+            source.createBookingRulesPeriod(from, LocalDate.of(2027, 1, 15), RuleOverrides(slotStepMinutes = 30, confirmationMode = ConfirmationMode.Manual))
+                as ApiResult.Success
+            ).value
+        val periods = (source.bookingRulesPeriods() as ApiResult.Success).value
+        val changed = (
+            source.updateBookingRulesPeriod(period.id, period.version, from, null, RuleOverrides(minLeadMinutes = 120, compactionEnabled = false))
+                as ApiResult.Success
+            ).value
+        val overlap = (source.createBookingRulesPeriod(from.plusDays(5), null, RuleOverrides(confirmationMode = ConfirmationMode.Manual)) as ApiResult.Failure).error
+        val empty = (source.createBookingRulesPeriod(from.plusDays(5), null, RuleOverrides()) as ApiResult.Failure).error
+
+        assertEquals(120, rules.minLeadMinutes)
+        assertEquals(60, rules.horizonDays)
+        assertNull("back to back", rules.slotStepMinutes)
+        assertTrue(rules.compactionEnabled)
+        assertEquals(3, rules.compactionSlots)
+        assertEquals(ConfirmationMode.Auto, rules.confirmationMode)
+        assertEquals(DayMinute.of(18), rules.reminderTime)
+        assertEquals(30, period.rules.slotStepMinutes)
+        assertEquals(ConfirmationMode.Manual, period.rules.confirmationMode)
+        assertNull(period.rules.minLeadMinutes)
+        assertEquals(period.id, periods.single().id)
+        assertNull("open-ended", changed.dateTo)
+        assertEquals(RuleOverrides(minLeadMinutes = 120, compactionEnabled = false), changed.rules)
+        assertEquals(setOf("date_from"), overlap.problem?.fieldErrors?.keys)
+        assertEquals(setOf("rules"), empty.problem?.fieldErrors?.keys)
+
+        server.takeRequest()
+        val put = NetworkJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        assertEquals("the key is required even when null", JsonNull, put["slot_step_minutes"])
+        assertNull("no version in the body", put["version"])
+        assertEquals("18:00", put["reminder_time"]?.jsonPrimitive?.content)
+        val post = NetworkJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        assertEquals(JsonNull, post["min_lead_minutes"])
+        assertEquals("manual", post["confirmation_mode"]?.jsonPrimitive?.content)
+        server.takeRequest()
+        val patch = server.takeRequest()
+        assertEquals("1", patch.headers["If-Match"])
+        val patchBody = NetworkJson.parseToJsonElement(patch.body!!.utf8()).jsonObject
+        assertEquals("open end is sent as null", JsonNull, patchBody["date_to"])
+        assertEquals(JsonNull, patchBody["confirmation_mode"])
     }
 
     private fun reschedule() = Reschedule(

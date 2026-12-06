@@ -4,14 +4,12 @@ import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import ua.nails.core.data.AppointmentsRepository
 import ua.nails.core.data.AvailabilityRepository
-import ua.nails.core.data.ServicesRepository
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Money
 import ua.nails.core.model.NewAppointment
 import ua.nails.core.model.Reschedule
-import ua.nails.core.model.Service
 import ua.nails.core.model.StaffAvailability
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
@@ -132,16 +130,6 @@ class FakeAppointmentsRepository : AppointmentsRepository {
         val next = update(current).copy(version = (current.version ?: 0) + 1)
         byId[id] = next
         return ApiResult.Success(next)
-    }
-}
-
-class FakeServicesRepository(var services: List<Service> = emptyList()) : ServicesRepository {
-    var failure: ApiError? = null
-    var calls = 0
-
-    override suspend fun services(): ApiResult<List<Service>> {
-        calls++
-        return failure?.let { ApiResult.Failure(it) } ?: ApiResult.Success(services)
     }
 }
 

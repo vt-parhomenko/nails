@@ -328,14 +328,14 @@ class AppointmentFormViewModelTest {
 
     @Test
     fun failedLoadCanBeRetried() {
-        services.failure = ApiError.Network(IOException("offline"))
+        services.loadFailure = ApiError.Network(IOException("offline"))
         val vm = viewModel()
         assertEquals(UserError.Network, vm.state.value.loadError)
 
-        services.failure = null
+        services.loadFailure = null
         vm.load()
 
         assertNull(vm.state.value.loadError)
-        assertEquals(2, services.calls)
+        assertEquals(2, services.listCalls)
     }
 }

@@ -68,6 +68,17 @@ val ApiError.slotAlternatives: List<SlotAlternative>
     }
 
 /**
+ * Names of the combos that hold a service the master tried to delete (409 `service_in_use`, extension `combos`,
+ * architecture 7.16). Empty for any other error.
+ */
+val ApiError.serviceInUseCombos: List<String>
+    get() {
+        val items = problem?.takeIf { it.code == ProblemCode.SERVICE_IN_USE }?.extensions?.get("combos") as? JsonArray
+            ?: return emptyList()
+        return items.mapNotNull { ((it as? JsonObject)?.get("name") as? JsonPrimitive)?.contentOrNull?.takeIf(String::isNotBlank) }
+    }
+
+/**
  * RFC 9457 problem details with the machine-readable `code` (architecture 7.11).
  * [fieldErrors] are taken from the `errors` extension of 422 responses; every other non-standard member
  * (`alternatives`, `contacts`, `min_app_version`…) stays in [extensions] for the code that needs it.
@@ -111,6 +122,9 @@ object ProblemCode {
     /** 409: the appointment changed under the action (e.g. moved meanwhile); re-read it. */
     const val CONFLICT = "conflict"
     const val IDEMPOTENCY_KEY_REUSE = "idempotency_key_reuse"
+
+    /** 409: the service is a part of a live combo and cannot be deleted; `combos` names them (7.16). */
+    const val SERVICE_IN_USE = "service_in_use"
 
     /** 412: `If-Match` did not match. Re-read the resource and let the user decide again. */
     const val VERSION_MISMATCH = "version_mismatch"

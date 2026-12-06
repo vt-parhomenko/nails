@@ -24,6 +24,8 @@ data class Spacing(
     val fabClearance: Dp = 72.dp,
     /** Minimum height of a week column, so an empty day is still easy to tap. */
     val weekColumnMinHeight: Dp = 160.dp,
+    /** Width of a short label in front of form controls («Робота», «Перерва», «З»), so the controls line up. */
+    val formLabelWidth: Dp = 72.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }

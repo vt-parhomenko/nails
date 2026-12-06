@@ -4,7 +4,10 @@ import java.time.LocalDate
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
+import ua.nails.core.model.BookingRules
+import ua.nails.core.model.BookingRulesPeriod
 import ua.nails.core.model.Calendar
+import ua.nails.core.model.CatalogCategory
 import ua.nails.core.model.Client
 import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientMerge
@@ -12,10 +15,18 @@ import ua.nails.core.model.ClientSummary
 import ua.nails.core.model.Me
 import ua.nails.core.model.NewAppointment
 import ua.nails.core.model.NewClient
+import ua.nails.core.model.NewService
 import ua.nails.core.model.Page
 import ua.nails.core.model.Reschedule
+import ua.nails.core.model.RuleOverrides
+import ua.nails.core.model.ScheduleException
+import ua.nails.core.model.ScheduleExceptionDraft
+import ua.nails.core.model.ScheduleInterval
 import ua.nails.core.model.Service
+import ua.nails.core.model.ServiceChanges
 import ua.nails.core.model.StaffAvailability
+import ua.nails.core.model.StaffServiceSetting
+import ua.nails.core.model.WeeklyTemplate
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.IssuedToken
 import ua.nails.core.network.MasterNetworkDataSource
@@ -82,4 +93,67 @@ internal abstract class UnusedNetwork : MasterNetworkDataSource {
     ): ApiResult<StaffAvailability> = error("not used")
 
     override suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar> = error("not used")
+
+    override suspend fun catalog(): ApiResult<List<CatalogCategory>> = error("not used")
+
+    override suspend fun service(id: String): ApiResult<Service> = error("not used")
+
+    override suspend fun createService(service: NewService): ApiResult<Service> = error("not used")
+
+    override suspend fun updateService(id: String, version: Long, changes: ServiceChanges): ApiResult<Service> = error("not used")
+
+    override suspend fun deleteService(id: String): ApiResult<Unit> = error("not used")
+
+    override suspend fun setComboItems(id: String, itemIds: List<String>): ApiResult<Service> = error("not used")
+
+    override suspend fun setServiceAddons(id: String, addonIds: List<String>): ApiResult<Service> = error("not used")
+
+    override suspend fun setServiceAliases(id: String, aliases: List<String>): ApiResult<Service> = error("not used")
+
+    override suspend fun staffServices(staffId: String): ApiResult<List<StaffServiceSetting>> = error("not used")
+
+    override suspend fun setStaffServices(staffId: String, settings: List<StaffServiceSetting>): ApiResult<List<StaffServiceSetting>> =
+        error("not used")
+
+    override suspend fun scheduleTemplates(staffId: String): ApiResult<List<WeeklyTemplate>> = error("not used")
+
+    override suspend fun setScheduleTemplate(
+        staffId: String,
+        validFrom: LocalDate?,
+        intervals: List<ScheduleInterval>,
+    ): ApiResult<List<WeeklyTemplate>> = error("not used")
+
+    override suspend fun scheduleExceptions(staffId: String, from: LocalDate, to: LocalDate): ApiResult<List<ScheduleException>> =
+        error("not used")
+
+    override suspend fun createScheduleException(staffId: String, exception: ScheduleExceptionDraft): ApiResult<ScheduleException> =
+        error("not used")
+
+    override suspend fun updateScheduleException(
+        staffId: String,
+        id: String,
+        version: Long,
+        exception: ScheduleExceptionDraft,
+    ): ApiResult<ScheduleException> = error("not used")
+
+    override suspend fun deleteScheduleException(staffId: String, id: String): ApiResult<Unit> = error("not used")
+
+    override suspend fun bookingRules(): ApiResult<BookingRules> = error("not used")
+
+    override suspend fun setBookingRules(rules: BookingRules): ApiResult<BookingRules> = error("not used")
+
+    override suspend fun bookingRulesPeriods(): ApiResult<List<BookingRulesPeriod>> = error("not used")
+
+    override suspend fun createBookingRulesPeriod(dateFrom: LocalDate, dateTo: LocalDate?, rules: RuleOverrides): ApiResult<BookingRulesPeriod> =
+        error("not used")
+
+    override suspend fun updateBookingRulesPeriod(
+        id: String,
+        version: Long,
+        dateFrom: LocalDate,
+        dateTo: LocalDate?,
+        rules: RuleOverrides,
+    ): ApiResult<BookingRulesPeriod> = error("not used")
+
+    override suspend fun deleteBookingRulesPeriod(id: String): ApiResult<Unit> = error("not used")
 }

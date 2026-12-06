@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Перевірте введені дані.","status":422,"code":"validation_failed","errors":{"rules":["Задайте хоча б одне правило, яке діє в цей період."]}}

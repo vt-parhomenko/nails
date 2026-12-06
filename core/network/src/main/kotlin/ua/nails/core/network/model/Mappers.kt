@@ -1,15 +1,36 @@
 package ua.nails.core.network.model
 
+import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentItem
 import ua.nails.core.model.AppointmentSource
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.AvailabilityDay
+import ua.nails.core.model.BookingRules
+import ua.nails.core.model.BookingRulesPeriod
 import ua.nails.core.model.Calendar
+import ua.nails.core.model.CatalogCategory
+import ua.nails.core.model.CatalogItem
+import ua.nails.core.model.ConfirmationMode
+import ua.nails.core.model.DayMinute
+import ua.nails.core.model.ExceptionMode
+import ua.nails.core.model.IntervalKind
+import ua.nails.core.model.NewService
+import ua.nails.core.model.RuleOverrides
+import ua.nails.core.model.ScheduleException
+import ua.nails.core.model.ScheduleExceptionDraft
+import ua.nails.core.model.ScheduleInterval
+import ua.nails.core.model.ServiceChanges
+import ua.nails.core.model.StaffServiceSetting
+import ua.nails.core.model.WeeklyTemplate
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
 import ua.nails.core.model.Client
@@ -34,6 +55,7 @@ import ua.nails.core.model.StaffMember
 import ua.nails.core.model.StaffOffer
 import ua.nails.core.model.TenantMode
 import ua.nails.core.model.TimeSpan
+import ua.nails.core.network.NetworkJson
 
 internal const val DEFAULT_CURRENCY = "UAH"
 
@@ -84,7 +106,194 @@ internal fun ServiceDto.toModel(): Service = Service(
     isActive = isActive,
     position = position,
     addonIds = addonIds,
+    description = description?.takeIf { it.isNotBlank() },
+    catalogServiceId = catalogServiceId?.takeIf { it.isNotBlank() },
+    catalogCategoryId = catalogCategoryId?.takeIf { it.isNotBlank() },
+    bufferBeforeMin = bufferBeforeMin,
+    bufferAfterMin = bufferAfterMin,
+    isBookableOnline = isBookableOnline,
+    comboItemIds = comboItemIds,
+    aliases = aliases,
+    version = version ?: 0,
 )
+
+internal fun CatalogCategoryDto.toModel(): CatalogCategory = CatalogCategory(
+    id = id,
+    code = code.orEmpty(),
+    name = name?.takeIf { it.isNotBlank() } ?: code.orEmpty(),
+    items = services.mapNotNull { item ->
+        val name = item.name?.takeIf { it.isNotBlank() } ?: return@mapNotNull null
+        CatalogItem(
+            id = item.id,
+            code = item.code.orEmpty(),
+            name = name,
+            categoryId = id,
+            defaultKind = ServiceKind.fromApi(item.defaultKind),
+            synonyms = item.synonyms.filter { it.isNotBlank() },
+        )
+    },
+)
+
+internal fun NewService.toDto(): CreateServiceDto = CreateServiceDto(
+    kind = kind.apiValue,
+    name = name.trim(),
+    catalogServiceId = catalogServiceId,
+    // The server takes the category of a catalog item itself.
+    catalogCategoryId = catalogCategoryId.takeIf { catalogServiceId == null },
+    description = description?.trim()?.takeIf { it.isNotEmpty() },
+    durationMin = durationMin,
+    priceAmount = priceMinor,
+    priceIsFrom = priceIsFrom,
+    bufferAfterMin = bufferAfterMin,
+    isBookableOnline = isBookableOnline,
+    isActive = isActive,
+    comboItemIds = comboItemIds.takeIf { kind == ServiceKind.Combo },
+    addonIds = addonIds.takeIf { kind != ServiceKind.Addon && it.isNotEmpty() },
+    aliases = aliases.takeIf { it.isNotEmpty() },
+)
+
+/**
+ * PATCH /services/{id} body: only the changed fields, an explicit `null` clears one (the JSON settings of the API
+ * drop nulls of data classes, so the body is built by hand).
+ */
+internal fun ServiceChanges.toJson(): JsonObject = buildJsonObject {
+    name?.let { put("name", it.trim()) }
+    description?.let { put("description", it.value?.trim()?.takeIf(String::isNotEmpty)) }
+    catalogServiceId?.let { put("catalog_service_id", it.value) }
+    catalogCategoryId?.let { put("catalog_category_id", it.value) }
+    durationMin?.let { put("duration_min", it) }
+    priceMinor?.let { put("price_amount", it) }
+    priceIsFrom?.let { put("price_is_from", it) }
+    bufferAfterMin?.let { put("buffer_after_min", it.value) }
+    isBookableOnline?.let { put("is_bookable_online", it) }
+    isActive?.let { put("is_active", it) }
+    position?.let { put("position", it) }
+}
+
+internal fun StaffServiceDto.toModel() = StaffServiceSetting(serviceId, isEnabled, priceAmount, durationMin)
+
+internal fun StaffServiceSetting.toDto() = StaffServiceDto(serviceId, isEnabled, priceMinor, durationMin)
+
+internal fun ScheduleIntervalDto.toModelOrNull(): ScheduleInterval? {
+    val start = DayMinute.parse(start) ?: return null
+    val end = DayMinute.parse(end) ?: return null
+    return ScheduleInterval(
+        weekday = weekday?.takeIf { it in 1..7 }?.let(DayOfWeek::of),
+        start = start,
+        end = end,
+        kind = IntervalKind.fromApi(kind),
+    )
+}
+
+internal fun ScheduleInterval.toDto() = ScheduleIntervalDto(
+    weekday = weekday?.value,
+    start = start.toString(),
+    end = end.toString(),
+    kind = kind.apiValue,
+)
+
+internal fun WeeklyTemplateDto.toModel() = WeeklyTemplate(
+    id = id,
+    validFrom = LocalDate.parse(validFrom),
+    validTo = validTo?.let(LocalDate::parse),
+    intervals = intervals.mapNotNull { it.toModelOrNull() },
+)
+
+internal fun ScheduleExceptionDto.toModel(): ScheduleException {
+    val from = LocalDate.parse(dateFrom)
+    return ScheduleException(
+        id = id,
+        staffId = staffId.orEmpty(),
+        dateFrom = from,
+        dateTo = dateTo?.let(LocalDate::parse) ?: from,
+        mode = ExceptionMode.fromApi(mode),
+        note = note?.takeIf { it.isNotBlank() },
+        intervals = intervals.mapNotNull { it.toModelOrNull() },
+        source = source,
+        createdAt = createdAt?.let(OffsetDateTime::parse),
+        version = version ?: 0,
+    )
+}
+
+/** POST and PATCH of an exception: every field, `note: null` removes the note. */
+internal fun ScheduleExceptionDraft.toJson(): JsonObject = buildJsonObject {
+    put("date_from", dateFrom.toString())
+    put("date_to", dateTo.toString())
+    put("mode", mode.apiValue)
+    put("note", note?.trim()?.takeIf { it.isNotEmpty() })
+    put("intervals", intervalsJson(intervals.takeIf { mode.allowsIntervals }.orEmpty()))
+}
+
+internal fun BookingRulesDto.toModel() = BookingRules(
+    minLeadMinutes = minLeadMinutes,
+    horizonDays = horizonDays,
+    slotStepMinutes = slotStepMinutes,
+    bufferBeforeMin = bufferBeforeMin,
+    bufferAfterMin = bufferAfterMin,
+    compactionEnabled = compactionEnabled,
+    compactionSlots = compactionSlots,
+    confirmationMode = ConfirmationMode.fromApi(confirmationMode),
+    allowAnyStaff = allowAnyStaff,
+    remindersEnabled = remindersEnabled,
+    reminderTime = reminderTime?.let(DayMinute::parse) ?: DayMinute.of(DEFAULT_REMINDER_HOUR),
+    version = version ?: 0,
+)
+
+/** PUT /booking-rules: every field; `slot_step_minutes` must be there even when null (back to back). */
+internal fun BookingRules.toJson(): JsonObject = buildJsonObject {
+    put("min_lead_minutes", minLeadMinutes)
+    put("horizon_days", horizonDays)
+    put("slot_step_minutes", slotStepMinutes)
+    put("default_buffer_before_min", bufferBeforeMin)
+    put("default_buffer_after_min", bufferAfterMin)
+    put("compaction_enabled", compactionEnabled)
+    put("compaction_slots", compactionSlots)
+    put("confirmation_mode", confirmationMode.apiValue)
+    put("allow_any_staff", allowAnyStaff)
+    put("reminders_enabled", remindersEnabled)
+    put("reminder_time", reminderTime.toString())
+}
+
+internal fun BookingRulesPeriodDto.toModel() = BookingRulesPeriod(
+    id = id,
+    dateFrom = LocalDate.parse(dateFrom),
+    dateTo = dateTo?.let(LocalDate::parse),
+    rules = RuleOverrides(
+        minLeadMinutes = minLeadMinutes,
+        horizonDays = horizonDays,
+        slotStepMinutes = slotStepMinutes,
+        bufferBeforeMin = bufferBeforeMin,
+        bufferAfterMin = bufferAfterMin,
+        compactionEnabled = compactionEnabled,
+        compactionSlots = compactionSlots,
+        confirmationMode = confirmationMode?.let(ConfirmationMode::fromApi),
+        allowAnyStaff = allowAnyStaff,
+    ),
+    version = version ?: 0,
+)
+
+/**
+ * POST and PATCH of a period: the dates and every rule, an explicit `null` — «як у загальних правилах» (and an
+ * open end for `date_to`). The server changes only what differs and checks only changed dates.
+ */
+internal fun periodJson(dateFrom: LocalDate, dateTo: LocalDate?, rules: RuleOverrides): JsonObject = buildJsonObject {
+    put("date_from", dateFrom.toString())
+    put("date_to", dateTo?.toString())
+    put("min_lead_minutes", rules.minLeadMinutes)
+    put("horizon_days", rules.horizonDays)
+    put("slot_step_minutes", rules.slotStepMinutes)
+    put("default_buffer_before_min", rules.bufferBeforeMin)
+    put("default_buffer_after_min", rules.bufferAfterMin)
+    put("compaction_enabled", rules.compactionEnabled)
+    put("compaction_slots", rules.compactionSlots)
+    put("confirmation_mode", rules.confirmationMode?.apiValue)
+    put("allow_any_staff", rules.allowAnyStaff)
+}
+
+private const val DEFAULT_REMINDER_HOUR = 18
+
+private fun intervalsJson(intervals: List<ScheduleInterval>): JsonArray =
+    JsonArray(intervals.map { NetworkJson.encodeToJsonElement(ScheduleIntervalDto.serializer(), it.toDto()) })
 
 /** A card of the client endpoints; `id` is always there (unlike a client inside an appointment). */
 internal fun ClientDto.toClient(): Client = Client(

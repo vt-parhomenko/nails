@@ -9,5 +9,12 @@
     <string name="more_sign_out_title">Вийти з облікового запису?</string>
     <string name="more_sign_out_text">Щоб увійти знову, знадобиться новий код.</string>
     <string name="more_cancel">Скасувати</string>
+    <!-- How the work is set up (plan 1.4.4). -->
+    <string name="more_services">Послуги</string>
+    <string name="more_services_hint">Ціни, тривалість, комбо й додаткові</string>
+    <string name="more_schedule">Графік роботи</string>
+    <string name="more_schedule_hint">Робочі дні й години, вихідні й винятки</string>
+    <string name="more_rules">Правила запису</string>
+    <string name="more_rules_hint">Які вікна бачать клієнти й хто підтверджує запис</string>
     <string name="more_version">Версія %1$s (%2$d)</string>
 </resources>

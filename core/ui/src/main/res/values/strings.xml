@@ -32,6 +32,10 @@
     <string name="appointment_status_confirmed">Підтверджено</string>
     <string name="appointment_status_unknown">Невідомий статус</string>
 
+    <!-- Date and time pickers (picker/Pickers.kt). -->
+    <string name="picker_ok">Готово</string>
+    <string name="picker_back">Назад</string>
+
     <!-- 426 app_update_required. -->
     <string name="update_required_title">Оновіть застосунок</string>
     <string name="update_required_text">Ця версія застосунку більше не підтримується. Встановіть оновлення, щоб продовжити роботу.</string>

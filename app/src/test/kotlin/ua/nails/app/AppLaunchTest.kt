@@ -5,12 +5,14 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import dagger.hilt.android.testing.HiltAndroidRule
@@ -31,6 +33,10 @@ import ua.nails.app.navigation.TopLevelDestination
 import ua.nails.app.navigation.tabTag
 import ua.nails.core.datastore.SessionStore
 import ua.nails.core.datastore.StoredSession
+import ua.nails.feature.settings.TAG_MORE_LIST
+import ua.nails.feature.settings.TAG_MORE_RULES
+import ua.nails.feature.settings.TAG_MORE_SCHEDULE
+import ua.nails.feature.settings.TAG_MORE_SERVICES
 import ua.nails.feature.settings.TAG_SIGN_OUT
 import ua.nails.feature.settings.TAG_SIGN_OUT_CONFIRM
 
@@ -86,6 +92,7 @@ class AppLaunchTest {
         // "Сьогодні" is both the tab and the day title; the server is unreachable, so the day shows an error.
         compose.onNodeWithTag(tabTag(TopLevelDestination.More)).performClick()
         waitForText("Майстер Альфа")
+        compose.onNodeWithTag(TAG_MORE_LIST).performScrollToNode(hasTestTag(TAG_SIGN_OUT))
         compose.onNodeWithTag(TAG_SIGN_OUT).performClick()
         compose.onNodeWithText("Вийти з облікового запису?").assertExists()
         compose.onNodeWithTag(TAG_SIGN_OUT_CONFIRM).performClick()
@@ -133,6 +140,26 @@ class AppLaunchTest {
         // The list is online only; the server is unreachable here, so the screen says so and offers a retry.
         waitForText("Ім’я або телефон")
         compose.onNodeWithTag(tabTag(TopLevelDestination.Clients)).assertIsSelected()
+    }
+
+    @Test
+    fun servicesScheduleAndRulesOpenFromMoreAndBackReturnsThere() {
+        runBlocking { sessions.save(StoredSession(token = "1|test", tenantName = "Майстер Альфа", timeZone = "Europe/Kyiv")) }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag(tabTag(TopLevelDestination.More)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(tabTag(TopLevelDestination.More)).performClick()
+
+        // Online-only screens: the server is unreachable here, so each opens with its title and a retry.
+        listOf(TAG_MORE_SERVICES to "Послуги", TAG_MORE_SCHEDULE to "Графік роботи", TAG_MORE_RULES to "Правила запису").forEach { (tag, title) ->
+            compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(tag).performClick()
+            compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().size == 1 && compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag(tabTag(TopLevelDestination.More)).assertIsSelected()
+            scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(TAG_MORE_SERVICES).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test

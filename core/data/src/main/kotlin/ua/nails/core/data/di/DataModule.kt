@@ -13,6 +13,10 @@ import ua.nails.core.data.AccountDataCleaner
 import ua.nails.core.data.AppointmentsRepository
 import ua.nails.core.data.ApplicationScope
 import ua.nails.core.data.AvailabilityRepository
+import ua.nails.core.data.BookingRulesRepository
+import ua.nails.core.data.OnlineBookingRulesRepository
+import ua.nails.core.data.OnlineScheduleRepository
+import ua.nails.core.data.ScheduleRepository
 import ua.nails.core.data.ClientsRepository
 import ua.nails.core.data.OnlineAvailabilityRepository
 import ua.nails.core.data.OnlineServicesRepository
@@ -54,6 +58,12 @@ internal interface DataBindings {
 
     @Binds
     fun availabilityRepository(impl: OnlineAvailabilityRepository): AvailabilityRepository
+
+    @Binds
+    fun scheduleRepository(impl: OnlineScheduleRepository): ScheduleRepository
+
+    @Binds
+    fun bookingRulesRepository(impl: OnlineBookingRulesRepository): BookingRulesRepository
 
     @Binds
     fun authTokenProvider(impl: SessionTokenProvider): AuthTokenProvider

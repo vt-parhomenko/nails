@@ -1,0 +1,1 @@
+{"data":{"min_lead_minutes":120,"horizon_days":60,"slot_step_minutes":null,"default_buffer_before_min":0,"default_buffer_after_min":0,"compaction_enabled":true,"compaction_slots":3,"confirmation_mode":"auto","allow_any_staff":false,"reminders_enabled":true,"reminder_time":"18:00","version":1}}

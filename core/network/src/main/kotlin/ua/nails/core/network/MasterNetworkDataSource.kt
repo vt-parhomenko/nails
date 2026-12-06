@@ -6,6 +6,17 @@ import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.serialization.json.Json
 import ua.nails.core.model.Appointment
+import ua.nails.core.model.BookingRules
+import ua.nails.core.model.BookingRulesPeriod
+import ua.nails.core.model.CatalogCategory
+import ua.nails.core.model.NewService
+import ua.nails.core.model.RuleOverrides
+import ua.nails.core.model.ScheduleException
+import ua.nails.core.model.ScheduleExceptionDraft
+import ua.nails.core.model.ScheduleInterval
+import ua.nails.core.model.ServiceChanges
+import ua.nails.core.model.StaffServiceSetting
+import ua.nails.core.model.WeeklyTemplate
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Calendar
@@ -20,7 +31,14 @@ import ua.nails.core.model.Page
 import ua.nails.core.model.Reschedule
 import ua.nails.core.model.Service
 import ua.nails.core.model.StaffAvailability
+import ua.nails.core.network.model.AddonIdsDto
+import ua.nails.core.network.model.AliasesDto
 import ua.nails.core.network.model.BlockClientDto
+import ua.nails.core.network.model.ComboItemsDto
+import ua.nails.core.network.model.StaffServicesDto
+import ua.nails.core.network.model.WeeklyTemplateBodyDto
+import ua.nails.core.network.model.periodJson
+import ua.nails.core.network.model.toJson
 import ua.nails.core.network.model.CancelDto
 import ua.nails.core.network.model.CompleteDto
 import ua.nails.core.network.model.DecisionDto
@@ -70,6 +88,69 @@ interface MasterNetworkDataSource {
 
     /** All services of the tenant, inactive and add-ons too, by position. */
     suspend fun services(): ApiResult<List<Service>>
+
+    /** The standard catalog: active categories with active items, in order (architecture 4.3.1). */
+    suspend fun catalog(): ApiResult<List<CatalogCategory>>
+
+    suspend fun service(id: String): ApiResult<Service>
+
+    /** Owner only; a combo with its parts, a main service or a combo with its add-ons, everyday names. */
+    suspend fun createService(service: NewService): ApiResult<Service>
+
+    /** Only the given fields change; [version] goes to `If-Match`. */
+    suspend fun updateService(id: String, version: Long, changes: ServiceChanges): ApiResult<Service>
+
+    /** A part of a live combo — 409 `service_in_use` (its combos in the `combos` extension). */
+    suspend fun deleteService(id: String): ApiResult<Unit>
+
+    suspend fun setComboItems(id: String, itemIds: List<String>): ApiResult<Service>
+
+    suspend fun setServiceAddons(id: String, addonIds: List<String>): ApiResult<Service>
+
+    suspend fun setServiceAliases(id: String, aliases: List<String>): ApiResult<Service>
+
+    /** How the master does every live service. */
+    suspend fun staffServices(staffId: String): ApiResult<List<StaffServiceSetting>>
+
+    /** The master's settings whole; default ones are not sent (the server keeps only differences). */
+    suspend fun setStaffServices(staffId: String, settings: List<StaffServiceSetting>): ApiResult<List<StaffServiceSetting>>
+
+    /** Versions of the weekly template in force from today and later (architecture 7.17). */
+    suspend fun scheduleTemplates(staffId: String): ApiResult<List<WeeklyTemplate>>
+
+    /** The weekly template whole from [validFrom] (null — today); the versions as after the change. */
+    suspend fun setScheduleTemplate(staffId: String, validFrom: LocalDate?, intervals: List<ScheduleInterval>): ApiResult<List<WeeklyTemplate>>
+
+    /** Exceptions touching [from]..[to], at most [MAX_SCHEDULE_DAYS] days. */
+    suspend fun scheduleExceptions(staffId: String, from: LocalDate, to: LocalDate): ApiResult<List<ScheduleException>>
+
+    suspend fun createScheduleException(staffId: String, exception: ScheduleExceptionDraft): ApiResult<ScheduleException>
+
+    /** Every field of the exception as given; [version] goes to `If-Match`. */
+    suspend fun updateScheduleException(staffId: String, id: String, version: Long, exception: ScheduleExceptionDraft): ApiResult<ScheduleException>
+
+    suspend fun deleteScheduleException(staffId: String, id: String): ApiResult<Unit>
+
+    /** The general booking rules (architecture 7.18). */
+    suspend fun bookingRules(): ApiResult<BookingRules>
+
+    /** Owner only; every field ([BookingRules.version] is not sent: a whole replacement). */
+    suspend fun setBookingRules(rules: BookingRules): ApiResult<BookingRules>
+
+    suspend fun bookingRulesPeriods(): ApiResult<List<BookingRulesPeriod>>
+
+    suspend fun createBookingRulesPeriod(dateFrom: LocalDate, dateTo: LocalDate?, rules: RuleOverrides): ApiResult<BookingRulesPeriod>
+
+    /** The dates and every rule of the period as given; [version] goes to `If-Match`. */
+    suspend fun updateBookingRulesPeriod(
+        id: String,
+        version: Long,
+        dateFrom: LocalDate,
+        dateTo: LocalDate?,
+        rules: RuleOverrides,
+    ): ApiResult<BookingRulesPeriod>
+
+    suspend fun deleteBookingRulesPeriod(id: String): ApiResult<Unit>
 
     /** Best matches of [query] (name, its everyday forms, phone digits), at most [limit]. */
     suspend fun searchClients(query: String, limit: Int): ApiResult<List<ClientSummary>>
@@ -124,6 +205,9 @@ interface MasterNetworkDataSource {
 
         /** `staff=any` of GET /availability: any master who does the choice (studio owner). */
         const val STAFF_ANY = "any"
+
+        /** Server limit of GET /staff/{id}/schedule/exceptions (inclusive days). */
+        const val MAX_SCHEDULE_DAYS = 366
     }
 }
 
@@ -212,6 +296,91 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
 
     override suspend fun services(): ApiResult<List<Service>> =
         apiCall(json) { api.services().data.map { it.toModel() }.sortedWith(compareBy({ it.position }, { it.name })) }
+
+    override suspend fun catalog(): ApiResult<List<CatalogCategory>> =
+        apiCall(json) { api.catalog().data.map { it.toModel() }.filter { it.items.isNotEmpty() } }
+
+    override suspend fun service(id: String): ApiResult<Service> = apiCall(json) { api.service(id).toModel() }
+
+    override suspend fun createService(service: NewService): ApiResult<Service> =
+        apiCall(json) { api.createService(service.toDto()).toModel() }
+
+    override suspend fun updateService(id: String, version: Long, changes: ServiceChanges): ApiResult<Service> =
+        apiCall(json) { api.updateService(id, version, changes.toJson()).toModel() }
+
+    override suspend fun deleteService(id: String): ApiResult<Unit> = apiCall(json) { api.deleteService(id) }
+
+    override suspend fun setComboItems(id: String, itemIds: List<String>): ApiResult<Service> =
+        apiCall(json) { api.setComboItems(id, ComboItemsDto(itemIds)).toModel() }
+
+    override suspend fun setServiceAddons(id: String, addonIds: List<String>): ApiResult<Service> =
+        apiCall(json) { api.setServiceAddons(id, AddonIdsDto(addonIds)).toModel() }
+
+    override suspend fun setServiceAliases(id: String, aliases: List<String>): ApiResult<Service> =
+        apiCall(json) { api.setServiceAliases(id, AliasesDto(aliases.map { it.trim() }.filter { it.isNotEmpty() })).toModel() }
+
+    override suspend fun staffServices(staffId: String): ApiResult<List<StaffServiceSetting>> =
+        apiCall(json) { api.staffServices(staffId).data.map { it.toModel() } }
+
+    override suspend fun setStaffServices(staffId: String, settings: List<StaffServiceSetting>): ApiResult<List<StaffServiceSetting>> =
+        apiCall(json) {
+            val body = StaffServicesDto(settings.filterNot { it.isDefault }.distinctBy { it.serviceId }.map { it.toDto() })
+            api.setStaffServices(staffId, body).data.map { it.toModel() }
+        }
+
+    override suspend fun scheduleTemplates(staffId: String): ApiResult<List<WeeklyTemplate>> =
+        apiCall(json) { api.scheduleTemplates(staffId).data.map { it.toModel() }.sortedBy { it.validFrom } }
+
+    override suspend fun setScheduleTemplate(
+        staffId: String,
+        validFrom: LocalDate?,
+        intervals: List<ScheduleInterval>,
+    ): ApiResult<List<WeeklyTemplate>> = apiCall(json) {
+        val body = WeeklyTemplateBodyDto(validFrom?.toString(), intervals.map { it.toDto() })
+        api.setScheduleTemplate(staffId, body).data.map { it.toModel() }.sortedBy { it.validFrom }
+    }
+
+    override suspend fun scheduleExceptions(staffId: String, from: LocalDate, to: LocalDate): ApiResult<List<ScheduleException>> {
+        require(!to.isBefore(from)) { "Empty range $from..$to" }
+        require(ChronoUnit.DAYS.between(from, to) < MasterNetworkDataSource.MAX_SCHEDULE_DAYS) {
+            "GET /schedule/exceptions allows at most ${MasterNetworkDataSource.MAX_SCHEDULE_DAYS} days: $from..$to"
+        }
+        return apiCall(json) { api.scheduleExceptions(staffId, from.toString(), to.toString()).data.map { it.toModel() } }
+    }
+
+    override suspend fun createScheduleException(staffId: String, exception: ScheduleExceptionDraft): ApiResult<ScheduleException> =
+        apiCall(json) { api.createScheduleException(staffId, exception.toJson()).toModel() }
+
+    override suspend fun updateScheduleException(
+        staffId: String,
+        id: String,
+        version: Long,
+        exception: ScheduleExceptionDraft,
+    ): ApiResult<ScheduleException> = apiCall(json) { api.updateScheduleException(staffId, id, version, exception.toJson()).toModel() }
+
+    override suspend fun deleteScheduleException(staffId: String, id: String): ApiResult<Unit> =
+        apiCall(json) { api.deleteScheduleException(staffId, id) }
+
+    override suspend fun bookingRules(): ApiResult<BookingRules> = apiCall(json) { api.bookingRules().toModel() }
+
+    override suspend fun setBookingRules(rules: BookingRules): ApiResult<BookingRules> =
+        apiCall(json) { api.setBookingRules(rules.toJson()).toModel() }
+
+    override suspend fun bookingRulesPeriods(): ApiResult<List<BookingRulesPeriod>> =
+        apiCall(json) { api.bookingRulesPeriods().data.map { it.toModel() }.sortedBy { it.dateFrom } }
+
+    override suspend fun createBookingRulesPeriod(dateFrom: LocalDate, dateTo: LocalDate?, rules: RuleOverrides): ApiResult<BookingRulesPeriod> =
+        apiCall(json) { api.createBookingRulesPeriod(periodJson(dateFrom, dateTo, rules)).toModel() }
+
+    override suspend fun updateBookingRulesPeriod(
+        id: String,
+        version: Long,
+        dateFrom: LocalDate,
+        dateTo: LocalDate?,
+        rules: RuleOverrides,
+    ): ApiResult<BookingRulesPeriod> = apiCall(json) { api.updateBookingRulesPeriod(id, version, periodJson(dateFrom, dateTo, rules)).toModel() }
+
+    override suspend fun deleteBookingRulesPeriod(id: String): ApiResult<Unit> = apiCall(json) { api.deleteBookingRulesPeriod(id) }
 
     override suspend fun searchClients(query: String, limit: Int): ApiResult<List<ClientSummary>> =
         apiCall(json) { api.clients(query.trim(), limit).data.mapNotNull { it.toSummaryOrNull() } }

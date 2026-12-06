@@ -17,7 +17,10 @@ enum class ServiceKind(val apiValue: String) {
     }
 }
 
-/** A service of the tenant (GET /services, architecture 7.16) as the appointment form needs it. */
+/**
+ * A service of the tenant (ServiceResource of GET /services, architecture 4.3, 7.16): the same shape for a service
+ * from the standard catalog and the master's own one.
+ */
 data class Service(
     val id: String,
     val kind: ServiceKind,
@@ -29,6 +32,22 @@ data class Service(
     val position: Int,
     /** Add-ons the client may take with this service, in order. */
     val addonIds: List<String>,
+    val description: String? = null,
+    /** Item of the standard catalog; null — the master's own service. */
+    val catalogServiceId: String? = null,
+    /** Catalog category; null — the group «Інше». */
+    val catalogCategoryId: String? = null,
+    /** Break before / after the service in minutes; null — from the booking rules. */
+    val bufferBeforeMin: Int? = null,
+    val bufferAfterMin: Int? = null,
+    /** Clients may book it themselves (booking page, Telegram). */
+    val isBookableOnline: Boolean = true,
+    /** Parts of a combo, in order; empty for other kinds. */
+    val comboItemIds: List<String> = emptyList(),
+    /** Everyday names for the voice agent («манік», «гелька»), lower case. */
+    val aliases: List<String> = emptyList(),
+    /** For `If-Match` of PATCH /services/{id}. */
+    val version: Long = 0,
 )
 
 /** A client in search results of the appointment form (GET /clients?q=, architecture 7.20). */

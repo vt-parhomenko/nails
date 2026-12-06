@@ -220,19 +220,173 @@ internal data class RescheduleDto(
     @SerialName("notify_client") val notifyClient: Boolean? = null,
 )
 
-/** GET /services item (ServiceResource, architecture 7.16): only what the appointment form reads. */
+/** GET/POST/PATCH /services (ServiceResource, architecture 7.16). */
 @Serializable
 internal data class ServiceDto(
     val id: String,
     val kind: String? = null,
     val name: String? = null,
+    val description: String? = null,
+    @SerialName("catalog_service_id") val catalogServiceId: String? = null,
+    @SerialName("catalog_category_id") val catalogCategoryId: String? = null,
     @SerialName("duration_min") val durationMin: Int = 0,
     @SerialName("price_amount") val priceAmount: Long = 0,
     @SerialName("price_is_from") val priceIsFrom: Boolean = false,
     val currency: String? = null,
+    @SerialName("buffer_before_min") val bufferBeforeMin: Int? = null,
+    @SerialName("buffer_after_min") val bufferAfterMin: Int? = null,
+    @SerialName("is_bookable_online") val isBookableOnline: Boolean = true,
     @SerialName("is_active") val isActive: Boolean = true,
     val position: Int = 0,
+    @SerialName("combo_item_ids") val comboItemIds: List<String> = emptyList(),
     @SerialName("addon_ids") val addonIds: List<String> = emptyList(),
+    val aliases: List<String> = emptyList(),
+    val version: Long? = null,
+)
+
+/** POST /services. Nulls are not sent: no catalog item — the master's own service, no break — from the rules. */
+@Serializable
+internal data class CreateServiceDto(
+    val kind: String,
+    val name: String,
+    @SerialName("catalog_service_id") val catalogServiceId: String? = null,
+    @SerialName("catalog_category_id") val catalogCategoryId: String? = null,
+    val description: String? = null,
+    @SerialName("duration_min") val durationMin: Int,
+    @SerialName("price_amount") val priceAmount: Long,
+    @SerialName("price_is_from") val priceIsFrom: Boolean,
+    @SerialName("buffer_after_min") val bufferAfterMin: Int? = null,
+    @SerialName("is_bookable_online") val isBookableOnline: Boolean,
+    @SerialName("is_active") val isActive: Boolean,
+    @SerialName("combo_item_ids") val comboItemIds: List<String>? = null,
+    @SerialName("addon_ids") val addonIds: List<String>? = null,
+    val aliases: List<String>? = null,
+)
+
+/** PUT /services/{id}/combo-items: the parts, whole. */
+@Serializable
+internal data class ComboItemsDto(
+    @SerialName("combo_item_ids") val comboItemIds: List<String>,
+)
+
+/** PUT /services/{id}/addons: the add-ons of a main service or a combo, whole; `[]` — none. */
+@Serializable
+internal data class AddonIdsDto(
+    @SerialName("addon_ids") val addonIds: List<String>,
+)
+
+/** PUT /services/{id}/aliases: everyday names, whole. */
+@Serializable
+internal data class AliasesDto(
+    val aliases: List<String>,
+)
+
+/** GET /catalog/services item: a category with its active items (CatalogCategoryResource, architecture 4.3.1). */
+@Serializable
+internal data class CatalogCategoryDto(
+    val id: String,
+    val code: String? = null,
+    val name: String? = null,
+    val services: List<CatalogServiceDto> = emptyList(),
+)
+
+@Serializable
+internal data class CatalogServiceDto(
+    val id: String,
+    val code: String? = null,
+    val name: String? = null,
+    @SerialName("default_kind") val defaultKind: String? = null,
+    val synonyms: List<String> = emptyList(),
+)
+
+/** GET/PUT /staff/{id}/services item: null price or duration — as in the service. */
+@Serializable
+internal data class StaffServiceDto(
+    @SerialName("service_id") val serviceId: String,
+    @SerialName("is_enabled") val isEnabled: Boolean = true,
+    @SerialName("price_amount") val priceAmount: Long? = null,
+    @SerialName("duration_min") val durationMin: Int? = null,
+)
+
+/** PUT /staff/{id}/services body: the master's settings whole; a service not named is the default. */
+@Serializable
+internal data class StaffServicesDto(
+    val services: List<StaffServiceDto>,
+)
+
+/** A row of a weekly template or an exception (ScheduleIntervalResource): `HH:MM`, the end may be `24:00`. */
+@Serializable
+internal data class ScheduleIntervalDto(
+    val weekday: Int? = null,
+    val start: String,
+    val end: String,
+    val kind: String? = null,
+)
+
+/** GET/PUT /staff/{id}/schedule/templates item (WeeklyTemplateResource, architecture 7.17). */
+@Serializable
+internal data class WeeklyTemplateDto(
+    val id: String,
+    @SerialName("valid_from") val validFrom: String,
+    @SerialName("valid_to") val validTo: String? = null,
+    val intervals: List<ScheduleIntervalDto> = emptyList(),
+)
+
+/** PUT /staff/{id}/schedule/templates body: the template whole; no `valid_from` — from today. */
+@Serializable
+internal data class WeeklyTemplateBodyDto(
+    @SerialName("valid_from") val validFrom: String? = null,
+    val intervals: List<ScheduleIntervalDto>,
+)
+
+/** GET/POST/PATCH /staff/{id}/schedule/exceptions (ScheduleExceptionResource, architecture 7.17). */
+@Serializable
+internal data class ScheduleExceptionDto(
+    val id: String,
+    @SerialName("staff_id") val staffId: String? = null,
+    @SerialName("date_from") val dateFrom: String,
+    @SerialName("date_to") val dateTo: String? = null,
+    val mode: String? = null,
+    val note: String? = null,
+    val source: String? = null,
+    val intervals: List<ScheduleIntervalDto> = emptyList(),
+    @SerialName("created_at") val createdAt: String? = null,
+    val version: Long? = null,
+)
+
+/** GET/PUT /booking-rules (BookingRulesResource, architecture 7.18). */
+@Serializable
+internal data class BookingRulesDto(
+    @SerialName("min_lead_minutes") val minLeadMinutes: Int = 0,
+    @SerialName("horizon_days") val horizonDays: Int = 1,
+    @SerialName("slot_step_minutes") val slotStepMinutes: Int? = null,
+    @SerialName("default_buffer_before_min") val bufferBeforeMin: Int = 0,
+    @SerialName("default_buffer_after_min") val bufferAfterMin: Int = 0,
+    @SerialName("compaction_enabled") val compactionEnabled: Boolean = false,
+    @SerialName("compaction_slots") val compactionSlots: Int = 1,
+    @SerialName("confirmation_mode") val confirmationMode: String? = null,
+    @SerialName("allow_any_staff") val allowAnyStaff: Boolean = false,
+    @SerialName("reminders_enabled") val remindersEnabled: Boolean = false,
+    @SerialName("reminder_time") val reminderTime: String? = null,
+    val version: Long? = null,
+)
+
+/** GET/POST/PATCH /booking-rules/periods (BookingRulesPeriodResource): null — «як у загальних правилах». */
+@Serializable
+internal data class BookingRulesPeriodDto(
+    val id: String,
+    @SerialName("date_from") val dateFrom: String,
+    @SerialName("date_to") val dateTo: String? = null,
+    @SerialName("min_lead_minutes") val minLeadMinutes: Int? = null,
+    @SerialName("horizon_days") val horizonDays: Int? = null,
+    @SerialName("slot_step_minutes") val slotStepMinutes: Int? = null,
+    @SerialName("default_buffer_before_min") val bufferBeforeMin: Int? = null,
+    @SerialName("default_buffer_after_min") val bufferAfterMin: Int? = null,
+    @SerialName("compaction_enabled") val compactionEnabled: Boolean? = null,
+    @SerialName("compaction_slots") val compactionSlots: Int? = null,
+    @SerialName("confirmation_mode") val confirmationMode: String? = null,
+    @SerialName("allow_any_staff") val allowAnyStaff: Boolean? = null,
+    val version: Long? = null,
 )
 
 /** Lists returned whole: `{"data": [...]}`. */

@@ -1,6 +1,6 @@
 # Контракт API майстра v0 з боку Android
 
-**Стан на 2026-12-07.** Серверні задачі 1.1.8 (API майстра v0), 1.2.7 (HTTP-платформа) і 1.2.12 (профіль тенанта) завершено. Розклад і записи застосунку (задача 1.4.2) читають і змінюють записи через API 1.2.4–1.2.6 (арх. 6.8, 7.19, 7.20) — розділ «Записи, вікна, послуги, клієнти» нижче. Екрани клієнтів (1.4.3) — розділ «Клієнти». Повний контракт задає сервер:
+**Стан на 2026-12-07.** Серверні задачі 1.1.8 (API майстра v0), 1.2.7 (HTTP-платформа) і 1.2.12 (профіль тенанта) завершено. Розклад і записи застосунку (задача 1.4.2) читають і змінюють записи через API 1.2.4–1.2.6 (арх. 6.8, 7.19, 7.20) — розділ «Записи, вікна, послуги, клієнти» нижче. Екрани клієнтів (1.4.3) — розділ «Клієнти». Послуги, графік і правила запису (1.4.4, API 1.2.1–1.2.3, арх. 7.16–7.18) — розділ «Послуги, графік, правила». Повний контракт задає сервер:
 - `nails-server/openapi/openapi.json` (генерує Scramble, CI-джоб `openapi`);
 - архітектура, розділи 7.12 (API v0), 7.14 (HTTP-платформа), 7.15 (профіль і «Поділитись»).
 
@@ -174,6 +174,34 @@ Bearer. Відповідь `204` без тіла. Помилка мережі н
 | `POST /client-merges/{id}/revert` | Без тіла, лише власник | Та сама форма з `reverted_at`; 422 `errors.merge` (уже роз'єднано, клієнтів змінили, номер зайнятий); 404 |
 
 Списку склейок клієнта в API немає: `id` склейки застосунок бере з відповіді `POST /clients/merge` і зберігає на пристрої (арх. 10.15).
+
+### Послуги, графік, правила (задача 1.4.4)
+
+Записано з окремого локального стека сервера (`main` 0376557) — фікстури в README фікстур. Тіла з явними `null` (PATCH послуги, винятку й періоду, PUT загальних правил) збираються вручну як `JsonObject`: налаштування JSON застосунку (`explicitNulls = false`) інакше викидали б `null`, а для сервера `null` означає «очистити» / «як у загальних правилах» / «безстроково».
+
+| Запит | Що надсилає застосунок | Що читає |
+|---|---|---|
+| `GET /catalog/services` | — | Категорії `{id, code, name, services[{id, code, name, default_kind, synonyms}]}`; пошук у формі — на пристрої за назвою й синонімами |
+| `GET /services` | — | Уся `ServiceResource`: ще `description`, `catalog_service_id`, `catalog_category_id`, `buffer_before_min`, `buffer_after_min`, `is_bookable_online`, `combo_item_ids`, `aliases`, `version` |
+| `GET /services/{id}` | — | Послуга (лише після 412, щоб узяти нову `version`) |
+| `POST /services` | `kind`, `name`, `catalog_service_id` або `catalog_category_id?` (для позиції довідника категорія не надсилається), `description?`, `duration_min`, `price_amount`, `price_is_from`, `buffer_after_min?`, `is_bookable_online`, `is_active`, `combo_item_ids` (комбо), `addon_ids?`, `aliases?` | 201 — послуга; 422 `errors.*`. Ідемпотентності немає (арх. 7.8) |
+| `PATCH /services/{id}` | `If-Match: version`; лише змінені поля; `description: null` і `buffer_after_min: null` очищають, `catalog_category_id` — лише своєї послуги | Послуга; 412; 422 |
+| `PUT /services/{id}/combo-items`, `/addons`, `/aliases` | Список цілком (`[]` прибирає додаткові) | Послуга (нова `version`); 422 `errors.combo_item_ids` (менше двох) |
+| `DELETE /services/{id}` | — | 204; 409 `service_in_use` з `combos[{id, name}]` |
+| `GET /staff/{id}/services` | Лише власник студії, для кожного майстра з `GET /me` | Кожна жива послуга: `{service_id, is_enabled, price_amount?, duration_min?}` |
+| `PUT /staff/{id}/services` | `{services: [...]}` — налаштування майстра цілком, лише відмінні від типового | Той самий список |
+| `GET /staff/{id}/schedule/templates` | Свій `staff_id` (з `GET /me`) або обраного майстра (власник студії) | Чинна й майбутні версії `{id, valid_from, valid_to?, intervals[{weekday, start, end, kind}]}` |
+| `PUT /staff/{id}/schedule/templates` | `valid_from` (не надсилається, якщо сьогодні), `intervals` цілком: робота, потім перерви, за днем тижня; кінець може бути `24:00` | Версії після зміни; 422 `errors.intervals.N[.start\|end\|kind\|weekday]`, `errors.valid_from` — застосунок показує їх під рядком, надісланим N-м |
+| `GET /staff/{id}/schedule/exceptions?from&to` | Сьогодні … +365 днів | Винятки `{id, date_from, date_to, mode, note?, source, intervals[{weekday: null, …}], created_at, version}` |
+| `POST`, `PATCH /staff/{id}/schedule/exceptions[/{id}]` | Усі поля винятку (`note: null` прибирає примітку; `intervals: []` для вихідного); PATCH — з `If-Match` | Виняток; 412; 422 `errors.date_from|date_to|mode|note|intervals.N` |
+| `DELETE /staff/{id}/schedule/exceptions/{id}` | — | 204 (404 вважається «вже видалено») |
+| `GET /booking-rules` | — | Загальні правила з `version` |
+| `PUT /booking-rules` | Усі поля, `slot_step_minutes` — навіть `null` («впритул»); `version` не надсилається | Правила; 403 майстру студії; 422 полів |
+| `GET /booking-rules/periods` | — | Періоди `{id, date_from, date_to?, правила або null, version}` |
+| `POST`, `PATCH /booking-rules/periods[/{id}]` | Дати й кожне правило періоду, `null` — «як у загальних правилах», `date_to: null` — безстроково; PATCH — з `If-Match` | Період; 422 `errors.date_from` (перетин періодів), `errors.rules` (жодного правила) |
+| `DELETE /booking-rules/periods/{id}` | — | 204 |
+
+Зміна графіка (шаблон чи виняток) після успіху перечитує у фоні кешовані дні «Сьогодні» й «Тиждень», яких вона торкається (`GET /calendar`, від сьогодні до +62 днів, частинами по 42 дні). Кеш вікон самого сервера інвалідується `calendar_version` (арх. 6.8): `LiveServerCheckTest` перевіряє, що сторінка запису бачить кожну зміну одразу.
 
 ### Чого застосунок ще не використовує
 

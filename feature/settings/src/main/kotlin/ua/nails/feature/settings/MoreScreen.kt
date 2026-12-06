@@ -1,12 +1,16 @@
 package ua.nails.feature.settings
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.DateRange
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -23,32 +27,43 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation3.runtime.NavKey
 import ua.nails.core.designsystem.component.ButtonProgress
 import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.UaPhone
+import ua.nails.core.ui.navigation.BookingRulesKey
+import ua.nails.core.ui.navigation.LocalNavigator
+import ua.nails.core.ui.navigation.ServicesKey
+import ua.nails.core.ui.navigation.WorkScheduleKey
 
 @Composable
 fun MoreRoute(viewModel: MoreViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    MoreScreen(state = state, onSignOut = viewModel::signOut)
+    val navigator = LocalNavigator.current
+    MoreScreen(state = state, onSignOut = viewModel::signOut, onOpen = navigator::navigate)
 }
 
-/** "Ще": account and sign-out now; profile, settings and the rest come in plan 1.4.4, 1.4.5 and 1.4.10. */
+/**
+ * "Ще": the account, how the work is set up — services, working schedule, booking rules (plan 1.4.4) — and sign-out;
+ * profile, settings and the rest come in plan 1.4.5 and 1.4.10.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MoreScreen(state: MoreUiState, onSignOut: () -> Unit) {
+fun MoreScreen(state: MoreUiState, onSignOut: () -> Unit, onOpen: (NavKey) -> Unit = {}) {
     var confirmSignOut by rememberSaveable { mutableStateOf(false) }
     Scaffold(topBar = { TopAppBar(title = { Text(stringResource(R.string.more_title)) }) }) { padding ->
         LazyColumn(
             modifier = Modifier
                 .padding(padding)
-                .fillMaxSize(),
+                .fillMaxSize()
+                .testTag(TAG_MORE_LIST),
         ) {
             item {
                 ListItem(
@@ -59,6 +74,10 @@ fun MoreScreen(state: MoreUiState, onSignOut: () -> Unit) {
                     Text(state.tenantName ?: stringResource(R.string.more_account_fallback))
                 }
             }
+            item { HorizontalDivider() }
+            item { SetupItem(Icons.AutoMirrored.Filled.List, R.string.more_services, R.string.more_services_hint, TAG_MORE_SERVICES) { onOpen(ServicesKey) } }
+            item { SetupItem(Icons.Filled.DateRange, R.string.more_schedule, R.string.more_schedule_hint, TAG_MORE_SCHEDULE) { onOpen(WorkScheduleKey) } }
+            item { SetupItem(Icons.Filled.Settings, R.string.more_rules, R.string.more_rules_hint, TAG_MORE_RULES) { onOpen(BookingRulesKey) } }
             item { HorizontalDivider() }
             item {
                 ListItem(
@@ -103,6 +122,19 @@ fun MoreScreen(state: MoreUiState, onSignOut: () -> Unit) {
     }
 }
 
+@Composable
+private fun SetupItem(icon: ImageVector, @StringRes title: Int, @StringRes hint: Int, tag: String, onClick: () -> Unit) {
+    ListItem(
+        modifier = Modifier
+            .clickable(onClick = onClick)
+            .testTag(tag),
+        leadingContent = { Icon(icon, contentDescription = null) },
+        supportingContent = { Text(stringResource(hint)) },
+    ) {
+        Text(stringResource(title))
+    }
+}
+
 private fun MoreUiState.roleLabel(): Int = when {
     role == MembershipRole.Owner && isStudio -> R.string.more_role_studio_owner
     role == MembershipRole.Owner -> R.string.more_role_owner
@@ -117,6 +149,10 @@ private fun accountDetails(state: MoreUiState): String? =
 /** Test tags (public: the app's wiring test signs out through them). */
 const val TAG_SIGN_OUT = "more_sign_out"
 const val TAG_SIGN_OUT_CONFIRM = "more_sign_out_confirm"
+const val TAG_MORE_LIST = "more_list"
+const val TAG_MORE_SERVICES = "more_services"
+const val TAG_MORE_SCHEDULE = "more_schedule"
+const val TAG_MORE_RULES = "more_rules"
 
 @Preview(showBackground = true)
 @Composable

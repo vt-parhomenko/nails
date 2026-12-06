@@ -31,6 +31,12 @@ import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.CancelReason
 import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientChoice
+import ua.nails.core.model.DayMinute
+import ua.nails.core.model.ExceptionMode
+import ua.nails.core.model.RuleOverrides
+import ua.nails.core.model.ScheduleExceptionDraft
+import ua.nails.core.model.ScheduleInterval
+import ua.nails.core.model.ServiceChanges
 import ua.nails.core.model.NewAppointment
 import ua.nails.core.model.NewClient
 import ua.nails.core.model.Reschedule
@@ -237,6 +243,104 @@ class LiveServerCheckTest {
         api.logout()
     }
 
+    /**
+     * Plan 1.4.4: "зміни на телефоні одразу змінюють вікна на сторінці запису (кеш доступності інвалідовано)". Every
+     * change goes through the app's network layer; the booking page's own API (`/api/public/v1/{slug}/availability`)
+     * is read before it (so the server's availability cache holds the old answer, TTL 5 min) and right after it.
+     * Everything is put back at the end.
+     */
+    @Test
+    fun scheduleServicesAndRulesChangeTheBookingPageAtOnce() = runTest {
+        assumeTrue("NAILS_LIVE_API is not set", baseUrl != null)
+        val config = NetworkConfig(baseUrl!!, appVersionCode = 1)
+        api = RetrofitMasterNetworkDataSource(createMasterApi(config, createOkHttpClient(config, tokens, extraInterceptors = emptyList())), json)
+        tokens.token = api.issueToken(phone, code, "live-check-${UUID.randomUUID()}", "LiveServerCheckTest").ok("sign-in").token
+        val me = api.me().ok("me")
+        val staffId = requireNotNull(me.staffId) { "the demo owner works too" }
+        val zone = me.timeZone
+        val service = api.services().ok("services").first { it.isActive && it.isBookableOnline && it.kind == ServiceKind.Main }
+        val today = LocalDate.now(zone)
+        val rules = api.bookingRules().ok("rules")
+        val day = (15L..45L).map { today.plusDays(it) }
+            .filter { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }
+            .first { date -> publicSlots(service.id, date).size >= 2 && api.appointments(date, date).ok("day").isEmpty() }
+        val before = publicSlots(service.id, day)
+
+        // A day off from the phone: the page has no windows that day at once; deleting it brings them back.
+        val dayOff = api.createScheduleException(staffId, ScheduleExceptionDraft(day, day, ExceptionMode.DayOff, "Перевірка 1.4.4", emptyList()))
+            .ok("day off")
+        assertEquals("day off on the booking page", emptyList<String>(), publicSlots(service.id, day))
+        api.deleteScheduleException(staffId, dayOff.id).ok("delete the day off")
+        assertEquals(before, publicSlots(service.id, day))
+
+        // Other hours that day: only windows inside 10:00–12:30.
+        val hours = api.createScheduleException(
+            staffId,
+            ScheduleExceptionDraft(day, day, ExceptionMode.Replace, null, listOf(ScheduleInterval(null, DayMinute.of(10), DayMinute.of(12, 30)))),
+        ).ok("other hours")
+        try {
+            val inside = publicSlots(service.id, day)
+            assertTrue("windows inside the new hours: $inside", inside.isNotEmpty() && inside.all { start -> start.localTime(zone) in LocalTime.of(10, 0)..LocalTime.of(12, 30) })
+            // The same exception edited with its version: a day off.
+            api.updateScheduleException(staffId, hours.id, hours.version, ScheduleExceptionDraft(day, day, ExceptionMode.DayOff, null, emptyList()))
+                .ok("edit the exception")
+            assertEquals(emptyList<String>(), publicSlots(service.id, day))
+        } finally {
+            api.deleteScheduleException(staffId, hours.id).ok("delete other hours")
+        }
+        assertEquals(before, publicSlots(service.id, day))
+
+        // A new weekly template from that day with the day off; then the old one again from the same day.
+        val templates = api.scheduleTemplates(staffId).ok("templates")
+        val inForce = templates.first { it.isInForceOn(day) }
+        try {
+            api.setScheduleTemplate(staffId, day, inForce.intervals.filter { it.weekday != day.dayOfWeek }).ok("template without that weekday")
+            assertEquals("the weekly template reaches the page", emptyList<String>(), publicSlots(service.id, day))
+        } finally {
+            api.setScheduleTemplate(staffId, day, inForce.intervals).ok("template back")
+        }
+        assertEquals(before, publicSlots(service.id, day))
+
+        // The service: a longer duration changes the windows; not bookable online — the page refuses it.
+        try {
+            api.updateService(service.id, service.version, ServiceChanges(durationMin = service.durationMin + 120)).ok("longer service")
+            assertTrue("windows of a longer service differ", publicSlots(service.id, day) != before)
+            val offline = api.service(service.id).ok("service")
+            api.updateService(service.id, offline.version, ServiceChanges(isBookableOnline = false)).ok("not online")
+            assertEquals("the page does not offer it", 422, publicSlotsStatus(service.id, day))
+        } finally {
+            val now = api.service(service.id).ok("service again")
+            api.updateService(service.id, now.version, ServiceChanges(durationMin = service.durationMin, isBookableOnline = true)).ok("service back")
+        }
+        assertEquals(before, publicSlots(service.id, day))
+
+        // General rules: another compaction (all windows vs. a few) shows at once.
+        val other = rules.copy(compactionEnabled = !rules.compactionEnabled, compactionSlots = 2, slotStepMinutes = 30)
+        try {
+            api.setBookingRules(other).ok("other rules")
+            assertTrue("windows with other rules differ", publicSlots(service.id, day) != before)
+        } finally {
+            api.setBookingRules(rules).ok("rules back")
+        }
+        assertEquals(before, publicSlots(service.id, day))
+
+        // A period with other rules on that day only.
+        val period = api.createBookingRulesPeriod(day, day, RuleOverrides(compactionEnabled = !rules.compactionEnabled, compactionSlots = 2, slotStepMinutes = 30))
+            .ok("period")
+        try {
+            assertTrue("the period changes its day", publicSlots(service.id, day) != before)
+            val next = generateSequence(day.plusDays(1)) { it.plusDays(1) }
+                .first { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }
+            val nextSlots = publicSlots(service.id, next)
+            api.updateBookingRulesPeriod(period.id, period.version, day, next, period.rules).ok("longer period")
+            assertTrue("and the next day once it covers it", publicSlots(service.id, next) != nextSlots || nextSlots.isEmpty())
+        } finally {
+            api.deleteBookingRulesPeriod(period.id).ok("delete the period")
+        }
+        assertEquals(before, publicSlots(service.id, day))
+        api.logout()
+    }
+
     private fun publicSlots(serviceId: String, date: LocalDate): List<String> {
         val (_, slots) = call(
             Request.Builder().url("${baseUrl}api/public/v1/$slug/availability/slots?service=$serviceId&date=$date")
@@ -244,6 +348,13 @@ class LiveServerCheckTest {
         )
         return slots["data"]?.jsonObject?.get("slots")?.jsonArray?.map { it.jsonObject["start"]!!.jsonPrimitive.content }.orEmpty()
     }
+
+    private fun publicSlotsStatus(serviceId: String, date: LocalDate): Int = call(
+        Request.Builder().url("${baseUrl}api/public/v1/$slug/availability/slots?service=$serviceId&date=$date")
+            .header("Accept", "application/json").build(),
+    ).first
+
+    private fun String.localTime(zone: ZoneId): LocalTime = OffsetDateTime.parse(this).atZoneSameInstant(zone).toLocalTime()
 
     /** A booking from the public page with [clientPhone]; the answer as it is (201, or 422 `contact_master`). */
     private fun publicBookingAttempt(serviceId: String, date: LocalDate, name: String, clientPhone: String): Pair<Int, JsonObject> {

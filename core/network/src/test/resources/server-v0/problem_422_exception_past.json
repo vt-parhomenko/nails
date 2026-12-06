@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Перевірте введені дані.","status":422,"code":"validation_failed","errors":{"date_from":["Дата вже минула: змінювати можна лише сьогодні й наступні дні."]}}

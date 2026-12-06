@@ -23,6 +23,7 @@ import ua.nails.core.testing.FakeSessionRepository
 import ua.nails.core.testing.MainDispatcherRule
 import ua.nails.core.testing.TestCalendar.KYIV
 import ua.nails.core.ui.error.UserError
+import ua.nails.core.ui.format.parseHryvnias
 
 class AppointmentsViewModelTest {
     @get:Rule
