@@ -11,6 +11,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import ua.nails.core.data.AccountDataCleaner
 import ua.nails.core.data.AppearanceRepository
+import ua.nails.core.data.CachedShareRepository
+import ua.nails.core.data.ShareRepository
 import ua.nails.core.data.DeviceAppearanceRepository
 import ua.nails.core.data.AppointmentsRepository
 import ua.nails.core.data.ApplicationScope
@@ -69,6 +71,9 @@ internal interface DataBindings {
 
     @Binds
     fun appearanceRepository(impl: DeviceAppearanceRepository): AppearanceRepository
+
+    @Binds
+    fun shareRepository(impl: CachedShareRepository): ShareRepository
 
     @Binds
     fun authTokenProvider(impl: SessionTokenProvider): AuthTokenProvider

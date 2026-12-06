@@ -1,6 +1,6 @@
 # Exact versions only (architecture 2.4). Transitive versions are pinned by Gradle dependency locking
 # (gradle.lockfile in every project; refresh with `./gradlew resolveAndLockAll --write-locks`).
-# Libraries from architecture 2.4 that are not used yet (WorkManager, Coil, ZXing, Firebase)
+# Libraries from architecture 2.4 that are not used yet (WorkManager, Coil, Firebase)
 # are added together with the code that needs them.
 
 [versions]
@@ -21,6 +21,7 @@ retrofit = "3.0.0"
 serializationJson = "1.13.0"
 coroutines = "1.11.0"
 tink = "1.24.0"
+zxing = "3.5.4"               # QR code of «Поділитись» (plan 1.4.10), latest on Maven Central on 2026-12-06
 junit = "4.13.2"
 androidxTestCore = "1.7.0"
 androidxTestExt = "1.3.0"
@@ -78,6 +79,7 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 tink-android = { module = "com.google.crypto.tink:tink-android", version.ref = "tink" }
+zxing-core = { module = "com.google.zxing:core", version.ref = "zxing" }
 
 # Tests
 junit = { module = "junit:junit", version.ref = "junit" }

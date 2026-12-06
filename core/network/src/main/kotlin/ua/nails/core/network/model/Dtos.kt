@@ -476,3 +476,30 @@ internal data class CalendarAppointmentDto(
     @SerialName("client_name") val clientName: String? = null,
     @SerialName("service_names") val serviceNames: List<String> = emptyList(),
 )
+
+/** GET /tenant/share (architecture 7.4, 7.15); unfilled contacts and the bot (until stage 2) are null. */
+@Serializable
+internal data class TenantShareDto(
+    @SerialName("booking_url") val bookingUrl: String,
+    @SerialName("qr_url") val qrUrl: String,
+    @SerialName("instagram_bio_url") val instagramBioUrl: String,
+    @SerialName("landing_url") val landingUrl: String,
+    @SerialName("qr_caption") val qrCaption: String,
+    val telegram: TelegramShareDto? = null,
+    val instagram: InstagramShareDto? = null,
+    val viber: ViberShareDto? = null,
+)
+
+@Serializable
+internal data class TelegramShareDto(
+    val url: String,
+    val username: String,
+    @SerialName("has_main_web_app") val hasMainWebApp: Boolean = false,
+    val status: String = "active",
+)
+
+@Serializable
+internal data class InstagramShareDto(val url: String, val username: String)
+
+@Serializable
+internal data class ViberShareDto(val url: String)

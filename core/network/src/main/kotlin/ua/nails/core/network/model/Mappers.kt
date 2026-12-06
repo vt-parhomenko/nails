@@ -50,6 +50,10 @@ import ua.nails.core.model.Session
 import ua.nails.core.model.Slot
 import ua.nails.core.model.SlotAlternative
 import ua.nails.core.model.StaffAvailability
+import ua.nails.core.model.InstagramShare
+import ua.nails.core.model.TelegramShare
+import ua.nails.core.model.TenantShare
+import ua.nails.core.model.ViberShare
 import ua.nails.core.model.StaffDay
 import ua.nails.core.model.StaffMember
 import ua.nails.core.model.StaffOffer
@@ -449,3 +453,14 @@ private fun CalendarAppointmentDto.toModel(staffId: String) = CalendarAppointmen
 
 private fun zoneOrDefault(id: String?): ZoneId =
     id?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: Session.DEFAULT_TIME_ZONE
+
+internal fun TenantShareDto.toModel() = TenantShare(
+    bookingUrl = bookingUrl,
+    qrUrl = qrUrl,
+    instagramBioUrl = instagramBioUrl,
+    landingUrl = landingUrl,
+    qrCaption = qrCaption,
+    telegram = telegram?.let { TelegramShare(it.url, it.username, it.hasMainWebApp, it.status) },
+    instagram = instagram?.let { InstagramShare(it.url, it.username) },
+    viber = viber?.let { ViberShare(it.url) },
+)

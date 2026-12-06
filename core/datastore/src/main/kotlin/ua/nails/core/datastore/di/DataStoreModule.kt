@@ -22,11 +22,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import ua.nails.core.datastore.AppearanceStore
 import ua.nails.core.datastore.DataStoreAppearanceStore
+import ua.nails.core.datastore.DataStoreShareLinksStore
 import ua.nails.core.datastore.EncryptedSessionStore
 import ua.nails.core.datastore.EncryptedStateSerializer
 import ua.nails.core.datastore.JsonSerializer
 import ua.nails.core.datastore.SessionStore
+import ua.nails.core.datastore.ShareLinksStore
 import ua.nails.core.datastore.StoredAppearance
+import ua.nails.core.datastore.StoredShareState
 import ua.nails.core.datastore.StoredState
 
 @Module
@@ -57,6 +60,17 @@ internal object DataStoreModule {
             produceFile = { context.dataStoreFile("appearance.json") },
         )
 
+    /** The last links of «Поділитись» (plan 1.4.10): public links, plain JSON; cleared with the account's data. */
+    @Provides
+    @Singleton
+    fun shareDataStore(@ApplicationContext context: Context): DataStore<StoredShareState> =
+        DataStoreFactory.create(
+            serializer = JsonSerializer(StoredShareState.serializer(), StoredShareState()),
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredShareState() },
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            produceFile = { context.dataStoreFile("share.json") },
+        )
+
     /** Tink AEAD whose keyset is wrapped by a key in Android Keystore (architecture 10.9). */
     private fun keystoreAead(context: Context): Aead {
         AeadConfig.register()
@@ -78,4 +92,7 @@ internal interface DataStoreBindings {
 
     @Binds
     fun appearanceStore(impl: DataStoreAppearanceStore): AppearanceStore
+
+    @Binds
+    fun shareLinksStore(impl: DataStoreShareLinksStore): ShareLinksStore
 }

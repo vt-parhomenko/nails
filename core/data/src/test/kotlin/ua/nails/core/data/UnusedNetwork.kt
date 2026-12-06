@@ -13,6 +13,7 @@ import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientMerge
 import ua.nails.core.model.ClientSummary
 import ua.nails.core.model.Me
+import ua.nails.core.model.TenantShare
 import ua.nails.core.model.NewAppointment
 import ua.nails.core.model.NewClient
 import ua.nails.core.model.NewService
@@ -156,4 +157,6 @@ internal abstract class UnusedNetwork : MasterNetworkDataSource {
     ): ApiResult<BookingRulesPeriod> = error("not used")
 
     override suspend fun deleteBookingRulesPeriod(id: String): ApiResult<Unit> = error("not used")
+
+    override suspend fun tenantShare(): ApiResult<TenantShare> = error("not used")
 }

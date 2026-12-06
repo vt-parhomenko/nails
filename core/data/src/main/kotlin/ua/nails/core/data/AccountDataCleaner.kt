@@ -3,11 +3,13 @@ package ua.nails.core.data
 import javax.inject.Inject
 import ua.nails.core.database.CalendarCacheDao
 import ua.nails.core.database.ClientMergeDao
+import ua.nails.core.datastore.ShareLinksStore
 
 /**
  * Wipes everything cached for the signed-in account (architecture 10.9) on sign-out, on 401 and before a new
- * sign-in: data of one account is never shown to another. Every new local cache (e.g. the last
- * GET /tenant/share for "Поділитись", plan task 1.4.10) is cleared here too.
+ * sign-in: data of one account is never shown to another. Every new local cache is cleared here too: the calendar,
+ * device merges of clients, the last GET /tenant/share of «Поділитись» (plan 1.4.10). Device settings (color scheme,
+ * plan 1.4.12) are not account data and stay.
  */
 internal interface AccountDataCleaner {
     suspend fun clear()
@@ -16,9 +18,11 @@ internal interface AccountDataCleaner {
 internal class CacheAccountDataCleaner @Inject constructor(
     private val calendar: CalendarCacheDao,
     private val clientMerges: ClientMergeDao,
+    private val shareLinks: ShareLinksStore,
 ) : AccountDataCleaner {
     override suspend fun clear() {
         calendar.clear()
         clientMerges.clear()
+        shareLinks.clear()
     }
 }

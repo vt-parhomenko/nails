@@ -16,6 +16,8 @@ dependencies {
     api(project(":core:network"))
     api(project(":core:designsystem"))
     api(libs.androidx.navigation3.runtime)
+    // Scenes for a bottom sheet and a full-screen dialog over the stack («Поділитись», plan 1.4.10).
+    implementation(libs.androidx.navigation3.ui)
 
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)

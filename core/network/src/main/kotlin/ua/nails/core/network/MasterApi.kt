@@ -40,6 +40,7 @@ import ua.nails.core.network.model.PageDto
 import ua.nails.core.network.model.RescheduleDto
 import ua.nails.core.network.model.ServiceDto
 import ua.nails.core.network.model.StaffAvailabilityDto
+import ua.nails.core.network.model.TenantShareDto
 import ua.nails.core.network.model.TokenDto
 import ua.nails.core.network.model.TokenRequestDto
 import ua.nails.core.network.model.UpdateAppointmentDto
@@ -284,4 +285,8 @@ internal interface MasterApi {
         @Query("from") from: String,
         @Query("to") to: String,
     ): CalendarDto
+
+    /** Links for «Поділитись» (architecture 7.4, 7.15): any member; not cached by the server. */
+    @GET("api/v1/tenant/share")
+    suspend fun tenantShare(): TenantShareDto
 }

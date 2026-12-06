@@ -105,6 +105,40 @@ class ScheduleOfflineUiTest {
     }
 
     @Test
+    fun shareIsOnTheRootTodayAndWorksOffline() {
+        var dayFromWeek by mutableStateOf(false)
+        var shares = 0
+        val state = TodayUiState(
+            anchor = today,
+            today = today,
+            zone = KYIV,
+            now = now,
+            cached = mapOf(today to Cached(TestCalendar.day(today), loadedAt)),
+        )
+        compose.setContent {
+            NailsTheme {
+                CompositionLocalProvider(LocalNetworkStatus provides NetworkStatus(isOnline = false)) {
+                    TodayScreen(
+                        state = state,
+                        onDayShown = {},
+                        onRefresh = {},
+                        isDayOpenedFromWeek = dayFromWeek,
+                        actions = TodayActions(onShare = { shares++ }),
+                    )
+                }
+            }
+        }
+
+        // «Поділитись» reads the stored links (plan 1.4.10), so offline it stays.
+        compose.onNodeWithContentDescription("Поділитись").assertIsEnabled().performClick()
+        assertEquals(1, shares)
+
+        // One button in the app: on the root «Сьогодні», not on a day opened from the week.
+        dayFromWeek = true
+        compose.onNodeWithTag(TAG_SHARE).assertDoesNotExist()
+    }
+
+    @Test
     fun weekOfflineShowsTheCachedDays() {
         val state = WeekUiState(
             anchor = today,

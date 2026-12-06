@@ -34,4 +34,33 @@
     <string name="theme_mode_system">Як у системі</string>
     <string name="theme_mode_light">Світла</string>
     <string name="theme_mode_dark">Темна</string>
+    <!-- «Поділитись» (plan 1.4.10, architecture 10.10). -->
+    <string name="share_title">Поділитись</string>
+    <string name="share_booking_text">Онлайн-запис: %1$s</string>
+    <string name="share_send_link">Надіслати посилання на запис</string>
+    <string name="share_show_qr">Показати QR-код</string>
+    <string name="share_show_qr_hint">На весь екран, щоб клієнт відсканував</string>
+    <string name="share_save_qr">Зберегти QR як картинку</string>
+    <string name="share_save_qr_hint">Для друку, у Галерею</string>
+    <string name="share_qr_saved">Збережено в Галерею</string>
+    <string name="share_qr_saved_share">Поділитися</string>
+    <string name="share_qr_not_saved">Не вдалося зберегти картинку. Спробуйте ще раз</string>
+    <string name="share_copied">Скопійовано</string>
+    <string name="share_not_loaded">Посилання ще не завантажені. %1$s</string>
+    <string name="share_retry">Повторити</string>
+    <string name="share_share">Поділитися</string>
+    <string name="share_copy">Копіювати</string>
+    <string name="share_telegram">Telegram-бот</string>
+    <string name="share_telegram_problem">Проблема з ботом</string>
+    <string name="share_viber">Viber</string>
+    <string name="share_add_viber">Додати Viber у профілі</string>
+    <string name="share_add_viber_hint">Посилання на чат з’явиться тут, щойно Viber буде в профілі</string>
+    <string name="share_instagram">Instagram</string>
+    <string name="share_instagram_bio">Посилання для біо Instagram</string>
+    <string name="share_open_profile">Відкрити профіль</string>
+    <string name="share_copy_bio">Копіювати посилання для біо</string>
+    <string name="share_add_instagram">Додати Instagram у профілі</string>
+    <string name="share_add_instagram_hint">Профіль і посилання для біо з’являться тут, щойно Instagram буде в профілі</string>
+    <string name="share_qr_description">QR-код сторінки запису: %1$s</string>
+    <string name="share_qr_close">Закрити</string>
 </resources>

@@ -15,6 +15,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ua.nails.core.datastore.StoredShareLinks
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
@@ -91,8 +92,11 @@ class DefaultClientsRepositoryTest {
         assertTrue(repository.observeMergesInto("c1").first().isEmpty())
 
         repository.merge(lena, "c1")
-        CacheAccountDataCleaner(db.calendarCacheDao(), db.clientMergeDao()).clear()
+        val shareLinks = InMemoryShareLinksStore()
+        shareLinks.save(StoredShareLinks("k1", "https://example.ua/demo/book?src=link", "q", "i", "l", "c"))
+        CacheAccountDataCleaner(db.calendarCacheDao(), db.clientMergeDao(), shareLinks).clear()
         assertTrue(repository.observeMergesInto("c1").first().isEmpty())
+        assertNull("the last links of «Поділитись» go with the account (plan 1.4.10)", shareLinks.links.first())
     }
 
     @Test

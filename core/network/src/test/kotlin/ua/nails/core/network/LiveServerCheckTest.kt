@@ -12,9 +12,11 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonObject
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -341,6 +343,47 @@ class LiveServerCheckTest {
         api.logout()
     }
 
+    /**
+     * Plan 1.4.10: every link of «Поділитись» opens the booking page, and a booking made through it is counted in the
+     * source statistics under its own label (`qr`, `link`, `ig`). That the QR picture decodes back into `qr_url` is
+     * checked by `QrCodesTest` (`:feature:settings`); here the chain goes on from `qr_url`.
+     */
+    @Test
+    fun shareLinksOpenTheBookingPageAndCountTheirSource() = runTest {
+        assumeTrue("NAILS_LIVE_API is not set", baseUrl != null)
+        val config = NetworkConfig(baseUrl!!, appVersionCode = 1)
+        api = RetrofitMasterNetworkDataSource(createMasterApi(config, createOkHttpClient(config, tokens, extraInterceptors = emptyList())), json)
+        tokens.token = api.issueToken(phone, code, "live-check-${UUID.randomUUID()}", "LiveServerCheckTest").ok("sign-in").token
+        val zone = api.me().ok("me").timeZone
+        val share = api.tenantShare().ok("share")
+        val service = api.services().ok("services").first { it.isActive && it.kind == ServiceKind.Main && it.isBookableOnline }
+        val day = (21L..35L).map { LocalDate.now(zone).plusDays(it) }
+            .first { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY && publicSlots(service.id, it).size >= 3 }
+
+        fun counted(label: String): Int {
+            val (status, stats) = call(Request.Builder().url("${baseUrl}api/v1/stats/summary?from=$day&to=$day").authorized().build())
+            assertEquals("stats: $stats", 200, status)
+            return stats["data"]!!.jsonObject["sources"]!!.jsonArray
+                .filter { it.jsonObject["referral_src"]?.jsonPrimitive?.contentOrNull == label }
+                .sumOf { it.jsonObject["appointments"]!!.jsonPrimitive.content.toInt() }
+        }
+
+        for ((url, label) in listOf(share.qrUrl to "qr", share.bookingUrl to "link", share.instagramBioUrl to "ig")) {
+            // The page itself, as a phone camera or a messenger opens it (the public base of this stack is the API host).
+            val page = baseUrl!!.toHttpUrl().newBuilder().encodedPath(url.toHttpUrl().encodedPath).encodedQuery(url.toHttpUrl().encodedQuery).build()
+            val (status, _) = callRaw(Request.Builder().url(page).header("Accept", "text/html").build())
+            assertEquals("booking page $page", 200, status)
+            assertEquals(label, page.queryParameter("src"))
+
+            // The booking page sends the `src` of its address with the booking (resources/js/booking/main.tsx).
+            val before = counted(label)
+            val (booked, answer) = publicBookingAttempt(service.id, day, "Поділитись $label", "+38067" + (1_000_000..9_999_999).random(), src = page.queryParameter("src"))
+            assertEquals("public booking via $label: $answer", 201, booked)
+            assertEquals("statistics count it as $label", before + 1, counted(label))
+        }
+        api.logout()
+    }
+
     private fun publicSlots(serviceId: String, date: LocalDate): List<String> {
         val (_, slots) = call(
             Request.Builder().url("${baseUrl}api/public/v1/$slug/availability/slots?service=$serviceId&date=$date")
@@ -357,7 +400,7 @@ class LiveServerCheckTest {
     private fun String.localTime(zone: ZoneId): LocalTime = OffsetDateTime.parse(this).atZoneSameInstant(zone).toLocalTime()
 
     /** A booking from the public page with [clientPhone]; the answer as it is (201, or 422 `contact_master`). */
-    private fun publicBookingAttempt(serviceId: String, date: LocalDate, name: String, clientPhone: String): Pair<Int, JsonObject> {
+    private fun publicBookingAttempt(serviceId: String, date: LocalDate, name: String, clientPhone: String, src: String? = null): Pair<Int, JsonObject> {
         val public = "${baseUrl}api/public/v1/$slug"
         val (_, consent) = call(Request.Builder().url("$public/consent").header("Accept", "application/json").build())
         val version = consent["data"]!!.jsonObject["version"]!!.jsonPrimitive.content
@@ -368,6 +411,7 @@ class LiveServerCheckTest {
             put("phone", clientPhone)
             putJsonObject("consent") { put("document_version", version) }
             put("turnstile_token", "XXXX.DUMMY.TOKEN.XXXX")
+            src?.let { put("src", it) }
         }
         return call(
             Request.Builder().url("$public/bookings").header("Accept", "application/json")
@@ -386,6 +430,8 @@ class LiveServerCheckTest {
         assertEquals(ProblemCode.OUTSIDE_HOURS_CONFIRMATION_REQUIRED, error.problemCode)
         return api.createAppointment(request.copy(outsideHours = true), UUID.randomUUID().toString()).ok("past visit outside hours")
     }
+
+    private fun callRaw(request: Request): Pair<Int, String> = plain.newCall(request).execute().use { it.code to it.body.string() }
 
     private fun call(request: Request): Pair<Int, JsonObject> = plain.newCall(request).execute().use { response ->
         val body = response.body.string()

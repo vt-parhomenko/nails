@@ -42,6 +42,9 @@ import ua.nails.core.model.ServiceKind
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.Money
 import ua.nails.core.model.TenantMode
+import ua.nails.core.model.InstagramShare
+import ua.nails.core.model.TelegramShare
+import ua.nails.core.model.ViberShare
 
 /**
  * Replays responses of the server through the whole network stack. Fixtures live in `src/test/resources/server-v0`;
@@ -683,6 +686,33 @@ class ServerContractV0Test {
         val patchBody = NetworkJson.parseToJsonElement(patch.body!!.utf8()).jsonObject
         assertEquals("open end is sent as null", JsonNull, patchBody["date_to"])
         assertEquals(JsonNull, patchBody["confirmation_mode"])
+    }
+
+    @Test
+    fun shareLinksWithAndWithoutContactsAreRead() = runTest {
+        tokens.token = "t"
+        reply(200, "tenant_share_200.json")
+        reply(200, "tenant_share_contacts_200.json")
+        reply(200, "tenant_share_telegram_200.json")
+
+        val bare = (source.tenantShare() as ApiResult.Success).value
+        val filled = (source.tenantShare() as ApiResult.Success).value
+        val withBot = (source.tenantShare() as ApiResult.Success).value
+
+        assertEquals("/api/v1/tenant/share", server.takeRequest().url.encodedPath)
+        assertEquals("https://example.ua/demo/book?src=link", bare.bookingUrl)
+        assertEquals("https://example.ua/demo/book?src=qr", bare.qrUrl)
+        assertEquals("https://example.ua/demo/book?src=ig", bare.instagramBioUrl)
+        assertEquals("https://example.ua/demo", bare.landingUrl)
+        assertEquals("Онлайн-запис · Демо-майстер", bare.qrCaption)
+        assertNull("no bot before stage 2", bare.telegram)
+        assertNull(bare.instagram)
+        assertNull(bare.viber)
+        assertEquals(InstagramShare("https://instagram.com/demo.nails", "demo.nails"), filled.instagram)
+        assertEquals(ViberShare("viber://chat?number=%2B380671234567"), filled.viber)
+        assertNull(filled.telegram)
+        assertEquals(TelegramShare("https://t.me/olena_nails_bot?startapp", "olena_nails_bot", true, "token_invalid"), withBot.telegram)
+        assertTrue(withBot.telegram!!.hasProblem)
     }
 
     private fun reschedule() = Reschedule(

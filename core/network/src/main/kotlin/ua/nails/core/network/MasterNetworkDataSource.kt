@@ -31,6 +31,7 @@ import ua.nails.core.model.Page
 import ua.nails.core.model.Reschedule
 import ua.nails.core.model.Service
 import ua.nails.core.model.StaffAvailability
+import ua.nails.core.model.TenantShare
 import ua.nails.core.network.model.AddonIdsDto
 import ua.nails.core.network.model.AliasesDto
 import ua.nails.core.network.model.BlockClientDto
@@ -195,6 +196,9 @@ interface MasterNetworkDataSource {
 
     /** Calendar of the inclusive date range, at most [MAX_CALENDAR_DAYS] days (architecture 7.12). */
     suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar>
+
+    /** Links for «Поділитись» (architecture 7.4, 10.10); `telegram` is null until a bot is connected (stage 2). */
+    suspend fun tenantShare(): ApiResult<TenantShare>
 
     companion object {
         /** Server limit of GET /calendar and GET /availability. */
@@ -443,6 +447,8 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
         }
         return apiCall(json) { api.calendar(from.toString(), to.toString()).toModel() }
     }
+
+    override suspend fun tenantShare(): ApiResult<TenantShare> = apiCall(json) { api.tenantShare().toModel() }
 
     private companion object {
         const val MAX_PAGES = 20

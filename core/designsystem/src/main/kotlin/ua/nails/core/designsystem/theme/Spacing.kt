@@ -28,6 +28,8 @@ data class Spacing(
     val formLabelWidth: Dp = 72.dp,
     /** A color sample of a color scheme in the settings (plan 1.4.12). */
     val swatchSize: Dp = 24.dp,
+    /** Largest side of the QR code on the screen (plan 1.4.10): big enough to scan from a phone, not wider on tablets. */
+    val qrMaxSize: Dp = 360.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }

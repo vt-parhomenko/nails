@@ -22,6 +22,7 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import ua.nails.core.ui.navigation.LocalNavigator
+import ua.nails.core.ui.navigation.appSceneStrategies
 import ua.nails.feature.clients.clientsEntries
 import ua.nails.feature.rules.rulesEntries
 import ua.nails.feature.schedule.scheduleEntries
@@ -93,9 +94,12 @@ private fun AppNavDisplay(navigation: AppNavigationState, modifier: Modifier = M
             entryProvider = entryProvider,
         )
     }
+    // Bottom sheets («Поділитись») and full-screen dialogs (its QR code) sit over the screens under them.
+    val sceneStrategies = remember { appSceneStrategies<NavKey>() }
     NavDisplay(
         entries = navigation.visibleTabs.flatMap { entriesByTab.getValue(it) },
         modifier = modifier,
+        sceneStrategies = sceneStrategies,
         onBack = { navigation.goBack() },
     )
 }

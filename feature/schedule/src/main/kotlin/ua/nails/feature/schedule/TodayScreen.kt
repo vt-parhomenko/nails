@@ -10,6 +10,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
@@ -42,10 +44,12 @@ import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
+import ua.nails.core.designsystem.icon.NailsIcons
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.navigation.AppointmentFormKey
 import ua.nails.core.ui.navigation.AppointmentKey
 import ua.nails.core.ui.navigation.LocalNavigator
+import ua.nails.core.ui.navigation.ShareKey
 import ua.nails.core.ui.network.LocalNetworkStatus
 import ua.nails.core.ui.network.OfflineBanner
 import ua.nails.core.ui.tenant.LocalTenantUi
@@ -90,6 +94,7 @@ fun TodayRoute(date: LocalDate? = null) {
             onOpenWeek = { shown -> navigator.navigate(WeekKey(shown.toString())) },
             onOpenAppointments = { filter -> navigator.navigate(AppointmentsKey(filter)) },
             onOpenAppointment = { id -> navigator.navigate(AppointmentKey(id)) },
+            onShare = { navigator.navigate(ShareKey) },
             onNewAppointment = { shown, free ->
                 navigator.navigate(
                     AppointmentFormKey(
@@ -109,6 +114,8 @@ data class TodayActions(
     val onOpenWeek: (LocalDate) -> Unit = {},
     val onOpenAppointments: (AppointmentsFilter) -> Unit = {},
     val onOpenAppointment: (String) -> Unit = {},
+    /** «Поділитись» (architecture 10.10): one button of the app, on the root «Сьогодні»; works offline too. */
+    val onShare: () -> Unit = {},
     /** New appointment on the shown day; with the tapped free time when there is one. */
     val onNewAppointment: (LocalDate, TimelineItem.Free?) -> Unit = { _, _ -> },
 )
@@ -162,11 +169,12 @@ fun TodayScreen(
                 },
                 title = { DayTitle(date = shownDate, today = today) },
                 actions = {
+                    // An icon, not a text button: with «Поділитись» (plan 1.4.10) the bar is otherwise too full for the day.
                     if (shownDate != today) {
-                        TextButton(
+                        IconButton(
                             onClick = { scope.launch { pagerState.animateScrollToPage(anchor.pageOf(today)) } },
                             modifier = Modifier.testTag(TAG_GO_TODAY),
-                        ) { Text(stringResource(R.string.today_go_today)) }
+                        ) { Icon(NailsIcons.Today, contentDescription = stringResource(R.string.today_go_today)) }
                     }
                     if (!isDayOpenedFromWeek) {
                         TextButton(
@@ -178,6 +186,9 @@ fun TodayScreen(
                             modifier = Modifier.testTag(TAG_OPEN_APPOINTMENTS),
                         ) {
                             Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.appointments_title))
+                        }
+                        IconButton(onClick = actions.onShare, modifier = Modifier.testTag(TAG_SHARE)) {
+                            Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.today_share))
                         }
                     }
                 },
@@ -240,11 +251,13 @@ private fun DayTitle(date: LocalDate, today: LocalDate) {
         else -> UkFormats.weekday(date)
     }
     Column {
-        Text(relative, style = MaterialTheme.typography.titleLarge)
+        Text(relative, style = MaterialTheme.typography.titleLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
         Text(
             text = UkFormats.dayMonth(date, today),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
@@ -254,3 +267,4 @@ internal const val TAG_GO_TODAY = "today_go_today"
 internal const val TAG_OPEN_WEEK = "today_open_week"
 internal const val TAG_OPEN_APPOINTMENTS = "today_open_appointments"
 internal const val TAG_NEW_APPOINTMENT = "today_new_appointment"
+internal const val TAG_SHARE = "today_share"
