@@ -89,6 +89,11 @@ services:
   migrate:
     <<: *dev-app
 
+  # Консоль оператора: docker compose -f compose.yaml -f compose.dev.yaml run --rm ops <команда>
+  # (у dev креди nails_ops є й у app, тож працює й exec app php artisan <команда>).
+  ops:
+    <<: *dev-app
+
   # Суперкористувач nails/nails — лише для IDE, initdb і створення тестових БД (tests/Support/TestDatabase.php).
   # Застосунок працює під nails_app, міграції — під nails_migrator (арх. 5.1, deploy/env/dev.env).
   # Init-скрипти виконуються лише на порожньому томі: після їх зміни — down -v.

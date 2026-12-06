@@ -1,0 +1,50 @@
+<?php
+
+/*
+ * Тексти консолі оператора (арх. 14.7).
+ */
+
+return [
+
+    'tenant_create' => [
+        'invalid_name' => 'Вкажіть назву тенанта (--name), до 100 символів.',
+        'invalid_slug' => 'Неприпустимий slug «:slug»: 3–40 символів a-z, 0-9 і дефіс, без дефіса на краях, не зарезервоване слово.',
+        'slug_taken' => 'Тенант зі slug «:slug» уже існує.',
+        'invalid_phone' => 'Телефон власника (--owner-phone) має бути українським мобільним номером, наприклад +380671234567.',
+        'invalid_owner_name' => "Ім'я власника (--owner-name) — до 100 символів.",
+        'invalid_mode' => 'Режим (--mode) — solo або studio.',
+        'invalid_timezone' => 'Невідомий часовий пояс «:timezone».',
+        'created' => 'Тенант «:name» створено.',
+        'owner_created' => 'новий користувач',
+        'owner_existing' => 'наявний користувач',
+        'next_steps' => 'Сторінка запису: :url. Код входу для власника: ops auth:login-code :phone',
+    ],
+
+    'login_code' => [
+        'invalid_phone' => 'Телефон має бути українським мобільним номером, наприклад +380671234567.',
+        'unknown_phone' => 'Користувача з таким телефоном немає. Майстрів реєструє tenant:create.',
+        'user_disabled' => 'Користувача вимкнено, код не видається.',
+        'issued' => 'Код входу для :phone: :code (дійсний :minutes хв, одноразовий).',
+    ],
+
+    'consent_publish' => [
+        'invalid_kind' => 'Вид документа (--kind) — pd_consent або privacy.',
+        'invalid_version' => 'Неприпустима версія «:version»: до 32 символів 0-9, A-Z, a-z, крапка, дефіс, підкреслення.',
+        'file_missing' => 'Файл тексту не знайдено: :path',
+        'published' => 'Опубліковано :kind версії :version (:locale), sha256 :sha.',
+        'already_published' => ':kind версії :version (:locale) уже опубліковано з тим самим текстом — нічого не змінено.',
+        'conflict' => ':kind версії :version (:locale) уже опубліковано з іншим текстом. Опублікований текст незмінний: збережіть зміни як нову версію.',
+    ],
+
+    'catalog_seed' => [
+        'done' => 'Довідник оновлено. Категорії: +:categories_inserted, змінено :categories_updated, деактивовано :categories_deactivated. Послуги: +:services_inserted, змінено :services_updated, деактивовано :services_deactivated.',
+        'unchanged' => 'Довідник уже актуальний — нічого не змінено.',
+    ],
+
+    'demo_seed' => [
+        'production_forbidden' => 'Демо-тенант не створюється в production.',
+        'exists' => 'Демо-тенант «:slug» уже існує — нічого не змінено.',
+        'created' => 'Демо-тенант «:slug» створено: :services послуги, розклад пн–пт 09:00–18:00.',
+    ],
+
+];

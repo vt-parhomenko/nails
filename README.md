@@ -50,6 +50,20 @@ dc exec app composer analyse           # Larastan
 dc down                                # зупинити (додати -v, щоб стерти БД і Redis)
 ```
 
+## Консоль оператора
+
+Супер-адмінки немає: тенанти, коди входу, довідник і тексти згоди керуються командами Artisan у сервісі `ops`
+(арх. 14.7). Кожен виклик пишеться в `ops_audit_log` (хто, коли, з якими аргументами, з яким кодом завершення).
+
+```sh
+# на сервері (з deploy/, потрібні env/app.env і env/ops.env); у dev — те саме через dc run --rm ops …
+docker compose run --rm ops catalog:seed                        # довідник послуг (ідемпотентно)
+docker compose run --rm ops consent:publish 2026-12-06          # текст згоди resources/legal/uk/pd_consent/2026-12-06.md
+docker compose run --rm ops tenant:create --name="Олена Манікюр" --slug=olena-nails --owner-phone=+380671234567
+docker compose run --rm ops auth:login-code +380671234567       # одноразовий код входу на 15 хв
+docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише не в production: усе вище одним викликом + послуги
+```
+
 ## CI локально
 
 GitHub Actions (`.github/workflows/ci.yml`) виконують ті самі команди. З кореня репозиторію:
@@ -92,7 +106,10 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
-| `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |
+| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `demo:seed` |
+| `database/seeders/data/catalog_uk.php` | Стандартний довідник послуг для `catalog:seed` (арх. 4.3.1) |
+| `resources/legal/{locale}/{kind}/{version}.md` | Тексти згоди й політики для `consent:publish` (один файл — одна версія) |
+| `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` і `ops` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |
 | `deploy/compose.dev.yaml` | Dev-оверлей: bind mount, `setup`, знижені ліміти, `vite`, `tunnel` |
 | `deploy/compose.ci.yaml` | Сервіси для джобу `tests` |
 | `deploy/Caddyfile` | FrankenPHP/Caddy: роутинг за хостом, `/media/*`, адмінка |

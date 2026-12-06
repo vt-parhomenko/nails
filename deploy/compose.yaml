@@ -88,6 +88,23 @@ services:
       postgres:
         condition: service_healthy
 
+  # Консоль оператора (арх. 14.7): docker compose run --rm ops <команда> [аргументи], наприклад
+  #   docker compose run --rm ops tenant:create --name="Олена Манікюр" --slug=olena-nails --owner-phone=+380671234567
+  # Тенантні команди працюють під nails_app (env/app.env), міжтенантні — під nails_ops (env/ops.env, арх. 5.5).
+  # Кожен виклик пишеться в ops_audit_log; operator — користувач хоста, що запустив команду.
+  ops:
+    <<: *app
+    profiles: ["tools"]
+    env_file:
+      - env/app.env
+      - env/ops.env
+    environment:
+      OPS_OPERATOR: ${SUDO_USER:-${USER:-unknown}}
+    entrypoint: ["app-entrypoint", "php", "artisan"]
+    command: ["list"]
+    restart: "no"
+    mem_limit: 512m
+
   postgres:
     build:
       context: ../docker/postgres

@@ -14,5 +14,9 @@
 - Токени — лише `User::createTenantToken()` (тенант і строк дії обов'язкові); jsonb-об'єкти — каст `JsonObject`, text[] — `PostgresTextArray`.
 - Feature-тести не використовують `RefreshDatabase`/`DatabaseTransactions`: стан БД дає `Tests\Support\RefreshTestDatabase`.
 - Фікстури схеми для тестів — `Tests\Support\Schema\Seed` (пише через `pgsql_migrator`, перевірки йдуть під `nails_app`).
+- Команди оператора — лише в `app/Modules/Ops/Console/Commands`, наслідують `OperatorCommand` (журнал `ops_audit_log`); телефони
+  в аргументах оголошуються в `$maskedPhoneInputs`. З'єднання `pgsql_ops` (BYPASSRLS) — лише через `Platform\Tenancy\OpsDb`
+  і лише в класах з переліку `tests/Arch/OpsTest.php` (арх. 5.5). Тексти консолі — `resources/lang/uk/ops.php`.
+- У `$signature` команд не пишіть фігурних дужок в описах опцій: парсер Laravel сприйме `{x}` як ще один аргумент.
 - Перед комітом: `composer lint`, `composer analyse`, Pest (Unit, Feature, Arch) — у CI-образі або в dev-контейнері `app`.
 - Повідомлення комітів — лише опис зміни, без трейлерів і підписів.

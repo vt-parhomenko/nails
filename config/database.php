@@ -10,7 +10,10 @@ use Illuminate\Support\Str;
  * - pgsql_audit — друге з'єднання під тією самою nails_app з власною короткою транзакцією:
  *   аудит, що має пережити відкат запиту з 4xx (TenantDb::audit()).
  * - pgsql_migrator — міграції (DDL) під nails_migrator. Креди є лише в одноразовому контейнері migrate
- *   (env/migrator.env), у dev і в тестах. pgsql_ops (nails_ops) додасть задача 1.1.4.
+ *   (env/migrator.env), у dev і в тестах.
+ * - pgsql_ops — міжтенантні операції консолі оператора під nails_ops (BYPASSRLS, DML без DDL): tenant:create,
+ *   catalog:seed, запис в ops_audit_log (арх. 5.5). Креди є лише в одноразовому контейнері ops (env/ops.env),
+ *   у dev і в тестах. Користуватися ним можна лише через App\Platform\Tenancy\OpsDb (arch-тест).
  *
  * Redis — два окремі інстанси з різними політиками витіснення (арх. 14.2):
  * - default — redis-queue (noeviction, AOF): черги, Horizon, блокування (locks);
@@ -59,6 +62,12 @@ return [
             'url' => env('DB_MIGRATOR_URL'),
             'username' => env('DB_MIGRATOR_USERNAME', 'nails_migrator'),
             'password' => env('DB_MIGRATOR_PASSWORD', ''),
+        ]),
+
+        'pgsql_ops' => array_merge($pgsql, [
+            'url' => env('DB_OPS_URL'),
+            'username' => env('DB_OPS_USERNAME', 'nails_ops'),
+            'password' => env('DB_OPS_PASSWORD', ''),
         ]),
 
     ],

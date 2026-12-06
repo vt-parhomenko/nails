@@ -157,3 +157,38 @@ it('keeps appointment_events, action_log and published consent texts append-only
 it('forbids TRUNCATE of real tables to nails_app', function (string $table) {
     expect(sqlStateAsApp("truncate {$table}"))->toBe('42501');
 })->with(['tenants', 'appointments', 'users', 'catalog_services']);
+
+/*
+ * Журнал консолі оператора (задача 1.1.4): пише лише nails_ops, рядки не видаляються, а після вставки
+ * змінюються тільки exit_code і finished_at. Рантайм застосунку (nails_app) журналу не бачить.
+ */
+
+it('hides ops_audit_log from nails_app', function () {
+    expect(sqlStateAsApp('select count(*) from ops_audit_log'))->toBe('42501')
+        ->and(sqlStateAsApp("insert into ops_audit_log (command, operator) values ('x', 'y')"))->toBe('42501')
+        ->and(sqlStateAsApp('delete from ops_audit_log'))->toBe('42501');
+});
+
+it('lets nails_ops only append to ops_audit_log and close its entries', function () {
+    $ops = DB::connection('pgsql_ops');
+    $id = $ops->table('ops_audit_log')->insertGetId(['command' => 'tenant:create', 'operator' => 'olena']);
+
+    $sqlStateAsOps = function (string $sql) use ($ops): ?string {
+        try {
+            $ops->statement($sql);
+
+            return null;
+        } catch (QueryException $e) {
+            return (string) $e->getCode();
+        }
+    };
+
+    expect($ops->selectOne('select current_user as u')->u)->toBe('nails_ops')
+        ->and($sqlStateAsOps("update ops_audit_log set exit_code = 0, finished_at = now() where id = '{$id}'"))->toBeNull()
+        ->and($sqlStateAsOps("update ops_audit_log set command = 'x' where id = '{$id}'"))->toBe('42501')
+        ->and($sqlStateAsOps("update ops_audit_log set operator = 'x' where id = '{$id}'"))->toBe('42501')
+        ->and($sqlStateAsOps("update ops_audit_log set args = '{}' where id = '{$id}'"))->toBe('42501')
+        ->and($sqlStateAsOps('delete from ops_audit_log'))->toBe('42501')
+        ->and($sqlStateAsOps('truncate ops_audit_log'))->toBe('42501')
+        ->and(Probe::migrator()->table('ops_audit_log')->where('id', $id)->value('exit_code'))->toBe(0);
+});

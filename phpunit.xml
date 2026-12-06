@@ -37,6 +37,9 @@
         <env name="DB_DATABASE" value="nails_test" force="true"/>
         <env name="DB_URL" value="" force="true"/>
         <env name="DB_MIGRATOR_URL" value="" force="true"/>
+        <env name="DB_OPS_URL" value="" force="true"/>
+        <!-- Журнал консолі оператора: детерміноване ім'я оператора в тестах. -->
+        <env name="OPS_OPERATOR" value="test-operator" force="true"/>
         <env name="LOG_CHANNEL" value="null" force="true"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>

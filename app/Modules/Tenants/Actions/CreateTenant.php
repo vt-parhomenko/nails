@@ -1,0 +1,82 @@
+<?php
+
+namespace App\Modules\Tenants\Actions;
+
+use App\Modules\Identity\Actions\FindOrCreateUser;
+use App\Modules\Identity\Actions\GrantMembership;
+use App\Modules\Identity\Enums\MembershipRole;
+use App\Modules\Scheduling\Actions\CreateDefaultBookingRules;
+use App\Modules\Scheduling\Actions\CreateStubWeeklyTemplate;
+use App\Modules\Tenants\Data\CreatedTenant;
+use App\Modules\Tenants\Data\NewTenant;
+use App\Modules\Tenants\Exceptions\TenantAlreadyExists;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Connection;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Str;
+
+/**
+ * Новий тенант «під ключ» (tenant:create, арх. 14.7): тенант, власник (наявний або новий користувач), його запис
+ * staff, членство owner, дефолтні правила запису й тижневий шаблон-заглушка.
+ *
+ * Викликається в одній транзакції pgsql_ops (OpsDb::run): nails_app не має INSERT на tenants (арх. 5.1, 5.5),
+ * тож усе створюється атомарно під nails_ops. Рядки інших модулів пишуть їхні Actions на тому самому з'єднанні.
+ *
+ * Не створюються, бо їхніх таблиць ще немає: ai_settings (AI-віха) і дефолтний ліміт кредитів (облік витрат, 1.5).
+ */
+final class CreateTenant
+{
+    public function __construct(
+        private readonly FindOrCreateUser $users,
+        private readonly AddStaff $staff,
+        private readonly GrantMembership $memberships,
+        private readonly CreateDefaultBookingRules $bookingRules,
+        private readonly CreateStubWeeklyTemplate $weeklyTemplate,
+    ) {}
+
+    /**
+     * @throws TenantAlreadyExists
+     */
+    public function handle(Connection $db, NewTenant $data): CreatedTenant
+    {
+        if ($db->table('tenants')->where('slug', $data->slug)->exists()) {
+            throw TenantAlreadyExists::slug($data->slug);
+        }
+
+        $tenantId = (string) Str::uuid7();
+
+        try {
+            $db->table('tenants')->insert([
+                'id' => $tenantId,
+                'slug' => $data->slug,
+                'name' => $data->name,
+                'mode' => $data->mode->value,
+                'timezone' => $data->timezone,
+                'created_at' => $db->raw('now()'),
+                'updated_at' => $db->raw('now()'),
+            ]);
+        } catch (UniqueConstraintViolationException $e) {
+            // Паралельний tenant:create з тим самим slug.
+            throw TenantAlreadyExists::slug($data->slug);
+        }
+
+        $owner = $this->users->handle($db, $data->ownerPhoneE164, $data->ownerName);
+        $staffId = $this->staff->handle($db, $tenantId, $owner['id'], $data->ownerName ?? $data->name);
+        $membershipId = $this->memberships->handle($db, $tenantId, $owner['id'], $staffId, MembershipRole::Owner);
+
+        $this->bookingRules->handle($db, $tenantId);
+
+        // Шаблон діє з сьогоднішньої дати тенанта (локальні дати розкладу — у його часовому поясі, арх. 4.0).
+        $validFrom = CarbonImmutable::now($data->timezone)->toDateString();
+        $this->weeklyTemplate->handle($db, $tenantId, $staffId, $validFrom);
+
+        return new CreatedTenant(
+            tenantId: $tenantId,
+            ownerUserId: $owner['id'],
+            ownerCreated: $owner['created'],
+            staffId: $staffId,
+            membershipId: $membershipId,
+            scheduleValidFrom: $validFrom,
+        );
+    }
+}

@@ -30,4 +30,13 @@ return [
         ],
     ],
 
+    /*
+     * Одноразові коди входу (арх. 7.3): видає auth:login-code (пілот без SMS), перевірить POST /api/v1/auth/token.
+     * У сховищі кешу (redis-cache) лежить лише HMAC коду (App\Modules\Identity\Support\LoginCodes).
+     */
+    'login_codes' => [
+        'ttl_minutes' => 15,
+        'max_attempts' => 5,
+    ],
+
 ];

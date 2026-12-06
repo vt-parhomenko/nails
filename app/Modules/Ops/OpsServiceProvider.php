@@ -1,0 +1,30 @@
+<?php
+
+namespace App\Modules\Ops;
+
+use App\Modules\Ops\Console\Commands\CatalogSeedCommand;
+use App\Modules\Ops\Console\Commands\ConsentPublishCommand;
+use App\Modules\Ops\Console\Commands\DemoSeedCommand;
+use App\Modules\Ops\Console\Commands\LoginCodeCommand;
+use App\Modules\Ops\Console\Commands\TenantCreateCommand;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Модуль Ops (арх. 3.2): консоль оператора замість супер-адмінки (арх. 14.7). Кожна команда — OperatorCommand,
+ * тож її виклик пишеться в ops_audit_log; бізнес-логіку виконують Actions відповідних модулів.
+ */
+final class OpsServiceProvider extends ServiceProvider
+{
+    public function boot(): void
+    {
+        if ($this->app->runningInConsole()) {
+            $this->commands([
+                TenantCreateCommand::class,
+                LoginCodeCommand::class,
+                ConsentPublishCommand::class,
+                CatalogSeedCommand::class,
+                DemoSeedCommand::class,
+            ]);
+        }
+    }
+}

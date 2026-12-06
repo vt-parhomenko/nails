@@ -27,6 +27,8 @@ services:
       DB_PASSWORD: nails_app
       DB_MIGRATOR_USERNAME: nails_migrator
       DB_MIGRATOR_PASSWORD: nails_migrator
+      DB_OPS_USERNAME: nails_ops
+      DB_OPS_PASSWORD: nails_ops
       DB_TEST_ADMIN_USERNAME: nails
       DB_TEST_ADMIN_PASSWORD: nails
       REDIS_QUEUE_HOST: redis-queue
