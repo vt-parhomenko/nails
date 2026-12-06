@@ -107,6 +107,86 @@ final class Seed
     }
 
     /**
+     * Дефолтний рядок booking_rules (усі поля заповнені, як вимагає CHECK).
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function bookingRules(string $tenantId, array $attributes = []): string
+    {
+        $id = (string) Str::uuid7();
+
+        self::db()->table('booking_rules')->insert(array_merge([
+            'id' => $id,
+            'tenant_id' => $tenantId,
+            'min_lead_minutes' => 0,
+            'horizon_days' => 60,
+            'slot_step_minutes' => null,
+            'default_buffer_before_min' => 0,
+            'default_buffer_after_min' => 0,
+            'compaction_enabled' => false,
+            'compaction_slots' => 3,
+            'confirmation_mode' => 'auto',
+            'reminders_enabled' => true,
+            'reminder_time' => '18:00',
+            'allow_any_staff' => false,
+        ], $attributes));
+
+        return $id;
+    }
+
+    /**
+     * Версія тижневого шаблону з інтервалами: [weekday, 'HH:MM', 'HH:MM', 'work'|'break'].
+     *
+     * @param  list<array{int, string, string, string}>  $intervals
+     */
+    public static function weeklyTemplate(string $tenantId, string $staffId, string $validFrom, ?string $validTo, array $intervals): string
+    {
+        $id = (string) Str::uuid7();
+
+        self::db()->table('schedule_templates')->insert([
+            'id' => $id,
+            'tenant_id' => $tenantId,
+            'staff_id' => $staffId,
+            'valid_from' => $validFrom,
+            'valid_to' => $validTo,
+        ]);
+
+        foreach ($intervals as [$weekday, $start, $end, $kind]) {
+            self::db()->table('schedule_template_intervals')->insert([
+                'tenant_id' => $tenantId,
+                'template_id' => $id,
+                'weekday' => $weekday,
+                'start_time' => $start,
+                'end_time' => $end,
+                'kind' => $kind,
+            ]);
+        }
+
+        return $id;
+    }
+
+    /**
+     * Основна послуга тенанта.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    public static function service(string $tenantId, int $durationMin = 60, array $attributes = []): string
+    {
+        $id = (string) Str::uuid7();
+
+        self::db()->table('services')->insert(array_merge([
+            'id' => $id,
+            'tenant_id' => $tenantId,
+            'kind' => 'main',
+            'name' => 'Манікюр',
+            'duration_min' => $durationMin,
+            'price_amount' => 50000,
+        ], $attributes));
+
+        return $id;
+    }
+
+    /**
      * Рядок appointments для вставки (тригер сам заповнить occupied).
      *
      * @param  array<string, mixed>  $attributes

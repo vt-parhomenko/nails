@@ -107,6 +107,8 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
 | `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `demo:seed` |
+| `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` v0 (арх. 6.7): робочий час із тижневого шаблону, зайнятість, сітка, хвіст, мінімальний час, горизонт |
+| `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy` (реалізації — у провайдерах модулів) |
 | `database/seeders/data/catalog_uk.php` | Стандартний довідник послуг для `catalog:seed` (арх. 4.3.1) |
 | `resources/legal/{locale}/{kind}/{version}.md` | Тексти згоди й політики для `consent:publish` (один файл — одна версія) |
 | `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` і `ops` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |

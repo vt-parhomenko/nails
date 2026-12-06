@@ -1,7 +1,10 @@
 <?php
 
+use App\Modules\Booking\BookingServiceProvider;
+use App\Modules\Catalog\CatalogServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Ops\OpsServiceProvider;
+use App\Modules\Tenants\TenantsServiceProvider;
 use App\Platform\Tenancy\TenancyServiceProvider;
 use App\Providers\AppServiceProvider;
 use App\Providers\HorizonServiceProvider;
@@ -10,6 +13,9 @@ return [
     // Ядро тенантності реєструє закриті заглушки контрактів; модулі після нього замінюють їх справжніми.
     TenancyServiceProvider::class,
     IdentityServiceProvider::class,
+    TenantsServiceProvider::class,
+    CatalogServiceProvider::class,
+    BookingServiceProvider::class,
     OpsServiceProvider::class,
     AppServiceProvider::class,
     HorizonServiceProvider::class,
