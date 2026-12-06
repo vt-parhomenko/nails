@@ -59,6 +59,13 @@ import ua.nails.core.model.StaffServiceSetting
 import ua.nails.core.model.WeeklyTemplate
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
+import ua.nails.core.model.CalendarSlots
+import ua.nails.core.model.FreeSlot
+import ua.nails.core.model.NotOfferedReason
+import ua.nails.core.model.OnlineBooking
+import ua.nails.core.model.SlotService
+import ua.nails.core.model.StaffSlotDay
+import ua.nails.core.model.StaffSlots
 import ua.nails.core.model.Client
 import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientChoice
@@ -457,6 +464,38 @@ internal fun CalendarDto.toModel(): Calendar = Calendar(
                     workIntervals = staff.workIntervals.map { it.toModel() },
                     breaks = staff.breaks.map { it.toModel() },
                     appointments = staff.appointments.map { it.toModel(staff.staffId) },
+                )
+            },
+            calendarVersion = calendarVersion,
+        )
+    },
+)
+
+internal fun CalendarSlotsDto.toModel(): CalendarSlots = CalendarSlots(
+    from = LocalDate.parse(from),
+    to = LocalDate.parse(to),
+    timeZone = zoneOrDefault(timezone),
+    calendarVersion = calendarVersion,
+    asOf = OffsetDateTime.parse(asOf),
+    serviceId = serviceId?.takeIf { it.isNotBlank() },
+    addonIds = addonIds,
+    staff = staff.map { staff ->
+        StaffSlots(
+            staffId = staff.staffId,
+            onlineBooking = OnlineBooking.fromApi(staff.onlineBooking),
+            service = staff.service?.let { SlotService(it.id, it.name, it.durationMin) },
+            days = staff.days.map { day ->
+                StaffSlotDay(
+                    date = LocalDate.parse(day.date),
+                    stepMin = day.slotStepMin?.takeIf { it > 0 },
+                    slots = day.slots.map {
+                        FreeSlot(
+                            start = OffsetDateTime.parse(it.start),
+                            end = OffsetDateTime.parse(it.end),
+                            offered = it.offered,
+                            notOfferedReason = if (it.offered) null else NotOfferedReason.fromApi(it.notOfferedReason) ?: NotOfferedReason.Unknown,
+                        )
+                    }.sortedBy { it.start.toInstant() },
                 )
             },
         )

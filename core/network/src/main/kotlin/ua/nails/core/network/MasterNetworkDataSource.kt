@@ -36,6 +36,7 @@ import ua.nails.core.model.WeeklyTemplate
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Calendar
+import ua.nails.core.model.CalendarSlots
 import ua.nails.core.model.Client
 import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientMerge
@@ -216,6 +217,13 @@ interface MasterNetworkDataSource {
     /** Calendar of the inclusive date range, at most [MAX_CALENDAR_DAYS] days (architecture 7.12). */
     suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar>
 
+    /**
+     * The day grid's free slots (architecture 7.24) of the inclusive date range, at most [MAX_SLOT_DAYS] days.
+     * [serviceId] (+ [addonIds]) — one reference service for every master; null — each master's shortest online one.
+     * A service the masters cannot take — 422 `errors.service` (`errors.addons`).
+     */
+    suspend fun calendarSlots(from: LocalDate, to: LocalDate, serviceId: String? = null, addonIds: List<String> = emptyList()): ApiResult<CalendarSlots>
+
     /** Links for «Поділитись» (architecture 7.4, 10.10); `telegram` is null until a bot is connected (stage 2). */
     suspend fun tenantShare(): ApiResult<TenantShare>
 
@@ -270,6 +278,9 @@ interface MasterNetworkDataSource {
     companion object {
         /** Server limit of GET /calendar and GET /availability. */
         const val MAX_CALENDAR_DAYS = 42
+
+        /** Server limit of GET /calendar/slots (inclusive days). */
+        const val MAX_SLOT_DAYS = 7
 
         /** Server limit of GET /appointments (inclusive days). */
         const val MAX_APPOINTMENT_DAYS = 366
@@ -514,6 +525,15 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
             "GET /calendar allows at most ${MasterNetworkDataSource.MAX_CALENDAR_DAYS} days: $from..$to"
         }
         return apiCall(json) { api.calendar(from.toString(), to.toString()).toModel() }
+    }
+
+    override suspend fun calendarSlots(from: LocalDate, to: LocalDate, serviceId: String?, addonIds: List<String>): ApiResult<CalendarSlots> {
+        require(!to.isBefore(from)) { "Empty range $from..$to" }
+        require(ChronoUnit.DAYS.between(from, to) < MasterNetworkDataSource.MAX_SLOT_DAYS) {
+            "GET /calendar/slots allows at most ${MasterNetworkDataSource.MAX_SLOT_DAYS} days: $from..$to"
+        }
+        require(serviceId != null || addonIds.isEmpty()) { "Add-ons need a service" }
+        return apiCall(json) { api.calendarSlots(from.toString(), to.toString(), serviceId, addonIds).toModel() }
     }
 
     override suspend fun tenantShare(): ApiResult<TenantShare> = apiCall(json) { api.tenantShare().toModel() }

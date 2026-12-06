@@ -46,6 +46,7 @@ import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
+import ua.nails.core.model.Phase
 import ua.nails.core.model.StaffDay
 import ua.nails.core.model.TenantUi
 import ua.nails.core.model.TimeSpan
@@ -134,7 +135,7 @@ internal fun DayPage(
 
 /** Pull-to-refresh needs scrollable content even for loading, empty and error states. */
 @Composable
-private fun ScrollableCenter(content: @Composable () -> Unit) {
+internal fun ScrollableCenter(content: @Composable () -> Unit) {
     Box(
         modifier = Modifier
             .fillMaxSize()

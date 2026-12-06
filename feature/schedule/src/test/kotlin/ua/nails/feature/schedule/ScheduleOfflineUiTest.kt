@@ -28,6 +28,7 @@ import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Cached
 import ua.nails.core.model.CancelReason
 import ua.nails.core.model.ClientChoice
+import ua.nails.core.model.DayView
 import ua.nails.core.model.Money
 import ua.nails.core.model.Service
 import ua.nails.core.model.ServiceKind
@@ -77,6 +78,7 @@ class ScheduleOfflineUiTest {
             zone = KYIV,
             now = now,
             cached = mapOf(today to Cached(TestCalendar.day(today, TestCalendar.appointment("a1", today, 10)), loadedAt)),
+            dayView = DayView.List,
         )
         var booked: LocalTime? = null
         compose.setContent {

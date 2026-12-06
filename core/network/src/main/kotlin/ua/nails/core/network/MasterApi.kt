@@ -29,6 +29,7 @@ import ua.nails.core.network.model.WeeklyTemplateDto
 import ua.nails.core.network.model.AppointmentDto
 import ua.nails.core.network.model.BlockClientDto
 import ua.nails.core.network.model.CalendarDto
+import ua.nails.core.network.model.CalendarSlotsDto
 import ua.nails.core.network.model.CancelDto
 import ua.nails.core.network.model.ClientDto
 import ua.nails.core.network.model.ClientMergeDto
@@ -299,6 +300,19 @@ internal interface MasterApi {
         @Query("from") from: String,
         @Query("to") to: String,
     ): CalendarDto
+
+    /**
+     * Free slots of every visible master for [from]..[to] (inclusive, at most 7 days) with whether the booking page
+     * offers each one now (architecture 7.24). [service] (+ [addons]) — the reference service for every master;
+     * without it every master has their shortest online one.
+     */
+    @GET("api/v1/calendar/slots")
+    suspend fun calendarSlots(
+        @Query("from") from: String,
+        @Query("to") to: String,
+        @Query("service") service: String? = null,
+        @Query("addons[]") addons: List<String> = emptyList(),
+    ): CalendarSlotsDto
 
     /** Links for «Поділитись» (architecture 7.4, 7.15): any member; not cached by the server. */
     @GET("api/v1/tenant/share")

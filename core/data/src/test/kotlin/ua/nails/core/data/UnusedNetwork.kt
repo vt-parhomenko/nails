@@ -9,6 +9,7 @@ import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.BookingRules
 import ua.nails.core.model.BookingRulesPeriod
 import ua.nails.core.model.Calendar
+import ua.nails.core.model.CalendarSlots
 import ua.nails.core.model.CatalogCategory
 import ua.nails.core.model.Client
 import ua.nails.core.model.ClientChanges
@@ -107,6 +108,9 @@ internal abstract class UnusedNetwork : MasterNetworkDataSource {
     ): ApiResult<StaffAvailability> = error("not used")
 
     override suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar> = error("not used")
+
+    override suspend fun calendarSlots(from: LocalDate, to: LocalDate, serviceId: String?, addonIds: List<String>): ApiResult<CalendarSlots> =
+        error("not used")
 
     override suspend fun catalog(): ApiResult<List<CatalogCategory>> = error("not used")
 

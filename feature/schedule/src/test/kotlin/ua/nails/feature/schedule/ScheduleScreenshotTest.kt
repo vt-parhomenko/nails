@@ -1,5 +1,6 @@
 package ua.nails.feature.schedule
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import java.time.Instant
 import java.time.LocalDate
@@ -13,15 +14,29 @@ import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentItem
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Cached
+import ua.nails.core.model.CalendarDay
+import ua.nails.core.model.CalendarSlots
+import ua.nails.core.model.DayView
+import ua.nails.core.model.MembershipRole
+import ua.nails.core.model.TenantMode
+import ua.nails.core.model.TenantUi
 import ua.nails.core.model.Money
 import ua.nails.core.model.ServiceKind
 import ua.nails.core.testing.TestCalendar
 import ua.nails.core.testing.TestCalendar.KYIV
+import ua.nails.core.testing.TestDemoDay
+import ua.nails.core.testing.TestDemoDay.only
+import ua.nails.core.ui.network.LocalNetworkStatus
+import ua.nails.core.ui.network.NetworkStatus
+import ua.nails.core.ui.tenant.LocalTenantUi
 import ua.nails.core.testing.assertDrawnInEveryScheme
 
 /**
  * Screenshot tests of plan 1.4.12: «Сьогодні» (past, current, pending and upcoming appointments), «Тиждень» and the
- * appointment details in every color scheme, light and dark.
+ * appointment details in every color scheme, light and dark. Plan 1.4.13: the day grid on the demo account's real
+ * answers (`TestDemoDay`) — the busy day of nine appointments with a break and holes, a quiet day with seats open for
+ * clients and held back, the recorded "today" with every reason, a day in progress offline and the studio's two
+ * masters. A 360 × 640 dp phone: the busy day must fit without scrolling.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -54,10 +69,69 @@ class ScheduleScreenshotTest {
                 now = now,
                 cached = mapOf(today to Cached(day, loadedAt)),
                 pendingCount = 1,
+                dayView = DayView.List,
             ),
             onDayShown = {},
             onRefresh = {},
         )
+    }
+
+    // 2026-12-07 01:14 in Kyiv: when the demo answers were recorded.
+    private val recordedAt = Instant.parse("2026-12-06T23:14:00Z")
+
+    private fun gridState(date: LocalDate, calendar: Map<LocalDate, CalendarDay>, slots: CalendarSlots?, at: Instant = recordedAt, today: LocalDate = TestDemoDay.TODAY) =
+        TodayUiState(
+            anchor = date,
+            today = today,
+            zone = KYIV,
+            now = at,
+            cached = mapOf(date to Cached(calendar.getValue(date), recordedAt)),
+            slots = slots?.let { mapOf(date to it.only(date)) }.orEmpty(),
+            slotLoads = if (slots == null) mapOf(date to SlotLoad(offline = true)) else emptyMap(),
+            knownSteps = mapOf(TestDemoDay.STAFF_ID to KnownStep(45, 45)),
+        )
+
+    @Test
+    fun gridBusyDay() = compose.assertDrawnInEveryScheme(name = "today-grid", accent = { secondaryContainer }) {
+        TodayScreen(state = gridState(TestDemoDay.GRID_DAY, TestDemoDay.calendar, TestDemoDay.slots), onDayShown = {}, onRefresh = {})
+    }
+
+    @Test
+    fun gridQuietDay() = compose.assertDrawnInEveryScheme(name = "today-grid-quiet", accent = { primary }) {
+        TodayScreen(state = gridState(TestDemoDay.QUIET_DAY, TestDemoDay.calendar, TestDemoDay.slots), onDayShown = {}, onRefresh = {})
+    }
+
+    @Test
+    fun gridRecordedToday() = compose.assertDrawnInEveryScheme(name = "today-grid-reasons", accent = { primary }) {
+        TodayScreen(
+            state = gridState(TestDemoDay.TODAY, TestDemoDay.todayCalendar, TestDemoDay.todaySlots, at = TestDemoDay.todaySlots.asOf.toInstant()),
+            onDayShown = {},
+            onRefresh = {},
+        )
+    }
+
+    @Test
+    fun gridDayInProgressOffline() = compose.assertDrawnInEveryScheme(name = "today-grid-offline", accent = { primaryContainer }) {
+        CompositionLocalProvider(LocalNetworkStatus provides NetworkStatus(isOnline = false)) {
+            TodayScreen(
+                // 10:40 on the quiet day: Ірина's appointment is in progress, the morning is over.
+                state = gridState(TestDemoDay.QUIET_DAY, TestDemoDay.calendar, slots = null, at = Instant.parse("2026-12-08T08:40:00Z"), today = TestDemoDay.QUIET_DAY),
+                onDayShown = {},
+                onRefresh = {},
+            )
+        }
+    }
+
+    @Test
+    fun gridStudio() = compose.assertDrawnInEveryScheme(name = "today-grid-studio", accent = { primary }) {
+        val owner = TenantUi(TenantMode.Studio, MembershipRole.Owner, staff = TestDemoDay.STUDIO_STAFF)
+        CompositionLocalProvider(LocalTenantUi provides owner) {
+            TodayScreen(
+                state = gridState(TestDemoDay.QUIET_DAY, TestDemoDay.studioCalendar, TestDemoDay.studioSlots).copy(tenantUi = owner),
+                onDayShown = {},
+                onRefresh = {},
+            )
+        }
     }
 
     @Test

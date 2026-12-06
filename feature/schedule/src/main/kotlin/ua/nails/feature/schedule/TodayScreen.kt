@@ -3,6 +3,7 @@ package ua.nails.feature.schedule
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -18,6 +19,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -40,16 +44,20 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import ua.nails.core.designsystem.icon.NailsIcons
+import ua.nails.core.designsystem.theme.NailsTheme
+import ua.nails.core.model.DayView
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.navigation.AppointmentFormKey
 import ua.nails.core.ui.navigation.AppointmentKey
 import ua.nails.core.ui.navigation.LocalNavigator
 import ua.nails.core.ui.navigation.ShareKey
+import ua.nails.core.ui.navigation.WorkScheduleKey
 import ua.nails.core.ui.network.LocalNetworkStatus
 import ua.nails.core.ui.network.OfflineBanner
 import ua.nails.core.ui.tenant.LocalTenantUi
@@ -88,6 +96,8 @@ fun TodayRoute(date: LocalDate? = null) {
         onDayShown = viewModel::onDayShown,
         onRefresh = viewModel::refresh,
         onSelectStaff = viewModel::selectStaff,
+        onSelectDayView = viewModel::selectDayView,
+        onSelectSlotService = viewModel::selectSlotService,
         isDayOpenedFromWeek = date != null,
         actions = TodayActions(
             onBack = { navigator.goBack() },
@@ -104,6 +114,16 @@ fun TodayRoute(date: LocalDate? = null) {
                     ),
                 )
             },
+            onBookSlot = { shown, start, staffId ->
+                navigator.navigate(
+                    AppointmentFormKey(
+                        date = shown.toString(),
+                        time = start.atZoneSameInstant(state.zone ?: start.offset).toLocalTime().toString(),
+                        staffId = staffId,
+                    ),
+                )
+            },
+            onOpenSchedule = { navigator.navigate(WorkScheduleKey) },
         ),
     )
 }
@@ -118,6 +138,10 @@ data class TodayActions(
     val onShare: () -> Unit = {},
     /** New appointment on the shown day; with the tapped free time when there is one. */
     val onNewAppointment: (LocalDate, TimelineItem.Free?) -> Unit = { _, _ -> },
+    /** A seat of the day grid (plan 1.4.13): a new appointment at its start for its master. */
+    val onBookSlot: (LocalDate, OffsetDateTime, String) -> Unit = { _, _, _ -> },
+    /** A break or time off in the day grid: «Графік роботи». */
+    val onOpenSchedule: () -> Unit = {},
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -128,6 +152,8 @@ fun TodayScreen(
     onRefresh: (LocalDate) -> Unit,
     effects: Flow<TodayEffect> = emptyFlow(),
     onSelectStaff: (String?) -> Unit = {},
+    onSelectDayView: (DayView) -> Unit = {},
+    onSelectSlotService: (String?) -> Unit = {},
     isDayOpenedFromWeek: Boolean = false,
     actions: TodayActions = TodayActions(),
 ) {
@@ -218,6 +244,7 @@ fun TodayScreen(
             state.pendingCount?.takeIf { it > 0 }?.let { count ->
                 PendingBanner(count = count, onClick = { actions.onOpenAppointments(AppointmentsFilter.Pending) })
             }
+            DayViewToggle(selected = state.dayView, onSelect = onSelectDayView)
             if (tenantUi.showsStudioControls && tenantUi.staff.size > 1) {
                 StaffFilterChips(staff = tenantUi.staff, selected = state.staffFilter, onSelect = onSelectStaff)
             }
@@ -229,15 +256,52 @@ fun TodayScreen(
                 key = { it },
             ) { page ->
                 val date = anchor.dateOf(page)
-                DayPage(
-                    day = state.day(date),
-                    zone = zone,
-                    onRefresh = { onRefresh(date) },
-                    canEdit = canEdit,
-                    onAppointmentClick = { actions.onOpenAppointment(it.id) },
-                    onFreeClick = { actions.onNewAppointment(date, it) },
-                )
+                if (state.dayView == DayView.Grid) {
+                    SlotGridPage(
+                        day = state.day(date),
+                        zone = zone,
+                        onRefresh = { onRefresh(date) },
+                        canEdit = canEdit,
+                        services = state.slotServices,
+                        actions = SlotGridActions(
+                            onAppointment = actions.onOpenAppointment,
+                            onBook = { start, staffId -> actions.onBookSlot(date, start, staffId) },
+                            onOpenSchedule = actions.onOpenSchedule,
+                            onSelectService = onSelectSlotService,
+                        ),
+                    )
+                } else {
+                    DayPage(
+                        day = state.day(date),
+                        zone = zone,
+                        onRefresh = { onRefresh(date) },
+                        canEdit = canEdit,
+                        onAppointmentClick = { actions.onOpenAppointment(it.id) },
+                        onFreeClick = { actions.onNewAppointment(date, it) },
+                    )
+                }
             }
+        }
+    }
+}
+
+/** «Сітка» / «Список» (plan 1.4.13): the grid is the main view, the list of appointments the second one. */
+@Composable
+private fun DayViewToggle(selected: DayView, onSelect: (DayView) -> Unit) {
+    val views = listOf(DayView.Grid to R.string.day_view_grid, DayView.List to R.string.day_view_list)
+    SingleChoiceSegmentedButtonRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = NailsTheme.spacing.medium, vertical = NailsTheme.spacing.extraSmall)
+            .testTag(TAG_DAY_VIEW),
+    ) {
+        views.forEachIndexed { index, (view, label) ->
+            SegmentedButton(
+                selected = view == selected,
+                onClick = { onSelect(view) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = views.size),
+                modifier = Modifier.testTag(TAG_DAY_VIEW + "_" + view.key),
+            ) { Text(stringResource(label)) }
         }
     }
 }
@@ -268,3 +332,4 @@ internal const val TAG_OPEN_WEEK = "today_open_week"
 internal const val TAG_OPEN_APPOINTMENTS = "today_open_appointments"
 internal const val TAG_NEW_APPOINTMENT = "today_new_appointment"
 internal const val TAG_SHARE = "today_share"
+internal const val TAG_DAY_VIEW = "today_day_view"

@@ -1,5 +1,6 @@
 package ua.nails.core.model
 
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -21,6 +22,11 @@ data class Calendar(
 data class CalendarDay(
     val date: LocalDate,
     val staff: List<StaffDay>,
+    /**
+     * `calendar_version` of the answer this day came with: the day grid compares it with GET /calendar/slots to
+     * re-read the older one (plan 1.4.13).
+     */
+    val calendarVersion: Long = 0,
 ) {
     /** Appointments of all masters of the day by start time. */
     val appointments: List<CalendarAppointment>
@@ -49,4 +55,14 @@ data class CalendarAppointment(
     val bufferAfterMin: Int,
     val clientName: String?,
     val serviceNames: List<String>,
-)
+) {
+    /** Where the appointment is relative to [now]: past ones look different from upcoming ones. */
+    fun phaseAt(now: Instant): Phase = when {
+        !endsAt.toInstant().isAfter(now) -> Phase.Past
+        !startsAt.toInstant().isAfter(now) -> Phase.Current
+        else -> Phase.Upcoming
+    }
+}
+
+/** An appointment over, in progress or ahead (the day list and the day grid show them differently). */
+enum class Phase { Past, Current, Upcoming }

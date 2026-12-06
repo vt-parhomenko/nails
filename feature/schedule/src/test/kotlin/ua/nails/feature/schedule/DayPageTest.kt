@@ -21,6 +21,7 @@ import org.robolectric.RobolectricTestRunner
 import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Cached
+import ua.nails.core.model.DayView
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
 import ua.nails.core.model.StaffDay
@@ -130,6 +131,7 @@ class DayPageTest {
             today = today,
             zone = kyiv,
             cached = mapOf(today to Cached(TestCalendar.day(today, TestCalendar.appointment("a1", today, 10)), Instant.parse("2026-12-07T12:32:00Z"))),
+            dayView = DayView.List,
         )
         var online by mutableStateOf(false)
         compose.setContent {

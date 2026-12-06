@@ -4,11 +4,9 @@ import java.time.Instant
 import java.time.OffsetDateTime
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
+import ua.nails.core.model.Phase
 import ua.nails.core.model.TimeSpan
 import ua.nails.core.model.freeTime
-
-/** Where an appointment is relative to now: past ones look different from upcoming ones (device review of 1.4.1). */
-enum class Phase { Past, Current, Upcoming }
 
 /** One row of the day timeline (architecture 10.4): appointments, breaks, free time and the "now" line. */
 sealed interface TimelineItem {
@@ -76,10 +74,4 @@ fun buildTimeline(day: CalendarDay, staffId: String?, now: Instant, isToday: Boo
         items.add(if (index < 0) items.size else index, TimelineItem.Now(now))
     }
     return DayTimeline(items = items, workingHours = single?.workIntervals)
-}
-
-private fun CalendarAppointment.phaseAt(now: Instant): Phase = when {
-    !endsAt.toInstant().isAfter(now) -> Phase.Past
-    !startsAt.toInstant().isAfter(now) -> Phase.Current
-    else -> Phase.Upcoming
 }

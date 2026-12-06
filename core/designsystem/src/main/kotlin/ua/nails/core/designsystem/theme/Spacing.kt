@@ -32,6 +32,19 @@ data class Spacing(
     val qrMaxSize: Dp = 360.dp,
     /** A photo in a list row: the portfolio, the cover and avatar of the landing (plan 1.4.5). */
     val thumbnailSize: Dp = 72.dp,
+    /**
+     * The day grid (plan 1.4.13): the narrowest cell — four columns on a 360 dp phone at the normal font size, with a
+     * time like «09:45–10:45» still on one line — and the lowest tile, three short lines.
+     */
+    val gridCellMinWidth: Dp = 76.dp,
+    val gridTileMinHeight: Dp = 68.dp,
+    /** Gap between tiles of the day grid, across and down. */
+    val gridGap: Dp = 4.dp,
+    /** A state icon on a tile of the day grid and a color sample of its legend. */
+    val gridIconSize: Dp = 16.dp,
+    /** The outline of a free tile, and the bolder one of a tile open for clients. */
+    val gridBorder: Dp = 1.dp,
+    val gridBorderStrong: Dp = 2.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }

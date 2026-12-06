@@ -34,6 +34,9 @@ import ua.nails.core.datastore.StoredState
 import ua.nails.core.datastore.StoredVoicePreferences
 import ua.nails.core.datastore.DataStoreVoicePreferencesStore
 import ua.nails.core.datastore.VoicePreferencesStore
+import ua.nails.core.datastore.DataStoreSchedulePreferencesStore
+import ua.nails.core.datastore.SchedulePreferencesStore
+import ua.nails.core.datastore.StoredSchedulePreferences
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -85,6 +88,17 @@ internal object DataStoreModule {
             produceFile = { context.dataStoreFile("voice.json") },
         )
 
+    /** How the day screen shows a day (plan 1.4.13): plain JSON, kept on sign-out like the appearance. */
+    @Provides
+    @Singleton
+    fun scheduleDataStore(@ApplicationContext context: Context): DataStore<StoredSchedulePreferences> =
+        DataStoreFactory.create(
+            serializer = JsonSerializer(StoredSchedulePreferences.serializer(), StoredSchedulePreferences()),
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredSchedulePreferences() },
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            produceFile = { context.dataStoreFile("schedule.json") },
+        )
+
     /** Tink AEAD whose keyset is wrapped by a key in Android Keystore (architecture 10.9). */
     private fun keystoreAead(context: Context): Aead {
         AeadConfig.register()
@@ -112,4 +126,7 @@ internal interface DataStoreBindings {
 
     @Binds
     fun voicePreferencesStore(impl: DataStoreVoicePreferencesStore): VoicePreferencesStore
+
+    @Binds
+    fun schedulePreferencesStore(impl: DataStoreSchedulePreferencesStore): SchedulePreferencesStore
 }

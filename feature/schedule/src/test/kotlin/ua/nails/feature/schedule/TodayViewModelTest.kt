@@ -20,6 +20,7 @@ import ua.nails.core.data.refresh.RefreshSignal
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.MembershipRole
+import ua.nails.core.model.Phase
 import ua.nails.core.model.Session
 import ua.nails.core.model.StaffMember
 import ua.nails.core.model.TenantMode
@@ -27,6 +28,9 @@ import ua.nails.core.model.TenantUi
 import ua.nails.core.network.ApiError
 import ua.nails.core.testing.FakeAppointmentsRepository
 import ua.nails.core.testing.FakeCalendarRepository
+import ua.nails.core.testing.FakeCalendarSlotsRepository
+import ua.nails.core.testing.FakeSchedulePreferencesRepository
+import ua.nails.core.testing.FakeServicesRepository
 import ua.nails.core.testing.FakeRefreshCoordinator
 import ua.nails.core.testing.FakeSessionRepository
 import ua.nails.core.testing.MainDispatcherRule
@@ -48,7 +52,8 @@ class TodayViewModelTest {
     private val refreshes = FakeRefreshCoordinator()
     private val appointments = FakeAppointmentsRepository()
 
-    private fun viewModel(initialDate: LocalDate? = null) = TodayViewModel(initialDate, sessions, calendar, appointments, refreshes, clock)
+    private fun viewModel(initialDate: LocalDate? = null) =
+        TodayViewModel(initialDate, sessions, calendar, appointments, refreshes, clock, FakeCalendarSlotsRepository(), FakeServicesRepository(), FakeSchedulePreferencesRepository())
 
     private fun TodayViewModel.appointmentIds(date: LocalDate): List<String> =
         (state.value.day(date).content as DayContent.Loaded).timeline.appointments.map { it.id }

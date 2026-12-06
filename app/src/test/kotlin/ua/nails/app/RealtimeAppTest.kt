@@ -45,10 +45,12 @@ import ua.nails.core.datastore.StoredSession
  * Plan 1.4.7 in the real app: «Сьогодні» is open, a client books on the booking page, and the new appointment appears
  * without a manual refresh. The server is a MockWebServer playing the API and the Mercure hub: the app takes a
  * subscriber token, opens the SSE stream with it, the hub sends `calendar.changed` for today, and the open day reloads
- * `GET /calendar` and shows the booking. Robolectric SDK 36, real Hilt graph, real OkHttp SSE client.
+ * `GET /calendar` (and, in the day grid, `GET /calendar/slots`) and shows the booking. Robolectric SDK 36, real Hilt
+ * graph, real OkHttp SSE client.
  */
 @HiltAndroidTest
-@Config(application = HiltTestApplication::class)
+// A phone screen: the day grid (plan 1.4.13, the main view) shows the day's tiles under its summary.
+@Config(application = HiltTestApplication::class, qualifiers = "w393dp-h851dp-xxhdpi")
 @RunWith(RobolectricTestRunner::class)
 class RealtimeAppTest {
     @get:Rule(order = 0)
@@ -66,6 +68,7 @@ class RealtimeAppTest {
     private val server = MockWebServer()
     private val booked = CountDownLatch(1)
     private val calendarRequests = AtomicInteger()
+    private val slotRequests = AtomicInteger()
     private val hubRequests = AtomicInteger()
     private val hubAuthorization = mutableListOf<String?>()
     private var scenario: ActivityScenario<MainActivity>? = null
@@ -112,15 +115,18 @@ class RealtimeAppTest {
             calendarRequests.get() >= 1 && hubRequests.get() >= 1
         }
         compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText("Ірина", substring = true).fetchSemanticsNodes().isNotEmpty() }
-        assertTrue(compose.onAllNodesWithText("Realtime Клієнтка", substring = true).fetchSemanticsNodes().isEmpty())
+        // A tile of one cell shows the first name only.
+        assertTrue(compose.onAllNodesWithText("Realtime", substring = true).fetchSemanticsNodes().isEmpty())
 
         // The client books on the page: the hub tells the open app.
         booked.countDown()
 
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Realtime Клієнтка", substring = true).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Realtime", substring = true).fetchSemanticsNodes().isNotEmpty()
         }
         assertTrue("the day was read again", calendarRequests.get() >= 2)
+        // The day grid (plan 1.4.13, the main view) reads the free slots with the calendar: on the event too.
+        compose.waitUntil(timeoutMillis = 10_000) { slotRequests.get() >= 2 }
         assertEquals("the hub got the subscriber token, not the API one", "Bearer mercure.jwt", hubAuthorization.first())
     }
 
@@ -131,6 +137,10 @@ class RealtimeAppTest {
             path == "/api/v1/calendar" -> {
                 calendarRequests.incrementAndGet()
                 json(200, calendar(request.url.queryParameter("from")!!, request.url.queryParameter("to")!!, withBooking = booked.count == 0L))
+            }
+            path == "/api/v1/calendar/slots" -> {
+                slotRequests.incrementAndGet()
+                json(200, slots(request.url.queryParameter("from")!!, withBooking = booked.count == 0L))
             }
             path == "/api/v1/appointments" -> json(200, """{"data":[],"meta":{"next_cursor":null}}""")
             path == "/api/v1/realtime/token" && request.method == "POST" -> json(
@@ -170,6 +180,18 @@ class RealtimeAppTest {
                     """"breaks":[],"appointments":[$appointments]}]}"""
             }
         return """{"data":{"from":"$from","to":"$to","timezone":"Europe/Kyiv","calendar_version":1,"days":[$days]}}"""
+    }
+
+    /** GET /calendar/slots of [date]: hourly seats around Ірина's appointment; the web booking takes 10:30–11:30. */
+    private fun slots(date: String, withBooking: Boolean): String {
+        val starts = listOf("10:00", "13:00", "14:00") + if (withBooking) emptyList() else listOf("11:00")
+        val items = starts.sorted().joinToString(",") { start ->
+            val end = "%02d:00".format(start.substring(0, 2).toInt() + 1)
+            """{"start":"${date}T$start:00+02:00","end":"${date}T$end:00+02:00","offered":true,"not_offered_reason":null}"""
+        }
+        return """{"data":{"from":"$date","to":"$date","timezone":"Europe/Kyiv","calendar_version":1,"as_of":"${TODAY}T10:00:00+02:00",""" +
+            """"service_id":null,"addon_ids":[],"staff":[{"staff_id":"$STAFF","online_booking":"enabled",""" +
+            """"service":{"id":"s1","name":"Манікюр","duration_min":60},"days":[{"date":"$date","slot_step_min":60,"slots":[$items]}]}]}}"""
     }
 
     private fun appointment(id: String, status: String, start: String, end: String, client: String, service: String) =

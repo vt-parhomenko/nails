@@ -122,6 +122,37 @@ object NailsIcons {
             }
         }
     }
+
+    /** A break in the day grid (plan 1.4.13): a cup on a saucer (Material "free_breakfast"). */
+    val Break: ImageVector by lazy {
+        materialIcon(name = "Nails.Break") {
+            materialPath {
+                moveTo(20f, 3f)
+                horizontalLineTo(4f)
+                verticalLineToRelative(10f)
+                curveToRelative(0f, 2.21f, 1.79f, 4f, 4f, 4f)
+                horizontalLineToRelative(6f)
+                curveToRelative(2.21f, 0f, 4f, -1.79f, 4f, -4f)
+                verticalLineToRelative(-3f)
+                horizontalLineToRelative(2f)
+                curveToRelative(1.11f, 0f, 2f, -0.89f, 2f, -2f)
+                verticalLineTo(5f)
+                curveToRelative(0f, -1.11f, -0.89f, -2f, -2f, -2f)
+                close()
+                moveTo(20f, 8f)
+                horizontalLineToRelative(-2f)
+                verticalLineTo(5f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(3f)
+                close()
+                moveTo(4f, 19f)
+                horizontalLineToRelative(16f)
+                verticalLineToRelative(2f)
+                horizontalLineTo(4f)
+                close()
+            }
+        }
+    }
 }
 
 /** A finder square of a QR code: [size] outside, a hole and a 2 × 2 dot inside. */

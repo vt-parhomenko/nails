@@ -1,0 +1,105 @@
+package ua.nails.feature.schedule
+
+import androidx.annotation.StringRes
+import androidx.compose.material3.ColorScheme
+import androidx.compose.ui.graphics.Color
+import ua.nails.core.model.AppointmentStatus
+import ua.nails.core.model.GridTile
+import ua.nails.core.model.NotOfferedReason
+import ua.nails.core.model.OnlineBooking
+import ua.nails.core.model.Phase
+import ua.nails.core.model.SeatState
+
+/**
+ * How a tile of the day grid looks (plan 1.4.13). Free tiles are outlined, like free seats; taken ones are filled,
+ * the appointment in progress also with a bold outline.
+ * Every look also has its own text and, for seats, an icon: the state never shows by color alone.
+ */
+enum class TileLook(@param:StringRes val legend: Int) {
+    Open(R.string.grid_legend_open),
+    NotOpen(R.string.grid_legend_not_open),
+    Free(R.string.grid_legend_free),
+    Gap(R.string.grid_legend_gap),
+    Booked(R.string.grid_legend_booked),
+    Pending(R.string.grid_legend_booked),
+    Current(R.string.grid_legend_booked),
+    BookedPast(R.string.grid_legend_past),
+    Past(R.string.grid_legend_past),
+    Break(R.string.grid_legend_break),
+    Off(R.string.grid_legend_off),
+}
+
+fun GridTile.look(): TileLook = when (this) {
+    is GridTile.Seat -> when (state) {
+        SeatState.Open -> TileLook.Open
+        SeatState.NotOpen -> TileLook.NotOpen
+        SeatState.Past -> TileLook.Past
+        SeatState.Unknown -> TileLook.Free
+    }
+    is GridTile.Gap -> if (past) TileLook.Past else TileLook.Gap
+    is GridTile.Booked -> when {
+        phase == Phase.Past || appointment.status.isInactive -> TileLook.BookedPast
+        phase == Phase.Current -> TileLook.Current
+        appointment.status == AppointmentStatus.Pending -> TileLook.Pending
+        else -> TileLook.Booked
+    }
+    is GridTile.Break -> TileLook.Break
+    is GridTile.Off -> TileLook.Off
+}
+
+/**
+ * Colors of a [TileLook]: only roles of the theme, every text role on its container at least WCAG AA in every
+ * color scheme and mode (`SlotGridLooksTest`). [border] null — a filled tile.
+ */
+data class TileColors(
+    val container: Color,
+    val content: Color,
+    val supporting: Color,
+    val border: Color?,
+    val strongBorder: Boolean = false,
+)
+
+fun TileLook.colors(scheme: ColorScheme): TileColors = when (this) {
+    TileLook.Open -> TileColors(scheme.surface, scheme.primary, scheme.primary, border = scheme.primary, strongBorder = true)
+    TileLook.NotOpen -> TileColors(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant, border = scheme.outline)
+    TileLook.Free -> TileColors(scheme.surface, scheme.onSurface, scheme.onSurfaceVariant, border = scheme.outline)
+    TileLook.Gap -> TileColors(scheme.surface, scheme.onSurfaceVariant, scheme.onSurfaceVariant, border = scheme.outline)
+    TileLook.Booked -> TileColors(scheme.secondaryContainer, scheme.onSecondaryContainer, scheme.onSecondaryContainer, border = null)
+    TileLook.Pending -> TileColors(scheme.tertiaryContainer, scheme.onTertiaryContainer, scheme.onTertiaryContainer, border = null)
+    TileLook.Current -> TileColors(scheme.primaryContainer, scheme.onPrimaryContainer, scheme.onPrimaryContainer, border = scheme.primary, strongBorder = true)
+    TileLook.BookedPast -> TileColors(scheme.surfaceContainerHigh, scheme.onSurfaceVariant, scheme.onSurfaceVariant, border = null)
+    TileLook.Past -> TileColors(scheme.surfaceContainerLow, scheme.onSurfaceVariant, scheme.onSurfaceVariant, border = null)
+    TileLook.Break -> TileColors(scheme.surfaceContainerHighest, scheme.onSurface, scheme.onSurfaceVariant, border = null)
+    TileLook.Off -> TileColors(scheme.surfaceContainer, scheme.onSurfaceVariant, scheme.onSurfaceVariant, border = null)
+}
+
+/** Short reason on a seat, the full one in its tooltip and for TalkBack. */
+@StringRes
+fun NotOfferedReason?.shortLabel(): Int = when (this) {
+    NotOfferedReason.Compaction -> R.string.reason_short_compaction
+    NotOfferedReason.MinLead -> R.string.reason_short_min_lead
+    NotOfferedReason.BeyondHorizon -> R.string.reason_short_beyond_horizon
+    NotOfferedReason.OnlineBookingOff -> R.string.reason_short_online_off
+    NotOfferedReason.Past -> R.string.grid_seat_past
+    NotOfferedReason.Unknown, null -> R.string.reason_short_unknown
+}
+
+@StringRes
+fun NotOfferedReason?.fullLabel(): Int = when (this) {
+    NotOfferedReason.Compaction -> R.string.reason_compaction
+    NotOfferedReason.MinLead -> R.string.reason_min_lead
+    NotOfferedReason.BeyondHorizon -> R.string.reason_beyond_horizon
+    NotOfferedReason.OnlineBookingOff -> R.string.reason_online_off
+    NotOfferedReason.Past -> R.string.grid_seat_past
+    NotOfferedReason.Unknown, null -> R.string.reason_unknown
+}
+
+/** Why clients cannot book this master online at all; null — they can. */
+@StringRes
+fun OnlineBooking.offLabel(): Int? = when (this) {
+    OnlineBooking.Enabled -> null
+    OnlineBooking.BookingPageUnavailable -> R.string.grid_booking_off_page
+    OnlineBooking.StaffDisabled -> R.string.grid_booking_off_staff
+    OnlineBooking.ServiceNotOnline -> R.string.grid_booking_off_service
+    OnlineBooking.Unknown -> R.string.grid_booking_off_unknown
+}

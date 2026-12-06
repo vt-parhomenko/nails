@@ -58,6 +58,9 @@ import ua.nails.core.model.TenantMode
 import ua.nails.core.model.InstagramShare
 import ua.nails.core.model.TelegramShare
 import ua.nails.core.model.ViberShare
+import ua.nails.core.model.NotOfferedReason
+import ua.nails.core.model.OnlineBooking
+import ua.nails.core.model.SlotService
 
 /**
  * Replays responses of the server through the whole network stack. Fixtures live in `src/test/resources/server-v0`;
@@ -123,6 +126,113 @@ class ServerContractV0Test {
         assertEquals(15, appointment.bufferAfterMin)
         assertEquals("Ірина", appointment.clientName)
         assertEquals(listOf("Манікюр"), appointment.serviceNames)
+    }
+
+    @Test
+    fun theDemoDayOfNineAppointmentsKeepsItsCalendarVersionOnEveryDay() = runTest {
+        tokens.token = "t"
+        reply(200, "calendar_grid_200.json")
+
+        val calendar = (source.calendar(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 10)) as ApiResult.Success).value
+
+        assertEquals(23L, calendar.calendarVersion)
+        assertEquals("each day knows the version it came with (the grid compares it with the slots)", listOf(23L, 23L, 23L), calendar.days.map { it.calendarVersion })
+        val busy = calendar.days.last().staff.single()
+        assertEquals(9, busy.appointments.size)
+        assertEquals(listOf("13:00" to "14:00"), busy.breaks.map { it.start.toLocalTime().toString() to it.end.toLocalTime().toString() })
+    }
+
+    @Test
+    fun calendarSlotsReadEveryMastersSlotsWithStepServiceAndState() = runTest {
+        tokens.token = "t"
+        reply(200, "calendar_slots_200.json")
+
+        val slots = (source.calendarSlots(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 10)) as ApiResult.Success).value
+
+        val request = server.takeRequest()
+        assertEquals("/api/v1/calendar/slots", request.url.encodedPath)
+        assertEquals("2026-12-08", request.url.queryParameter("from"))
+        assertEquals("2026-12-10", request.url.queryParameter("to"))
+        assertNull("no service: each master's own", request.url.queryParameter("service"))
+        assertEquals(ZoneId.of("Europe/Kyiv"), slots.timeZone)
+        assertEquals(23L, slots.calendarVersion)
+        assertEquals(OffsetDateTime.parse("2026-12-07T01:14:00+02:00"), slots.asOf)
+        assertNull(slots.serviceId)
+        val master = slots.staff.single()
+        assertEquals(OnlineBooking.Enabled, master.onlineBooking)
+        assertEquals(SlotService("01a24d9d-4178-7dc6-adce-27824fb7903c", "Експрес-манікюр", 45), master.service)
+        val quiet = master.days.first()
+        assertEquals(LocalDate.of(2026, 12, 8), quiet.date)
+        assertEquals(45, quiet.stepMin)
+        assertEquals(
+            listOf(
+                "09:00" to NotOfferedReason.Compaction,
+                "09:15" to null,
+                "11:45" to null,
+                "13:30" to null,
+                "14:15" to NotOfferedReason.Compaction,
+                "17:00" to NotOfferedReason.Compaction,
+            ),
+            quiet.slots.map { it.start.toLocalTime().toString() to it.notOfferedReason },
+        )
+        assertEquals("slots may overlap", OffsetDateTime.parse("2026-12-08T09:45:00+02:00"), quiet.slots.first().end)
+        assertEquals(listOf(false, true, true, true, false, false), quiet.slots.map { it.offered })
+        assertEquals(listOf("11:30"), slots.day(master.staffId, LocalDate.of(2026, 12, 10))?.slots?.map { it.start.toLocalTime().toString() })
+    }
+
+    @Test
+    fun calendarSlotsReasonsOfStricterRulesAndOnlineBookingOff() = runTest {
+        tokens.token = "t"
+        reply(200, "calendar_slots_reasons_200.json")
+        reply(200, "calendar_slots_booking_off_200.json")
+
+        val strict = (source.calendarSlots(LocalDate.of(2026, 12, 7), LocalDate.of(2026, 12, 10)) as ApiResult.Success).value
+        val reasons = strict.staff.single().days.flatMap { day -> day.slots.mapNotNull { it.notOfferedReason } }.toSet()
+        assertEquals(
+            setOf(NotOfferedReason.Past, NotOfferedReason.MinLead, NotOfferedReason.Compaction, NotOfferedReason.BeyondHorizon),
+            reasons,
+        )
+        assertEquals(NotOfferedReason.BeyondHorizon, strict.staff.single().days.last().slots.single().notOfferedReason)
+
+        val off = (source.calendarSlots(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 8)) as ApiResult.Success).value
+        val master = off.staff.single()
+        assertEquals(OnlineBooking.StaffDisabled, master.onlineBooking)
+        assertTrue(master.days.single().slots.all { !it.offered && it.notOfferedReason == NotOfferedReason.OnlineBookingOff })
+    }
+
+    @Test
+    fun calendarSlotsForAChosenServiceAndForTheStudio() = runTest {
+        tokens.token = "t"
+        reply(200, "calendar_slots_service_200.json")
+        reply(200, "calendar_slots_studio_200.json")
+
+        val gel = (source.calendarSlots(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 10), serviceId = "01a24d9d-4174-7902-8641-cbe68892b2b9") as ApiResult.Success).value
+        assertEquals("01a24d9d-4174-7902-8641-cbe68892b2b9", server.takeRequest().url.queryParameter("service"))
+        assertEquals("01a24d9d-4174-7902-8641-cbe68892b2b9", gel.serviceId)
+        val day = gel.staff.single().days.single()
+        assertEquals("90 minutes and a 15 minute buffer back to back", 105, day.stepMin)
+        assertEquals("nothing fits between the nine appointments", emptyList<Any>(), day.slots)
+
+        val studio = (source.calendarSlots(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 8)) as ApiResult.Success).value
+        assertEquals(2, studio.staff.size)
+        assertTrue(studio.staff.all { it.onlineBooking == OnlineBooking.Enabled && it.service?.durationMin == 90 })
+        assertEquals(listOf(6, 6), studio.staff.map { it.days.single().slots.size })
+    }
+
+    @Test
+    fun calendarSlotsAnswerAtMostSevenDaysAndAddonsNeedAService() = runTest {
+        tokens.token = "t"
+        reply(422, "problem_422_slots_period.json", "application/problem+json")
+
+        val error = (source.calendarSlots(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 14)) as ApiResult.Failure).error
+        assertEquals(ProblemCode.VALIDATION_FAILED, error.problemCode)
+        assertEquals(setOf("to"), (error as ApiError.Http).problem?.fieldErrors?.keys)
+        assertEquals(
+            "eight days are not even sent",
+            true,
+            runCatching { source.calendarSlots(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 15)) }.isFailure,
+        )
+        assertEquals(true, runCatching { source.calendarSlots(LocalDate.of(2026, 12, 8), LocalDate.of(2026, 12, 8), addonIds = listOf("a")) }.isFailure)
     }
 
     @Test

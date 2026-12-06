@@ -137,6 +137,7 @@ private fun CachedCalendarDay.toModelOrNull(): Cached<CalendarDay>? = runCatchin
                     appointments = content.appointments.map { it.toModel() }.sortedBy { it.startsAt.toInstant() },
                 )
             },
+            calendarVersion = day.calendarVersion,
         ),
         fetchedAt = Instant.ofEpochMilli(day.fetchedAt),
     )

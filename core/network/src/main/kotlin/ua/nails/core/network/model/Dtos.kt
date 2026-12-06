@@ -478,6 +478,49 @@ internal data class CalendarAppointmentDto(
     @SerialName("service_names") val serviceNames: List<String> = emptyList(),
 )
 
+/** GET /calendar/slots `data` (CalendarSlotsResource, architecture 7.24). */
+@Serializable
+internal data class CalendarSlotsDto(
+    val from: String,
+    val to: String,
+    val timezone: String? = null,
+    @SerialName("calendar_version") val calendarVersion: Long = 0,
+    @SerialName("as_of") val asOf: String,
+    @SerialName("service_id") val serviceId: String? = null,
+    @SerialName("addon_ids") val addonIds: List<String> = emptyList(),
+    val staff: List<StaffSlotsDto> = emptyList(),
+)
+
+@Serializable
+internal data class StaffSlotsDto(
+    @SerialName("staff_id") val staffId: String,
+    @SerialName("online_booking") val onlineBooking: String? = null,
+    val service: SlotServiceDto? = null,
+    val days: List<StaffSlotDayDto> = emptyList(),
+)
+
+@Serializable
+internal data class SlotServiceDto(
+    val id: String,
+    val name: String = "",
+    @SerialName("duration_min") val durationMin: Int = 0,
+)
+
+@Serializable
+internal data class StaffSlotDayDto(
+    val date: String,
+    @SerialName("slot_step_min") val slotStepMin: Int? = null,
+    val slots: List<FreeSlotDto> = emptyList(),
+)
+
+@Serializable
+internal data class FreeSlotDto(
+    val start: String,
+    val end: String,
+    val offered: Boolean = false,
+    @SerialName("not_offered_reason") val notOfferedReason: String? = null,
+)
+
 /** GET /tenant/share (architecture 7.4, 7.15); unfilled contacts and the bot (until stage 2) are null. */
 @Serializable
 internal data class TenantShareDto(

@@ -1,0 +1,1 @@
+{"type":"about:blank","title":"Перевірте введені дані.","status":422,"code":"validation_failed","errors":{"to":["Період може тривати щонайбільше 7 днів."]}}
