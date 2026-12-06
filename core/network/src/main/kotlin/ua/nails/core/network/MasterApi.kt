@@ -46,6 +46,7 @@ import ua.nails.core.network.model.LandingDto
 import ua.nails.core.network.model.PortfolioItemDto
 import ua.nails.core.network.model.PortfolioOrderDto
 import ua.nails.core.network.model.StatsSummaryDto
+import ua.nails.core.network.model.StaffDetailsDto
 import ua.nails.core.network.model.TenantProfileDto
 import ua.nails.core.network.model.UsageDto
 import ua.nails.core.network.model.RescheduleDto
@@ -312,6 +313,14 @@ internal interface MasterApi {
 
     // Profile, landing and portfolio (architecture 7.15, 7.23): any member reads, only the owner changes (403 for a
     // studio master).
+
+    /** Masters of the tenant (architecture 7.21): the owner gets all, inactive too; a studio master — only themselves. */
+    @GET("api/v1/staff")
+    suspend fun staff(): ListDto<StaffDetailsDto>
+
+    /** Owner only; the body is built by hand to send explicit nulls (`StaffChanges.toJson`). */
+    @PATCH("api/v1/staff/{id}")
+    suspend fun updateStaff(@Path("id") id: String, @Header(HEADER_IF_MATCH) version: Long, @Body body: JsonObject): StaffDetailsDto
 
     @GET("api/v1/tenant")
     suspend fun tenantProfile(): TenantProfileDto

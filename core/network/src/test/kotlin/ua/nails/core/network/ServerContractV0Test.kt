@@ -46,6 +46,7 @@ import ua.nails.core.model.RuleOverrides
 import ua.nails.core.model.ScheduleExceptionDraft
 import ua.nails.core.model.ScheduleInterval
 import ua.nails.core.model.ServiceChanges
+import ua.nails.core.model.StaffChanges
 import ua.nails.core.model.StaffServiceSetting
 import ua.nails.core.model.NewAppointment
 import ua.nails.core.model.NewClient
@@ -942,6 +943,52 @@ class ServerContractV0Test {
         assertEquals(12, stats.clients.new)
         assertEquals("/api/v1/usage", server.takeRequest().url.encodedPath)
         assertEquals(CreditUsage(100, CreditState.Ok, LocalDate.of(2026, 12, 31), aiDailyLimitReached = false), usage)
+    }
+
+    @Test
+    fun theMastersOfAStudioAreReadChangedAndRefused() = runTest {
+        tokens.token = "t"
+        reply(200, "staff_200.json")
+        reply(200, "staff_update_200.json")
+        reply(422, "problem_422_staff_is_active.json", "application/problem+json")
+
+        val staff = (source.staff() as ApiResult.Success).value
+        val maria = staff[1]
+        val changed = (source.updateStaff(maria.id, maria.version, StaffChanges(color = Patch("#2a62b8"), isBookable = false)) as ApiResult.Success).value
+        val self = (source.updateStaff(staff[0].id, staff[0].version, StaffChanges(isActive = false)) as ApiResult.Failure).error
+
+        assertEquals("/api/v1/staff", server.takeRequest().url.encodedPath)
+        assertEquals(listOf("Олена", "Марія"), staff.map { it.displayName })
+        assertEquals(listOf(0, 1), staff.map { it.position })
+        assertTrue(staff.all { it.isActive && it.isBookable && it.hasAccount && it.color == null })
+        val patch = server.takeRequest()
+        assertEquals("/api/v1/staff/${maria.id}", patch.url.encodedPath)
+        assertEquals("1", patch.headers[HEADER_IF_MATCH])
+        assertEquals("""{"color":"#2a62b8","is_bookable":false}""", patch.body!!.utf8())
+        assertEquals("#2a62b8", changed.color)
+        assertEquals(false, changed.isBookable)
+        assertEquals(2L, changed.version)
+        assertEquals(ProblemCode.VALIDATION_FAILED, self.problemCode)
+        assertEquals(listOf("Себе вимкнути не можна."), self.problem?.fieldErrors?.get("is_active"))
+    }
+
+    @Test
+    fun theModeOfTheTenantChangesAndSoloWithSeveralMastersIsRefused() = runTest {
+        tokens.token = "t"
+        reply(200, "tenant_mode_200.json")
+        reply(422, "problem_422_mode_solo.json", "application/problem+json")
+
+        val studio = (source.updateTenantProfile(1, TenantProfileChanges(mode = TenantMode.Studio)) as ApiResult.Success).value
+        val solo = (source.updateTenantProfile(4, TenantProfileChanges(mode = TenantMode.Solo)) as ApiResult.Failure).error
+
+        assertEquals("""{"mode":"studio"}""", server.takeRequest().body!!.utf8())
+        assertEquals(TenantMode.Studio, studio.mode)
+        assertEquals(2L, studio.version)
+        assertEquals("""{"mode":"solo"}""", server.takeRequest().body!!.utf8())
+        assertEquals(
+            listOf("У студії кілька активних майстрів. Щоб перейти в режим «Соло», залиште одного."),
+            solo.problem?.fieldErrors?.get("mode"),
+        )
     }
 
     private fun reschedule() = Reschedule(

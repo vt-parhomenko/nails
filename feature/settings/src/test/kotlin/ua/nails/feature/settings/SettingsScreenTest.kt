@@ -22,6 +22,7 @@ import ua.nails.core.model.Appearance
 import ua.nails.core.model.ColorSchemeName
 import ua.nails.core.model.ThemeMode
 import ua.nails.core.testing.FakeAppearanceRepository
+import ua.nails.core.testing.FakeProfileRepository
 import ua.nails.core.testing.FakeStatsRepository
 import ua.nails.core.testing.FakeVoicePreferencesRepository
 import ua.nails.core.testing.MainDispatcherRule
@@ -37,19 +38,22 @@ class SettingsScreenTest {
 
     @Test
     fun newUserSeesVioletAsTheSystemSays() = runTest {
-        val viewModel = SettingsViewModel(FakeAppearanceRepository(), FakeVoicePreferencesRepository(), FakeStatsRepository())
+        val viewModel = SettingsViewModel(FakeAppearanceRepository(), FakeVoicePreferencesRepository(), FakeStatsRepository(), FakeProfileRepository())
         compose.setContent {
             val state by viewModel.state.collectAsState()
             NailsTheme { SettingsScreen(state = state, onColorScheme = viewModel::selectColorScheme, onThemeMode = viewModel::selectThemeMode) }
         }
 
-        compose.onNodeWithTag(TAG_SCHEME_PREFIX + "violet").assertIsSelected()
-        compose.onNodeWithTag(TAG_SCHEME_PREFIX + "green").assertIsNotSelected()
-        compose.onNodeWithText("Фіолетова").assertExists()
-        compose.onNodeWithText("Рожева").assertExists()
-        compose.onNodeWithText("Синя").assertExists()
-        compose.onNodeWithText("Зелена").assertExists()
-        compose.onNodeWithText("Сіра").assertExists()
+        // «Режим роботи» of the owner comes first: the schemes are further down the list.
+        for ((key, label) in listOf("violet" to "Фіолетова", "pink" to "Рожева", "blue" to "Синя", "green" to "Зелена", "neutral" to "Сіра")) {
+            compose.onNodeWithTag(TAG_SETTINGS_LIST).performScrollToNode(hasTestTag(TAG_SCHEME_PREFIX + key))
+            compose.onNodeWithText(label).assertExists()
+            if (key == "violet") {
+                compose.onNodeWithTag(TAG_SCHEME_PREFIX + key).assertIsSelected()
+            } else {
+                compose.onNodeWithTag(TAG_SCHEME_PREFIX + key).assertIsNotSelected()
+            }
+        }
         compose.onNodeWithTag(TAG_SETTINGS_LIST).performScrollToNode(hasTestTag(TAG_MODE_PREFIX + "system"))
         compose.onNodeWithTag(TAG_MODE_PREFIX + "system").assertIsSelected()
     }
@@ -57,7 +61,7 @@ class SettingsScreenTest {
     @Test
     fun choiceIsStoredAndShownAtOnce() = runTest {
         val repository = FakeAppearanceRepository()
-        val viewModel = SettingsViewModel(repository, FakeVoicePreferencesRepository(), FakeStatsRepository())
+        val viewModel = SettingsViewModel(repository, FakeVoicePreferencesRepository(), FakeStatsRepository(), FakeProfileRepository())
         compose.setContent {
             val state by viewModel.state.collectAsState()
             // The screen sits in the theme it changes, as in the app.
@@ -67,6 +71,7 @@ class SettingsScreenTest {
             }
         }
 
+        compose.onNodeWithTag(TAG_SETTINGS_LIST).performScrollToNode(hasTestTag(TAG_SCHEME_PREFIX + "green"))
         compose.onNodeWithTag(TAG_SCHEME_PREFIX + "green").performClick()
         compose.onNodeWithTag(TAG_SETTINGS_LIST).performScrollToNode(hasTestTag(TAG_MODE_PREFIX + "dark"))
         compose.onNodeWithTag(TAG_MODE_PREFIX + "dark").performClick()

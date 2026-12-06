@@ -176,7 +176,7 @@ class LandingUiTest {
         val stats = FakeStatsRepository().apply {
             usageResult = ua.nails.core.network.ApiResult.Success(CreditUsage(15, CreditState.Low, java.time.LocalDate.of(2026, 12, 31), aiDailyLimitReached = false))
         }
-        val vm = SettingsViewModel(FakeAppearanceRepository(), voices, stats)
+        val vm = SettingsViewModel(FakeAppearanceRepository(), voices, stats, FakeProfileRepository())
         vm.onVisible()
         compose.setContent {
             val state by vm.state.collectAsState()
@@ -199,7 +199,7 @@ class LandingUiTest {
     @Test
     fun withoutUsageTheCreditsRowIsHidden() {
         val stats = FakeStatsRepository().apply { usageResult = ua.nails.core.network.ApiResult.Failure(ua.nails.core.network.ApiError.Http(404, null)) }
-        val vm = SettingsViewModel(FakeAppearanceRepository(), FakeVoicePreferencesRepository(), stats)
+        val vm = SettingsViewModel(FakeAppearanceRepository(), FakeVoicePreferencesRepository(), stats, FakeProfileRepository())
         vm.onVisible()
         compose.setContent {
             val state by vm.state.collectAsState()

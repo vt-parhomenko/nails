@@ -516,6 +516,20 @@ internal data class RealtimeTokenDto(
     @SerialName("subscribe_url") val subscribeUrl: String,
 )
 
+/** GET /staff item, PATCH /staff/{id} `data` (architecture 7.21): a master for «Майстри». */
+@Serializable
+internal data class StaffDetailsDto(
+    val id: String,
+    @SerialName("display_name") val displayName: String = "",
+    val bio: String? = null,
+    val color: String? = null,
+    val position: Int = 0,
+    @SerialName("is_bookable") val isBookable: Boolean = true,
+    @SerialName("is_active") val isActive: Boolean = true,
+    @SerialName("has_account") val hasAccount: Boolean = false,
+    val version: Long,
+)
+
 /** GET/PATCH /tenant `data` (architecture 7.15). */
 @Serializable
 internal data class TenantProfileDto(

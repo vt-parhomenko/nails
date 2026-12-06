@@ -15,9 +15,11 @@ import ua.nails.core.data.DeviceVoicePreferencesRepository
 import ua.nails.core.data.LandingRepository
 import ua.nails.core.data.OnlineLandingRepository
 import ua.nails.core.data.OnlineProfileRepository
+import ua.nails.core.data.OnlineStaffRepository
 import ua.nails.core.data.OnlineStatsRepository
 import ua.nails.core.data.PhotoPreparer
 import ua.nails.core.data.ProfileRepository
+import ua.nails.core.data.StaffRepository
 import ua.nails.core.data.StatsRepository
 import ua.nails.core.data.VoicePreferencesRepository
 import ua.nails.core.data.AppearanceRepository
@@ -91,6 +93,9 @@ internal interface DataBindings {
 
     @Binds
     fun landingRepository(impl: OnlineLandingRepository): LandingRepository
+
+    @Binds
+    fun staffRepository(impl: OnlineStaffRepository): StaffRepository
 
     @Binds
     fun statsRepository(impl: OnlineStatsRepository): StatsRepository

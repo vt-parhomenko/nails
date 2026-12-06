@@ -29,6 +29,8 @@ import ua.nails.core.model.PhotoStatus
 import ua.nails.core.model.PortfolioItem
 import ua.nails.core.model.SourceCount
 import ua.nails.core.model.StatsSummary
+import ua.nails.core.model.StaffChanges
+import ua.nails.core.model.StaffDetails
 import ua.nails.core.model.TenantContacts
 import ua.nails.core.model.TenantProfile
 import ua.nails.core.model.TenantProfileChanges
@@ -517,6 +519,7 @@ internal fun TenantProfileChanges.toJson(): JsonObject = buildJsonObject {
     city?.let { put("city", it.value.cleaned()) }
     address?.let { put("address", it.value.cleaned()) }
     addressPrecision?.let { put("address_precision", it.apiValue) }
+    mode?.let { put("mode", it.apiValue) }
     if (phonePublic != null || instagramUsername != null || viberUrl != null) {
         put(
             "contacts",
@@ -530,6 +533,28 @@ internal fun TenantProfileChanges.toJson(): JsonObject = buildJsonObject {
 }
 
 private fun String?.cleaned(): String? = this?.trim()?.takeIf(String::isNotEmpty)
+
+internal fun StaffDetailsDto.toModel() = StaffDetails(
+    id = id,
+    displayName = displayName,
+    bio = bio,
+    color = color?.takeIf(StaffDetails::isColor),
+    position = position,
+    isBookable = isBookable,
+    isActive = isActive,
+    hasAccount = hasAccount,
+    version = version,
+)
+
+/** PATCH /staff/{id}: only the given fields; `null` clears the bio or the color (hence a JsonObject, not a data class). */
+internal fun StaffChanges.toJson(): JsonObject = buildJsonObject {
+    displayName?.let { put("display_name", it.trim()) }
+    bio?.let { put("bio", it.value.cleaned()) }
+    color?.let { put("color", it.value.cleaned()?.lowercase()) }
+    position?.let { put("position", it) }
+    isBookable?.let { put("is_bookable", it) }
+    isActive?.let { put("is_active", it) }
+}
 
 internal fun LandingDto.toModel() = Landing(
     url = url,

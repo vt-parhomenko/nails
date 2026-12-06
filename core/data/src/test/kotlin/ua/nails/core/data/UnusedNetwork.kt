@@ -1,6 +1,8 @@
 package ua.nails.core.data
 
 import java.time.LocalDate
+import ua.nails.core.model.StaffChanges
+import ua.nails.core.model.StaffDetails
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
@@ -176,6 +178,10 @@ internal abstract class UnusedNetwork : MasterNetworkDataSource {
     override suspend fun tenantProfile(): ApiResult<TenantProfile> = error("not used")
 
     override suspend fun updateTenantProfile(version: Long, changes: TenantProfileChanges): ApiResult<TenantProfile> = error("not used")
+
+    override suspend fun staff(): ApiResult<List<StaffDetails>> = error("not used")
+
+    override suspend fun updateStaff(id: String, version: Long, changes: StaffChanges): ApiResult<StaffDetails> = error("not used")
 
     override suspend fun landing(): ApiResult<Landing> = error("not used")
 

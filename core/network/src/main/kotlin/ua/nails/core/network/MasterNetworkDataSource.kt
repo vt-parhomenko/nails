@@ -16,6 +16,8 @@ import ua.nails.core.model.LandingDraft
 import ua.nails.core.model.LandingPhotoSlot
 import ua.nails.core.model.PhotoUpload
 import ua.nails.core.model.PortfolioItem
+import ua.nails.core.model.StaffChanges
+import ua.nails.core.model.StaffDetails
 import ua.nails.core.model.StatsSummary
 import ua.nails.core.model.TenantProfile
 import ua.nails.core.model.TenantProfileChanges
@@ -225,6 +227,12 @@ interface MasterNetworkDataSource {
 
     /** Owner only; [version] goes to `If-Match`. A taken or reserved `slug` — 422 `errors.slug`. */
     suspend fun updateTenantProfile(version: Long, changes: TenantProfileChanges): ApiResult<TenantProfile>
+
+    /** Masters for «Майстри» (architecture 7.21, 10.8): all of them for the owner, inactive too, by `position`. */
+    suspend fun staff(): ApiResult<List<StaffDetails>>
+
+    /** Owner only; [version] goes to `If-Match`. Yourself or the last active master off — 422 `errors.is_active`. */
+    suspend fun updateStaff(id: String, version: Long, changes: StaffChanges): ApiResult<StaffDetails>
 
     /** The landing draft with the state of publication (architecture 7.23). */
     suspend fun landing(): ApiResult<Landing>
@@ -514,6 +522,11 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
 
     override suspend fun updateTenantProfile(version: Long, changes: TenantProfileChanges): ApiResult<TenantProfile> =
         apiCall(json) { api.updateTenantProfile(version, changes.toJson()).toModel() }
+
+    override suspend fun staff(): ApiResult<List<StaffDetails>> = apiCall(json) { api.staff().data.map { it.toModel() } }
+
+    override suspend fun updateStaff(id: String, version: Long, changes: StaffChanges): ApiResult<StaffDetails> =
+        apiCall(json) { api.updateStaff(id, version, changes.toJson()).toModel() }
 
     override suspend fun landing(): ApiResult<Landing> = apiCall(json) { api.landing().toModel() }
 

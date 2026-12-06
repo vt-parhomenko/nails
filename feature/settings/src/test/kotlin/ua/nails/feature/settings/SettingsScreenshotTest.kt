@@ -10,11 +10,12 @@ import org.robolectric.annotation.GraphicsMode
 import ua.nails.core.model.Appearance
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.testing.TestLanding
+import ua.nails.core.testing.TestStaff
 import ua.nails.core.testing.assertDrawnInEveryScheme
 
 /**
  * Screenshot tests of plan 1.4.12: «Ще» and «Налаштування» in every color scheme, light and dark; «Лендінг» and
- * «Профіль» of plan 1.4.5.
+ * «Профіль» of plan 1.4.5; «Майстри» and «Майстер».
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -41,6 +42,17 @@ class SettingsScreenshotTest {
     @Test
     fun settings() = compose.assertDrawnInEveryScheme(name = "settings", accent = { primary }) {
         SettingsScreen(state = SettingsUiState(Appearance()))
+    }
+
+    @Test
+    fun staff() = compose.assertDrawnInEveryScheme(name = "staff") {
+        StaffListScreen(state = StaffListUiState(isLoading = false, staff = listOf(TestStaff.owner(), TestStaff.master().copy(isBookable = false))))
+    }
+
+    @Test
+    fun staffEdit() = compose.assertDrawnInEveryScheme(name = "staff-edit", accent = { primary }) {
+        val master = TestStaff.master()
+        StaffEditScreen(state = StaffEditUiState(base = master, isLoading = false, name = master.displayName, bio = master.bio.orEmpty(), color = "#2a62b8"))
     }
 
     @Test

@@ -44,7 +44,8 @@ data class TenantProfile(
 
 /**
  * PATCH /tenant: only the given fields change. A [Patch] of null clears an optional field (a contact is removed);
- * a null property is not sent at all.
+ * a null property is not sent at all. [mode] — «Режим роботи» in «Налаштування» (solo can't be chosen while more than one
+ * master is active: 422 `errors.mode`).
  */
 data class TenantProfileChanges(
     val name: String? = null,
@@ -55,10 +56,11 @@ data class TenantProfileChanges(
     val phonePublic: Patch<String?>? = null,
     val instagramUsername: Patch<String?>? = null,
     val viberUrl: Patch<String?>? = null,
+    val mode: TenantMode? = null,
 ) {
     val isEmpty: Boolean
         get() = name == null && slug == null && city == null && address == null && addressPrecision == null &&
-            phonePublic == null && instagramUsername == null && viberUrl == null
+            phonePublic == null && instagramUsername == null && viberUrl == null && mode == null
 }
 
 /** Contacts of the landing (architecture 11.7): the landing controls only their order and visibility. */

@@ -14,6 +14,8 @@ import ua.nails.core.model.MicPressMode
 import ua.nails.core.model.PhotoUpload
 import ua.nails.core.model.PortfolioItem
 import ua.nails.core.model.SpeechRecognition
+import ua.nails.core.model.StaffChanges
+import ua.nails.core.model.StaffDetails
 import ua.nails.core.model.StatsSummary
 import ua.nails.core.model.TenantProfile
 import ua.nails.core.model.TenantProfileChanges
@@ -43,7 +45,31 @@ internal class OnlineProfileRepository @Inject constructor(
 
     override suspend fun update(version: Long, changes: TenantProfileChanges): ApiResult<TenantProfile> {
         val result = network.updateTenantProfile(version, changes)
-        if (result is ApiResult.Success && changes.name != null) sessions.refreshProfile()
+        if (result is ApiResult.Success && (changes.name != null || changes.mode != null)) sessions.refreshProfile()
+        return result
+    }
+}
+
+/**
+ * Masters of the tenant online (architecture 7.21, 10.8): «Майстри» of the studio owner. A change also refreshes the
+ * session profile (`GET /me`): the active masters are the chips of «Сьогодні» and the master field of the forms.
+ */
+interface StaffRepository {
+    suspend fun staff(): ApiResult<List<StaffDetails>>
+
+    /** Only the given fields; [version] goes to `If-Match` (412 when changed meanwhile). */
+    suspend fun update(id: String, version: Long, changes: StaffChanges): ApiResult<StaffDetails>
+}
+
+internal class OnlineStaffRepository @Inject constructor(
+    private val network: MasterNetworkDataSource,
+    private val sessions: SessionRepository,
+) : StaffRepository {
+    override suspend fun staff(): ApiResult<List<StaffDetails>> = network.staff()
+
+    override suspend fun update(id: String, version: Long, changes: StaffChanges): ApiResult<StaffDetails> {
+        val result = network.updateStaff(id, version, changes)
+        if (result is ApiResult.Success) sessions.refreshProfile()
         return result
     }
 }

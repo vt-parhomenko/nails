@@ -16,6 +16,10 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ua.nails.core.model.TenantProfileChanges
+import ua.nails.core.model.StaffDetails
+import ua.nails.core.model.StaffChanges
+import ua.nails.core.model.Patch
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.CancelReason
@@ -551,6 +555,39 @@ class MasterNetworkDataSourceTest {
         val merge = server.takeRequest()
         assertEquals("/api/v1/clients/merge", merge.url.encodedPath)
         assertEquals("""{"from_client_id":"c2","into_client_id":"c1"}""", merge.body!!.utf8())
+    }
+
+    @Test
+    fun theMastersAreReadAndChangedWithIfMatchAndExplicitNulls() = runTest {
+        tokens.token = "1|abc"
+        val master = """{"id":"s2","display_name":"Ірина","bio":null,"color":"#2a62b8","position":1,"is_bookable":false,"is_active":true,"has_account":false,"version":4}"""
+        server.enqueue(json(200, """{"data":[$master]}"""))
+        server.enqueue(json(200, """{"data":$master}"""))
+
+        val staff = (source.staff() as ApiResult.Success).value
+        source.updateStaff("s2", 4, StaffChanges(displayName = " Ірина К. ", color = Patch(null), bio = Patch("  "), isBookable = true, position = 0))
+
+        assertEquals(listOf(StaffDetails("s2", "Ірина", null, "#2a62b8", 1, isBookable = false, isActive = true, hasAccount = false, version = 4)), staff)
+        assertEquals("/api/v1/staff", server.takeRequest().url.encodedPath)
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals("/api/v1/staff/s2", patch.url.encodedPath)
+        assertEquals("4", patch.headers[HEADER_IF_MATCH])
+        assertEquals("""{"display_name":"Ірина К.","bio":null,"color":null,"position":0,"is_bookable":true}""", patch.body!!.utf8())
+    }
+
+    @Test
+    fun theTenantModeGoesToPatchTenant() = runTest {
+        tokens.token = "1|abc"
+        server.enqueue(json(200, """{"data":{"id":"t1","slug":"demo","name":"Демо","mode":"studio","version":5}}"""))
+
+        val profile = (source.updateTenantProfile(4, TenantProfileChanges(mode = TenantMode.Studio)) as ApiResult.Success).value
+
+        val patch = server.takeRequest()
+        assertEquals("/api/v1/tenant", patch.url.encodedPath)
+        assertEquals("4", patch.headers[HEADER_IF_MATCH])
+        assertEquals("""{"mode":"studio"}""", patch.body!!.utf8())
+        assertEquals(TenantMode.Studio, profile.mode)
     }
 
     private class FakeTokens : AuthTokenProvider {

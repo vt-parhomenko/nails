@@ -161,6 +161,7 @@ class FakeProfileRepository(var profile: TenantProfile = TestLanding.profile()) 
             city = changes.city?.let { it.value } ?: p.city,
             address = changes.address?.let { it.value } ?: p.address,
             addressPrecision = changes.addressPrecision ?: p.addressPrecision,
+            mode = changes.mode ?: p.mode,
             contacts = p.contacts.copy(
                 phonePublic = changes.phonePublic?.let { it.value } ?: p.contacts.phonePublic,
                 instagramUsername = changes.instagramUsername?.let { it.value } ?: p.contacts.instagramUsername,

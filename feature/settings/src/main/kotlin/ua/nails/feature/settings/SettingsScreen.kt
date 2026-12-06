@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.CircularProgressIndicator
@@ -30,13 +31,18 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
@@ -44,6 +50,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.designsystem.theme.isDarkTheme
 import ua.nails.core.designsystem.theme.nailsColorScheme
@@ -53,6 +61,7 @@ import ua.nails.core.model.CreditState
 import ua.nails.core.model.CreditUsage
 import ua.nails.core.model.MicPressMode
 import ua.nails.core.model.SpeechRecognition
+import ua.nails.core.model.TenantMode
 import ua.nails.core.model.ThemeMode
 import ua.nails.core.ui.form.FormHint
 import ua.nails.core.ui.form.FormSectionTitle
@@ -60,6 +69,8 @@ import ua.nails.core.ui.form.RadioRow
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.navigation.LocalNavigator
 import ua.nails.core.ui.navigation.ProfileKey
+import ua.nails.core.ui.network.LocalNetworkStatus
+import ua.nails.core.ui.tenant.LocalTenantUi
 
 @Composable
 fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
@@ -72,7 +83,10 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
     }
     SettingsScreen(
         state = state,
+        effects = viewModel.effects,
         onBack = { navigator.goBack() },
+        onMode = viewModel::selectMode,
+        onOpenStaff = { navigator.navigate(StaffListKey) },
         onColorScheme = viewModel::selectColorScheme,
         onThemeMode = viewModel::selectThemeMode,
         onOpenProfile = { navigator.navigate(ProfileKey) },
@@ -86,13 +100,17 @@ fun SettingsRoute(viewModel: SettingsViewModel = hiltViewModel()) {
  * «Налаштування» (architecture 10.4): «Профіль»; «Оформлення» (plan 1.4.12) — one of the color schemes and light / dark
  * / as the system, applied at once to the whole app; «Голос» — server or Android recognition, hold or tap (kept on the
  * device for the voice layer of milestone 1.6); «Сповіщення» — the system settings of the app; the credits left for AI
- * and SMS in percent. Standard rows (architecture 1.5).
+ * and SMS in percent; for the owner «Режим роботи» solo / studio (ТЗ «соло майстер / салон») and, in a studio, «Майстри».
+ * Standard rows (architecture 1.5).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     state: SettingsUiState,
+    effects: Flow<SettingsEffect> = emptyFlow(),
     onBack: () -> Unit = {},
+    onMode: (TenantMode) -> Unit = {},
+    onOpenStaff: () -> Unit = {},
     onColorScheme: (ColorSchemeName) -> Unit = {},
     onThemeMode: (ThemeMode) -> Unit = {},
     onOpenProfile: () -> Unit = {},
@@ -100,6 +118,22 @@ fun SettingsScreen(
     onRecognition: (SpeechRecognition) -> Unit = {},
     onPressMode: (MicPressMode) -> Unit = {},
 ) {
+    val snackbars = remember { SnackbarHostState() }
+    val resources = LocalResources.current
+    val tenantUi = LocalTenantUi.current
+    val network = LocalNetworkStatus.current
+    LaunchedEffect(effects) {
+        effects.collect { effect ->
+            val text = when (effect) {
+                is SettingsEffect.ModeChanged -> resources.getString(
+                    if (effect.mode == TenantMode.Studio) R.string.settings_mode_changed_studio else R.string.settings_mode_changed_solo,
+                )
+                is SettingsEffect.ShowError -> resources.getString(effect.error.message)
+                is SettingsEffect.ShowText -> effect.text
+            }
+            snackbars.showSnackbar(text)
+        }
+    }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -111,6 +145,7 @@ fun SettingsScreen(
                 title = { Text(stringResource(R.string.settings_title)) },
             )
         },
+        snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         val appearance = state.appearance
         if (appearance == null) {
@@ -136,6 +171,34 @@ fun SettingsScreen(
                 ) { Text(stringResource(R.string.profile_title)) }
             }
             state.usage?.let { usage -> item { CreditsRow(usage) } }
+            if (tenantUi.isOwner) {
+                item { Section(R.string.settings_work) }
+                items(TenantMode.entries, key = { "tenant-mode-${it.apiValue}" }) { mode ->
+                    RadioRow(
+                        title = stringResource(mode.label()),
+                        subtitle = stringResource(mode.hint()),
+                        selected = mode == tenantUi.mode,
+                        onSelect = { if (mode != tenantUi.mode) onMode(mode) },
+                        enabled = network.canEdit && !state.isModeSaving,
+                        modifier = row.testTag(TAG_TENANT_MODE_PREFIX + mode.apiValue),
+                    )
+                }
+                if (tenantUi.showsStudioControls) {
+                    item {
+                        ListItem(
+                            modifier = Modifier.clickable(onClick = onOpenStaff).testTag(TAG_SETTINGS_STAFF),
+                            leadingContent = { Icon(Icons.Filled.Face, contentDescription = null) },
+                            supportingContent = { Text(stringResource(R.string.settings_staff_hint)) },
+                        ) { Text(stringResource(R.string.staff_title)) }
+                    }
+                }
+                item {
+                    FormHint(
+                        text = stringResource(R.string.settings_mode_hint),
+                        modifier = Modifier.padding(horizontal = NailsTheme.spacing.medium, vertical = NailsTheme.spacing.small),
+                    )
+                }
+            }
             item { Section(R.string.settings_appearance) }
             item { Subtitle(R.string.settings_color_scheme) }
             items(ColorSchemeName.entries, key = { it.key }) { name ->
@@ -257,6 +320,18 @@ internal fun ColorSchemeName.label(): Int = when (this) {
 }
 
 @StringRes
+private fun TenantMode.label(): Int = when (this) {
+    TenantMode.Solo -> R.string.settings_mode_solo
+    TenantMode.Studio -> R.string.settings_mode_studio
+}
+
+@StringRes
+private fun TenantMode.hint(): Int = when (this) {
+    TenantMode.Solo -> R.string.settings_mode_solo_hint
+    TenantMode.Studio -> R.string.settings_mode_studio_hint
+}
+
+@StringRes
 internal fun ThemeMode.label(): Int = when (this) {
     ThemeMode.System -> R.string.theme_mode_system
     ThemeMode.Light -> R.string.theme_mode_light
@@ -310,6 +385,8 @@ const val TAG_SETTINGS_CREDITS = "settings_credits"
 const val TAG_SETTINGS_NOTIFICATIONS = "settings_notifications"
 const val TAG_RECOGNITION_PREFIX = "settings_recognition_"
 const val TAG_PRESS_PREFIX = "settings_press_"
+const val TAG_TENANT_MODE_PREFIX = "settings_tenant_mode_"
+const val TAG_SETTINGS_STAFF = "settings_staff"
 
 @Preview(showBackground = true)
 @Composable

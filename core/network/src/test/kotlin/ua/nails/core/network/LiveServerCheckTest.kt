@@ -42,6 +42,8 @@ import ua.nails.core.model.PhotoStatus
 import ua.nails.core.model.PhotoUpload
 import ua.nails.core.model.PortfolioItem
 import ua.nails.core.model.TenantProfileChanges
+import ua.nails.core.model.TenantMode
+import ua.nails.core.model.StaffChanges
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
@@ -198,6 +200,60 @@ class LiveServerCheckTest {
             assertTrue(pendingLeft.none { it.id == pendingA || it.id == pendingB })
         }
         api.logout()
+    }
+
+    /**
+     * «Режим роботи» and «Майстри» against a real server (ТЗ «соло майстер / салон», architecture 10.8; acceptance of
+     * milestone 1.4): the solo demo tenant becomes a studio and `GET /me` follows, its master is changed with `If-Match`
+     * (412 on a stale version, 422 for switching yourself off), and it goes back to solo. With `NAILS_LIVE_STUDIO_PHONE` /
+     * `NAILS_LIVE_STUDIO_CODE` (the demo studio; a login code of its own — the one of `NAILS_LIVE_CODE_B` is spent by the
+     * realtime check) it also checks that a studio of two active masters can't become solo.
+     */
+    @Test
+    fun theModeAndTheMastersWorkAgainstTheServer() = runTest {
+        assumeTrue("NAILS_LIVE_API is not set", baseUrl != null)
+        val config = NetworkConfig(baseUrl!!, appVersionCode = 1)
+        api = RetrofitMasterNetworkDataSource(createMasterApi(config, createOkHttpClient(config, tokens, extraInterceptors = emptyList())), json)
+        tokens.token = api.issueToken(phone, code, "live-check-${UUID.randomUUID()}", "LiveServerCheckTest").ok("sign-in").token
+        val me = api.me().ok("me")
+        assumeTrue("the demo account is solo", me.tenantMode == TenantMode.Solo)
+
+        val profile = api.tenantProfile().ok("profile")
+        val studio = api.updateTenantProfile(profile.version, TenantProfileChanges(mode = TenantMode.Studio)).ok("to studio")
+        assertEquals(TenantMode.Studio, studio.mode)
+        assertEquals("GET /me follows the mode", TenantMode.Studio, api.me().ok("me as studio").tenantMode)
+        try {
+            val own = api.staff().ok("masters").single { it.id == me.staffId }
+            assertTrue(own.isActive && own.hasAccount)
+            val changed = api.updateStaff(own.id, own.version, StaffChanges(color = Patch("#2a62b8"), bio = Patch("Перевірка 1.4.5"))).ok("change the master")
+            assertEquals("#2a62b8", changed.color)
+            assertEquals("Перевірка 1.4.5", changed.bio)
+            assertEquals(own.version + 1, changed.version)
+            assertEquals(
+                ProblemCode.VERSION_MISMATCH,
+                api.updateStaff(own.id, own.version, StaffChanges(position = 3)).failure("stale master").problemCode,
+            )
+            val self = api.updateStaff(own.id, changed.version, StaffChanges(isActive = false)).failure("switch yourself off")
+            assertEquals(ProblemCode.VALIDATION_FAILED, self.problemCode)
+            assertNotNull(self.problem?.fieldErrors?.get("is_active"))
+            api.updateStaff(own.id, changed.version, StaffChanges(color = Patch(own.color), bio = Patch(own.bio))).ok("put the master back")
+        } finally {
+            val now = api.tenantProfile().ok("profile again")
+            assertEquals(TenantMode.Solo, api.updateTenantProfile(now.version, TenantProfileChanges(mode = TenantMode.Solo)).ok("back to solo").mode)
+        }
+        assertEquals(TenantMode.Solo, api.me().ok("me as solo").tenantMode)
+        api.logout()
+
+        val studioPhone = System.getenv("NAILS_LIVE_STUDIO_PHONE")
+        val studioCode = System.getenv("NAILS_LIVE_STUDIO_CODE")
+        if (studioPhone != null && studioCode != null) {
+            tokens.token = api.issueToken(studioPhone, studioCode, "live-check-${UUID.randomUUID()}", "LiveServerCheckTest").ok("studio sign-in").token
+            assertTrue("two active masters", api.staff().ok("studio masters").count { it.isActive } >= 2)
+            val studioProfile = api.tenantProfile().ok("studio profile")
+            val solo = api.updateTenantProfile(studioProfile.version, TenantProfileChanges(mode = TenantMode.Solo)).failure("studio to solo")
+            assertNotNull(solo.problem?.fieldErrors?.get("mode"))
+            api.logout()
+        }
     }
 
     /**
