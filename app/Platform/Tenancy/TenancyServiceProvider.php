@@ -27,7 +27,7 @@ final class TenancyServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Закриті заглушки. Справжні реалізації реєструють модулі: Identity (членство) і публічний API (slug, 1.1.6).
+        // Закриті заглушки. Справжні реалізації реєструють модулі: Identity (членство) і Tenants (slug, 1.1.6).
         $this->app->bindIf(MembershipResolver::class, DenyAllMemberships::class);
         $this->app->bindIf(TenantSlugResolver::class, NoTenantSlugs::class);
     }

@@ -44,6 +44,12 @@
         <env name="MAIL_MAILER" value="array" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
+        <!-- Публічні посилання й Turnstile (задача 1.1.6): офіційні тестові ключі Cloudflare; siteverify у тестах підмінено Http::fake. -->
+        <env name="PUBLIC_BASE_URL" value="https://example.ua" force="true"/>
+        <env name="TURNSTILE_SITE_KEY" value="1x00000000000000000000AA" force="true"/>
+        <env name="TURNSTILE_SECRET_KEY" value="1x0000000000000000000000000000000AA" force="true"/>
+        <env name="TURNSTILE_HOSTNAME" value="example.ua" force="true"/>
+        <env name="TURNSTILE_ALLOW_TEST_KEYS" value="true" force="true"/>
         <!-- Паралельний запуск Pest: кожен процес створює власну nails_test_N з шаблону (tests/Support/TestDatabase.php),
              тож вбудоване створення БД Laravel вимкнено. Суперкористувач - лише dev/CI-кластера. -->
         <server name="LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES" value="1"/>

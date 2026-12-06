@@ -20,4 +20,13 @@ final readonly class ServiceDetails
         public bool $isActive,
         public bool $isBookableOnline,
     ) {}
+
+    /**
+     * Чи може клієнт записатися на послугу сам (сторінка запису, Mini App, клієнтський агент; арх. 6.7): активна,
+     * не додаткова й дозволена для онлайн-запису.
+     */
+    public function canBeBookedByClients(): bool
+    {
+        return $this->isActive && $this->kind !== ServiceKind::Addon && $this->isBookableOnline;
+    }
 }

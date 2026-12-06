@@ -20,7 +20,7 @@ use Dedoc\Scramble\SecurityDocumentation\MiddlewareAuthSecurityStrategy;
 
 return [
 
-    // Документуються всі маршрути /api/* (зараз — API майстра /api/v1; публічний API з'явиться в 1.1.6).
+    // Документуються всі маршрути /api/*: API майстра /api/v1 і публічний API /api/public/v1 (1.1.6).
     'api_path' => 'api',
 
     'api_domain' => null,
@@ -30,9 +30,11 @@ return [
     'info' => [
         'version' => '1.0.0',
         'description' => <<<'MD'
-            API майстра (`/v1`, Android) і публічний API сторінки запису.
+            API майстра (`/v1`, Android, хост `api.example.ua`) і публічний API сторінки запису
+            (`/public/v1/{slug}`, хост `example.ua`, без автентифікації).
 
             - Автентифікація API майстра — Bearer-токен із `POST /v1/auth/token`.
+            - Публічний запис вимагає заголовок `Idempotency-Key` і токен Cloudflare Turnstile.
             - Android надсилає `X-App-Version: <versionCode>`; застарілі збірки отримують 426 `app_update_required`.
             - Помилки — `application/problem+json` з машинним полем `code`; помилки валідації — у `errors`.
             - Моменти — ISO 8601 у зсуві часового поясу тенанта, дати — `YYYY-MM-DD`, гроші — копійки + `currency`.
@@ -47,6 +49,7 @@ return [
     // Тимчасовий домен example.ua (арх. 7.2); замінити, коли замовник надасть домен.
     'servers' => [
         'API майстра' => 'https://api.example.ua/api',
+        'Публічний API' => 'https://example.ua/api',
     ],
 
     // Документація в браузері (/docs/api) — лише в dev (APP_ENV=local): у прод-образі пакета немає.

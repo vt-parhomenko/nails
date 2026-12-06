@@ -172,7 +172,7 @@ describe('tenant.slug', function () {
         $this->getJson('/_test/public/nobody/state')->assertNotFound();
     });
 
-    it('finds no slug while tenant_id_by_slug() is not wired yet', function () {
+    it('finds no slug with the closed default stub of the tenancy core', function () {
         $this->app->offsetUnset(TenantSlugResolver::class);
         $this->app->bind(TenantSlugResolver::class, NoTenantSlugs::class);
 

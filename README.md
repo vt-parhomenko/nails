@@ -86,6 +86,26 @@ curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http:/
 Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`). Мінімальна збірка Android —
 `MIN_APP_VERSION` (заголовок `X-App-Version`, інакше 426 `app_update_required`).
 
+## Публічний API
+
+`/api/public/v1/{slug}` (арх. 7.5, як реалізовано — 7.13), без автентифікації: `GET availability/days`,
+`GET availability/slots`, `GET consent`, `POST bookings`. Тенант — за slug (`tenant_id_by_slug()`), запис —
+з обов'язковим `Idempotency-Key` (UUID) і токеном Cloudflare Turnstile. У dev і CI — офіційні тестові ключі Cloudflare
+(`deploy/env/dev.env`, `phpunit.xml`): secret `1x0000000000000000000000000000000AA` приймає будь-який токен, напр.
+`XXXX.DUMMY.TOKEN.XXXX`; на сервері ключі замовника — `TURNSTILE_*` у `env/app.env`.
+
+Перевірка вручну (dev, демо-тенант `demo` з `demo:seed`; id послуги — `select id from services` у БД `nails`):
+
+```sh
+curl -s 'http://localhost:8080/api/public/v1/demo/availability/days?service=<service_id>&from=2026-12-07&to=2026-12-31'
+curl -s 'http://localhost:8080/api/public/v1/demo/availability/slots?service=<service_id>&date=2026-12-08'
+curl -s http://localhost:8080/api/public/v1/demo/consent
+curl -s -H 'Content-Type: application/json' -H 'Accept: application/json' -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"service_id":"<service_id>","start":"2026-12-08T10:00:00+02:00","name":"Ірина","phone":"0671234567",
+       "consent":{"document_version":"2026-12-06"},"src":"link","turnstile_token":"XXXX.DUMMY.TOKEN.XXXX"}' \
+  http://localhost:8080/api/public/v1/demo/bookings
+```
+
 ## CI локально
 
 GitHub Actions (`.github/workflows/ci.yml`) виконують ті самі команди. З кореня репозиторію:
@@ -135,12 +155,15 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
 | `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `demo:seed` |
 | `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` v0 (арх. 6.7): робочий час із тижневого шаблону, зайнятість, сітка, хвіст, мінімальний час, горизонт |
-| `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments` (реалізації — у провайдерах модулів) |
-| `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12): контролери, запити, ресурси й коди помилок модулів |
-| `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
-| `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`) |
+| `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
+| `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |
+| `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и, повторна перевірка, `SAVEPOINT`, журнали) |
+| `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), публічні ліміти (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
+| `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`); `Turnstile/TurnstileVerifier` — siteverify |
+| `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
+| `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |
 | `openapi/openapi.json` | Згенерований контракт API (`php artisan scramble:export`, CI-джоб `openapi`) |
-| `resources/lang/uk/{problems,validation,auth}.php` | Заголовки помилок API, повідомлення валідації, тексти входу |
+| `resources/lang/uk/{problems,validation,auth,booking}.php` | Заголовки помилок API, повідомлення валідації, тексти входу й публічного запису |
 | `database/seeders/data/catalog_uk.php` | Стандартний довідник послуг для `catalog:seed` (арх. 4.3.1) |
 | `resources/legal/{locale}/{kind}/{version}.md` | Тексти згоди й політики для `consent:publish` (один файл — одна версія) |
 | `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` і `ops` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |

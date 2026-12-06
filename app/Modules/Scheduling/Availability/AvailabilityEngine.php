@@ -6,6 +6,7 @@ use App\Modules\Booking\Contracts\StaffOccupancy;
 use App\Modules\Catalog\Contracts\ServiceDirectory;
 use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Catalog\Enums\ServiceKind;
+use App\Modules\Scheduling\Contracts\Availability;
 use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Modules\Scheduling\Data\DaySlots;
 use App\Modules\Scheduling\Data\ServiceSpec;
@@ -33,9 +34,10 @@ use InvalidArgumentException;
  * всю сітку після фільтрів мінімального часу й горизонту — як з вимкненим ущільненням.
  *
  * Працює в транзакції тенанта (TenantDb::run або middleware tenant.*): усі дані — поточного тенанта під RLS.
+ * Іншим модулям доступний через контракт Scheduling\Contracts\Availability (публічний запис, 1.1.6).
  */
 #[Scoped]
-final class AvailabilityEngine
+final class AvailabilityEngine implements Availability
 {
     /** Найдовший діапазон дат одного запиту: захист від запитів на роки вперед. */
     public const int MAX_DAYS = 93;

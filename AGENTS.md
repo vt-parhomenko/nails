@@ -25,6 +25,13 @@
 - Після зміни маршрутів, запитів чи ресурсів API — `php artisan scramble:export` (на мігрованій БД) і коміт `openapi/openapi.json`:
   CI-джоб `openapi` падає на розбіжності. Класи Scramble (dev-залежність) у рантайм-коді — лише в `Platform\Http\OpenApi` і атрибутах
   `#[Group]`; у `config/scramble.php` — лише як рядки `::class`.
+- Публічні маршрути — `tenant.slug` (транзакція на весь запит, відповідь ≥ 400 відкочує все, зокрема ключ
+  ідемпотентності); створення даних за запитом клієнта — з `idempotent:{scope}`. Advisory-lock запису, розкладу й правил — лише через
+  `Platform\Tenancy\TenantLocks` (єдиний порядок ключів, арх. 6.5). Точка збереження всередині транзакції запиту —
+  сирим `SAVEPOINT`, не вкладеним `transaction()`: на дедлоку Laravel не відкочує точку збереження в PostgreSQL.
+- Тести з `Http::fake()`: заглушки додаються, а не замінюються — для іншої відповіді в тому самому тесті спершу
+  `Http::swap(new Illuminate\Http\Client\Factory)`. Час БД (`now()` у SQL) не підкоряється `CarbonImmutable::setTestNow()`.
+  Гонки — `Tests\Support\Concurrency\ParallelRequests` (окремі процеси PHP; лише закомічені дані, реальний час).
 - Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена.
 - Перед комітом: `composer lint`, `composer analyse`, Pest (Unit, Feature, Arch) — у CI-образі або в dev-контейнері `app`.
 - Повідомлення комітів — лише опис зміни, без трейлерів і підписів.

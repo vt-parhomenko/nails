@@ -1,5 +1,6 @@
 <?php
 
+use App\Platform\Http\Middleware\EnsureIdempotency;
 use App\Platform\Http\Middleware\EnsureSupportedAppVersion;
 use App\Platform\Http\ProblemRenderer;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
@@ -10,6 +11,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\ThrottleRequests;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 
@@ -39,6 +41,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.slug' => TenantFromSlug::class,
             // Мінімальна збірка Android-застосунку (арх. 7.1).
             'api.version' => EnsureSupportedAppVersion::class,
+            // Idempotency-Key і повтор збереженої відповіді (арх. 7.8): idempotent:{scope}.
+            'idempotent' => EnsureIdempotency::class,
             // Abilities токенів Sanctum: abilities:staff пускає лише токен майстра (арх. 7.3).
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,
@@ -53,6 +57,9 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->prependToPriorityList(before: AuthenticatesRequests::class, prepend: TenantFromSlug::class);
         $middleware->appendToPriorityList(after: AuthenticatesRequests::class, append: TenantFromToken::class);
         $middleware->appendToPriorityList(after: AuthenticatesRequests::class, append: TenantManual::class);
+
+        // Ключ ідемпотентності пишеться в транзакції тенанта (після tenant.*) і лише для запитів, що пройшли ліміт.
+        $middleware->appendToPriorityList(after: ThrottleRequests::class, append: EnsureIdempotency::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -19,6 +19,7 @@ use App\Modules\Tenants\Enums\TenantStatus;
 use App\Modules\Tenants\Models\Tenant;
 use App\Modules\Tenants\Support\TenantSlug;
 use App\Platform\Audit\ActorKind;
+use App\Platform\Http\Idempotency\IdempotencyStatus;
 use App\Platform\Support\Casts\PostgresTextArray;
 use App\Platform\Tenancy\TenantDb;
 use Illuminate\Database\Connection;
@@ -362,4 +363,5 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [ActorKind::class, 'appointments', 'appointments_cancelled_by_check'],
     [ActorKind::class, 'appointment_events', 'appointment_events_actor_type_check'],
     [ActorKind::class, 'action_log', 'action_log_actor_type_check'],
+    [IdempotencyStatus::class, 'idempotency_keys', 'idempotency_keys_status_check'],
 ]);

@@ -3,6 +3,7 @@
 namespace App\Modules\Tenants\Support;
 
 use App\Modules\Tenants\Contracts\TenantDirectory;
+use App\Modules\Tenants\Data\PublicContacts;
 use App\Modules\Tenants\Data\StaffMember;
 use App\Modules\Tenants\Data\TenantProfile;
 use App\Modules\Tenants\Models\Staff;
@@ -29,6 +30,8 @@ final class EloquentTenantDirectory implements TenantDirectory
             timezone: $tenant->timezone,
             currency: $tenant->currency,
             calendarVersion: $tenant->calendar_version,
+            legalName: $tenant->legal_name,
+            contacts: PublicContacts::fromArray($tenant->contacts),
         );
     }
 
@@ -49,6 +52,19 @@ final class EloquentTenantDirectory implements TenantDirectory
             ->get()
             ->map(fn (Staff $staff): StaffMember => self::member($staff))
             ->all());
+    }
+
+    public function staffForClientBooking(?string $staffId): ?StaffMember
+    {
+        if ($staffId !== null) {
+            $staff = $this->staffMember($staffId);
+
+            return $staff !== null && $staff->isActive && $staff->isBookable ? $staff : null;
+        }
+
+        $bookable = Staff::query()->where('is_active', true)->where('is_bookable', true)->limit(2)->get();
+
+        return $bookable->count() === 1 ? self::member($bookable->firstOrFail()) : null;
     }
 
     private static function member(Staff $staff): StaffMember

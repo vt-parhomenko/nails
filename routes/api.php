@@ -1,10 +1,14 @@
 <?php
 
 use App\Modules\Booking\Http\Controllers\AppointmentController;
+use App\Modules\Booking\Http\Controllers\PublicBookingController;
+use App\Modules\Clients\Http\Controllers\PublicConsentController;
 use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\IdentityServiceProvider;
 use App\Modules\Scheduling\Http\Controllers\CalendarController;
+use App\Modules\Scheduling\Http\Controllers\PublicAvailabilityController;
+use App\Platform\Http\RateLimits;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,7 +19,11 @@ use Illuminate\Support\Facades\Route;
  * - auth:sanctum + abilities:staff — лише токен майстра (клієнтський токен Mini App сюди не проходить, арх. 7.3);
  * - tenant.token — тенант із токена, активне членство й транзакція тенанта на весь запит (арх. 5.5).
  *
- * Публічний API /api/public/v1/{slug}/… додає задача 1.1.6.
+ * /api/public/v1/{slug} — публічний API сторінки запису (хост example.ua, арх. 7.5), без автентифікації й cookies:
+ * - tenant.slug — тенант за slug (tenant_id_by_slug()), транзакція тенанта на весь запит; невідомий slug — 404;
+ * - throttle — ліміти арх. 7.10 (App\Platform\Http\RateLimits);
+ * - idempotent — обов'язковий Idempotency-Key і повтор збереженої відповіді (арх. 7.8);
+ * - Cache-Control: no-store — доступність не кешується ні в браузері, ні на edge (арх. 6.5, 11.3).
  */
 
 Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function () {
@@ -33,4 +41,16 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::get('calendar', CalendarController::class)->name('calendar');
         });
     });
+});
+
+Route::prefix('public/v1/{slug}')->middleware(['tenant.slug', 'cache.headers:no_store'])->name('api.public.v1.')->group(function () {
+    Route::middleware('throttle:'.RateLimits::PUBLIC_READS)->group(function () {
+        Route::get('availability/days', [PublicAvailabilityController::class, 'days'])->name('availability.days');
+        Route::get('availability/slots', [PublicAvailabilityController::class, 'slots'])->name('availability.slots');
+        Route::get('consent', PublicConsentController::class)->name('consent');
+    });
+
+    Route::post('bookings', [PublicBookingController::class, 'store'])
+        ->middleware(['throttle:'.RateLimits::PUBLIC_BOOKINGS, 'idempotent:public_booking'])
+        ->name('bookings.store');
 });
