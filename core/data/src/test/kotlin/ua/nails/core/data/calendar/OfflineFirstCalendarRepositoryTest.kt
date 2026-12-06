@@ -20,18 +20,15 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import ua.nails.core.database.NailsCacheDatabase
-import ua.nails.core.model.Appointment
+import ua.nails.core.data.UnusedNetwork
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Calendar
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
-import ua.nails.core.model.Me
 import ua.nails.core.model.StaffDay
 import ua.nails.core.model.TimeSpan
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
-import ua.nails.core.network.IssuedToken
-import ua.nails.core.network.MasterNetworkDataSource
 
 /**
  * Criteria of plan task 1.4.1 on the data layer: offline the last loaded "Сьогодні" and "Тиждень" are there, and a
@@ -164,7 +161,7 @@ class OfflineFirstCalendarRepositoryTest {
         serviceNames = listOf("Манікюр"),
     )
 
-    private inner class FakeCalendarNetwork : MasterNetworkDataSource {
+    private inner class FakeCalendarNetwork : UnusedNetwork() {
         var days: Map<LocalDate, CalendarDay> = emptyMap()
         var failure: ApiError? = null
 
@@ -173,14 +170,5 @@ class OfflineFirstCalendarRepositoryTest {
             val inRange = generateSequence(from) { it.plusDays(1) }.takeWhile { !it.isAfter(to) }.mapNotNull { days[it] }.toList()
             return ApiResult.Success(Calendar(from, to, kyiv, calendarVersion = 1, days = inRange))
         }
-
-        override suspend fun issueToken(phone: String, code: String, deviceId: String, deviceName: String): ApiResult<IssuedToken> =
-            error("not used")
-
-        override suspend fun logout(): ApiResult<Unit> = error("not used")
-
-        override suspend fun me(): ApiResult<Me> = error("not used")
-
-        override suspend fun appointments(from: LocalDate, to: LocalDate): ApiResult<List<Appointment>> = error("not used")
     }
 }

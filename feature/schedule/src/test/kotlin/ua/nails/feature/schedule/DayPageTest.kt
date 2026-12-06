@@ -22,6 +22,8 @@ import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Cached
 import ua.nails.core.model.CalendarAppointment
+import ua.nails.core.model.CalendarDay
+import ua.nails.core.model.StaffDay
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.StaffMember
 import ua.nails.core.model.TenantMode
@@ -41,8 +43,18 @@ class DayPageTest {
 
     private val kyiv = ZoneId.of("Europe/Kyiv")
 
-    private fun block(staffId: String = "s1") = CalendarAppointment(
-        id = "1",
+    /** A day of all masters in [blocks] (no working hours, as a studio owner's "Усі"), seen long after it. */
+    private fun loaded(vararg blocks: CalendarAppointment): DayUiState {
+        val staffIds = blocks.map { it.staffId }.distinct().ifEmpty { listOf("s1", "s2") }
+        val day = CalendarDay(
+            LocalDate.of(2026, 12, 7),
+            staffIds.map { id -> StaffDay(id, emptyList(), emptyList(), blocks.filter { it.staffId == id }) },
+        )
+        return DayUiState(DayContent.Loaded(buildTimeline(day, staffId = null, now = Instant.parse("2026-12-01T00:00:00Z"), isToday = false)))
+    }
+
+    private fun block(id: String = "1", staffId: String = "s1") = CalendarAppointment(
+        id = id,
         staffId = staffId,
         status = AppointmentStatus.Pending,
         // 08:00 UTC = 10:00 in Kyiv (winter, UTC+2)
@@ -57,7 +69,7 @@ class DayPageTest {
     @Test
     fun rendersAppointmentsInTenantTimeZone() {
         compose.setContent {
-            NailsTheme { DayPage(day = DayUiState(DayContent.Loaded(listOf(block()))), zone = kyiv, onRefresh = {}) }
+            NailsTheme { DayPage(day = loaded(block()), zone = kyiv, onRefresh = {}) }
         }
 
         compose.onNodeWithContentDescription("з 10:00 до 11:30").assertExists()
@@ -73,7 +85,7 @@ class DayPageTest {
         compose.setContent {
             NailsTheme {
                 CompositionLocalProvider(LocalTenantUi provides tenantUi) {
-                    DayPage(day = DayUiState(DayContent.Loaded(listOf(block(staffId = "s2")))), zone = kyiv, onRefresh = {})
+                    DayPage(day = loaded(block(staffId = "s2"), block(id = "2", staffId = "s1")), zone = kyiv, onRefresh = {})
                 }
             }
         }
@@ -86,7 +98,7 @@ class DayPageTest {
     @Test
     fun emptyAndErrorStates() {
         var retries = 0
-        var day by mutableStateOf(DayUiState(DayContent.Loaded(emptyList())))
+        var day by mutableStateOf(loaded())
         compose.setContent { NailsTheme { DayPage(day = day, zone = kyiv, onRefresh = { retries++ }) } }
 
         compose.onNodeWithText("На цей день записів немає").assertExists()

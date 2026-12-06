@@ -2,7 +2,6 @@ package ua.nails.core.data
 
 import app.cash.turbine.test
 import java.io.IOException
-import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.CompletableDeferred
@@ -20,8 +19,6 @@ import org.junit.Test
 import ua.nails.core.datastore.SessionStore
 import ua.nails.core.datastore.StoredSession
 import ua.nails.core.datastore.StoredStaff
-import ua.nails.core.model.Appointment
-import ua.nails.core.model.Calendar
 import ua.nails.core.model.Me
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.Session
@@ -31,7 +28,6 @@ import ua.nails.core.model.TenantUi
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.IssuedToken
-import ua.nails.core.network.MasterNetworkDataSource
 
 class DefaultSessionRepositoryTest {
     private val network = FakeNetwork()
@@ -201,7 +197,7 @@ class DefaultSessionRepositoryTest {
         }
     }
 
-    private inner class FakeNetwork : MasterNetworkDataSource {
+    private inner class FakeNetwork : UnusedNetwork() {
         val tokenCalls = mutableListOf<TokenCall>()
         var tokenResult: ApiResult<IssuedToken> =
             ApiResult.Success(IssuedToken("1|abc", OffsetDateTime.parse("2027-03-06T12:00:00+02:00")))
@@ -225,11 +221,6 @@ class DefaultSessionRepositoryTest {
             meGate?.await()
             return meResult
         }
-
-        override suspend fun appointments(from: LocalDate, to: LocalDate): ApiResult<List<Appointment>> =
-            error("not used")
-
-        override suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar> = error("not used")
     }
 
     private class FakeSessionStore : SessionStore {

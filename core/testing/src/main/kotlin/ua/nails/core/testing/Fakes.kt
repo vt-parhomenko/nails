@@ -15,6 +15,7 @@ import ua.nails.core.data.connectivity.ConnectivityStatus
 import ua.nails.core.data.refresh.RefreshCoordinator
 import ua.nails.core.data.refresh.RefreshSignal
 import ua.nails.core.model.Cached
+import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
 import ua.nails.core.model.Session
 import ua.nails.core.network.ApiError
@@ -60,6 +61,9 @@ class FakeCalendarRepository(private val now: () -> Instant = { Instant.parse("2
 
     override fun observeCached(from: LocalDate, to: LocalDate): Flow<Map<LocalDate, Cached<CalendarDay>>> =
         cache.map { days -> days.filterKeys { !it.isBefore(from) && !it.isAfter(to) } }
+
+    override fun observeCachedAppointment(id: String): Flow<CalendarAppointment?> =
+        cache.map { days -> days.values.flatMap { it.value.appointments }.firstOrNull { it.id == id } }
 
     override suspend fun refresh(from: LocalDate, to: LocalDate): ApiResult<Unit> {
         refreshCalls += from..to

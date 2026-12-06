@@ -70,28 +70,159 @@ internal data class AppointmentDto(
     val status: String? = null,
     @SerialName("starts_at") val startsAt: String,
     @SerialName("ends_at") val endsAt: String,
+    @SerialName("staff_id") val staffId: String? = null,
+    val source: String? = null,
     val client: ClientDto? = null,
     @SerialName("client_name_snapshot") val clientNameSnapshot: String? = null,
     val items: List<AppointmentItemDto> = emptyList(),
+    @SerialName("total_duration_min") val totalDurationMin: Int? = null,
     @SerialName("total_price_amount") val totalPriceAmount: Long? = null,
+    @SerialName("final_price_amount") val finalPriceAmount: Long? = null,
     val currency: String? = null,
     @SerialName("client_comment") val clientComment: String? = null,
     @SerialName("staff_note") val staffNote: String? = null,
+    @SerialName("outside_hours") val outsideHours: Boolean = false,
+    @SerialName("referral_src") val referralSrc: String? = null,
+    @SerialName("confirmed_at") val confirmedAt: String? = null,
+    @SerialName("cancelled_at") val cancelledAt: String? = null,
+    @SerialName("cancelled_by") val cancelledBy: String? = null,
+    @SerialName("cancel_reason") val cancelReason: String? = null,
+    val version: Long? = null,
 )
 
+/** A client inside an appointment, and an item of GET /clients (ClientResource, architecture 7.20). */
 @Serializable
 internal data class ClientDto(
     val id: String? = null,
     @SerialName("display_name") val displayName: String? = null,
     val phone: String? = null,
+    @SerialName("is_blocked") val isBlocked: Boolean = false,
+    @SerialName("visits_count") val visitsCount: Int = 0,
 )
 
 @Serializable
 internal data class AppointmentItemDto(
+    @SerialName("service_id") val serviceId: String? = null,
     val name: String? = null,
     val kind: String? = null,
     @SerialName("duration_min") val durationMin: Int? = null,
     @SerialName("price_amount") val priceAmount: Long? = null,
+)
+
+// Bodies of the appointment endpoints (architecture 7.19). NetworkJson omits nulls and defaults, so an absent
+// optional field is simply not sent.
+
+@Serializable
+internal data class CreateAppointmentDto(
+    @SerialName("client_id") val clientId: String? = null,
+    val client: NewClientDto? = null,
+    @SerialName("service_id") val serviceId: String,
+    @SerialName("addon_ids") val addonIds: List<String>? = null,
+    @SerialName("staff_id") val staffId: String? = null,
+    val start: String,
+    @SerialName("outside_hours") val outsideHours: Boolean? = null,
+    @SerialName("notify_client") val notifyClient: Boolean? = null,
+    @SerialName("staff_note") val staffNote: String? = null,
+)
+
+@Serializable
+internal data class NewClientDto(
+    val name: String,
+    val phone: String? = null,
+)
+
+/** PATCH /appointments/{id}: only the given fields change; an empty note removes it. */
+@Serializable
+internal data class UpdateAppointmentDto(
+    @SerialName("staff_note") val staffNote: String? = null,
+    @SerialName("final_price_amount") val finalPriceAmount: Long? = null,
+)
+
+@Serializable
+internal data class DecisionDto(
+    @SerialName("notify_client") val notifyClient: Boolean? = null,
+)
+
+@Serializable
+internal data class CancelDto(
+    val reason: String? = null,
+    @SerialName("notify_client") val notifyClient: Boolean? = null,
+)
+
+@Serializable
+internal data class CompleteDto(
+    @SerialName("final_price_amount") val finalPriceAmount: Long? = null,
+)
+
+@Serializable
+internal data class RescheduleDto(
+    val start: String,
+    @SerialName("staff_id") val staffId: String? = null,
+    @SerialName("service_id") val serviceId: String? = null,
+    @SerialName("addon_ids") val addonIds: List<String>? = null,
+    @SerialName("outside_hours") val outsideHours: Boolean? = null,
+    @SerialName("notify_client") val notifyClient: Boolean? = null,
+)
+
+/** GET /services item (ServiceResource, architecture 7.16): only what the appointment form reads. */
+@Serializable
+internal data class ServiceDto(
+    val id: String,
+    val kind: String? = null,
+    val name: String? = null,
+    @SerialName("duration_min") val durationMin: Int = 0,
+    @SerialName("price_amount") val priceAmount: Long = 0,
+    @SerialName("price_is_from") val priceIsFrom: Boolean = false,
+    val currency: String? = null,
+    @SerialName("is_active") val isActive: Boolean = true,
+    val position: Int = 0,
+    @SerialName("addon_ids") val addonIds: List<String> = emptyList(),
+)
+
+/** Lists returned whole: `{"data": [...]}`. */
+@Serializable
+internal data class ListDto<T>(
+    val data: List<T>,
+)
+
+/** GET /availability `data` (StaffAvailabilityResource, architecture 6.8). */
+@Serializable
+internal data class StaffAvailabilityDto(
+    @SerialName("service_id") val serviceId: String,
+    @SerialName("staff_id") val staffId: String? = null,
+    val timezone: String? = null,
+    val currency: String? = null,
+    val staff: List<StaffOfferDto> = emptyList(),
+    val days: List<AvailabilityDayDto> = emptyList(),
+)
+
+@Serializable
+internal data class StaffOfferDto(
+    @SerialName("staff_id") val staffId: String,
+    @SerialName("duration_min") val durationMin: Int = 0,
+    @SerialName("price_amount") val priceAmount: Long = 0,
+)
+
+@Serializable
+internal data class AvailabilityDayDto(
+    val date: String,
+    val slots: List<SlotDto> = emptyList(),
+)
+
+@Serializable
+internal data class SlotDto(
+    val start: String,
+    val end: String,
+    val recommended: Boolean = false,
+    @SerialName("staff_ids") val staffIds: List<String> = emptyList(),
+)
+
+/** An item of the `alternatives` extension of 409 `slot_taken`. */
+@Serializable
+internal data class SlotAlternativeDto(
+    val start: String,
+    val end: String,
+    @SerialName("staff_id") val staffId: String? = null,
 )
 
 /** GET /calendar `data` (architecture 7.12): moments are ISO 8601 in the tenant time zone offset. */

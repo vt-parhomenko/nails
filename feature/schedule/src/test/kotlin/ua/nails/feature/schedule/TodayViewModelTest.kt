@@ -17,11 +17,15 @@ import org.junit.Test
 import ua.nails.core.data.refresh.RefreshReason
 import ua.nails.core.data.refresh.RefreshScope
 import ua.nails.core.data.refresh.RefreshSignal
+import ua.nails.core.model.Appointment
+import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.Session
+import ua.nails.core.model.StaffMember
 import ua.nails.core.model.TenantMode
 import ua.nails.core.model.TenantUi
 import ua.nails.core.network.ApiError
+import ua.nails.core.testing.FakeAppointmentsRepository
 import ua.nails.core.testing.FakeCalendarRepository
 import ua.nails.core.testing.FakeRefreshCoordinator
 import ua.nails.core.testing.FakeSessionRepository
@@ -42,11 +46,12 @@ class TodayViewModelTest {
     private val sessions = FakeSessionRepository(Session("Олена", "Студія", kyiv))
     private val calendar = FakeCalendarRepository()
     private val refreshes = FakeRefreshCoordinator()
+    private val appointments = FakeAppointmentsRepository()
 
-    private fun viewModel() = TodayViewModel(sessions, calendar, refreshes, clock)
+    private fun viewModel(initialDate: LocalDate? = null) = TodayViewModel(initialDate, sessions, calendar, appointments, refreshes, clock)
 
     private fun TodayViewModel.appointmentIds(date: LocalDate): List<String> =
-        (state.value.day(date).content as DayContent.Loaded).appointments.map { it.id }
+        (state.value.day(date).content as DayContent.Loaded).timeline.appointments.map { it.id }
 
     @Test
     fun anchorTodayAndTenantUiFollowTheSession() {
@@ -108,7 +113,7 @@ class TodayViewModelTest {
         calendar.failure = null
         calendar.server = mapOf(today to TestCalendar.day(today))
         vm.onDayShown(today)
-        assertEquals(DayContent.Loaded(emptyList()), vm.state.value.day(today).content)
+        assertEquals(emptyList<String>(), vm.appointmentIds(today))
     }
 
     @Test
@@ -186,4 +191,88 @@ class TodayViewModelTest {
             expectNoEvents()
         }
     }
+
+    @Test
+    fun aDayFromTheWeekIsAnchoredOnItsDate() {
+        val vm = viewModel(initialDate = tomorrow.plusDays(3))
+
+        assertEquals(tomorrow.plusDays(3), vm.state.value.anchor)
+        assertEquals("today stays today", today, vm.state.value.today)
+    }
+
+    @Test
+    fun pendingAppointmentsAreCountedFromAMonthBackToTheYearAhead() {
+        appointments.byId["p1"] = pending("p1", today.plusDays(2))
+        appointments.byId["p2"] = pending("p2", today.minusDays(3))
+        val vm = viewModel()
+
+        vm.onVisible()
+
+        assertEquals(2, vm.state.value.pendingCount)
+        val call = appointments.listCalls.single()
+        assertEquals(today.minusDays(30)..today.plusDays(335), call.from..call.to)
+        assertEquals(setOf(AppointmentStatus.Pending), call.statuses)
+    }
+
+    @Test
+    fun pendingCountKeepsTheLastValueWhenTheRequestFails() {
+        appointments.byId["p1"] = pending("p1", today.plusDays(2))
+        val vm = viewModel()
+        vm.onVisible()
+        vm.onHidden()
+
+        appointments.listFailure = ApiError.Network(IOException("offline"))
+        vm.onVisible()
+
+        assertEquals(1, vm.state.value.pendingCount)
+    }
+
+    @Test
+    fun studioOwnerFiltersTheDayAndThePendingCountByMaster() {
+        val staff = listOf(StaffMember("s1", "Олена"), StaffMember("s2", "Ірина"))
+        sessions.state.value = Session("Олена", "Студія", kyiv, tenantUi = TenantUi(TenantMode.Studio, MembershipRole.Owner, "s1", staff))
+        calendar.server = mapOf(
+            today to TestCalendar.day(today, TestCalendar.appointment("a1", today, 10, staffId = "s1"), TestCalendar.appointment("a2", today, 11, staffId = "s2")),
+        )
+        val vm = viewModel()
+        vm.onDayShown(today)
+        assertEquals(listOf("a1", "a2"), vm.appointmentIds(today))
+
+        vm.selectStaff("s2")
+
+        assertEquals(listOf("a2"), vm.appointmentIds(today))
+        assertEquals("s2", appointments.listCalls.last().staffId)
+        val timeline = (vm.state.value.day(today).content as DayContent.Loaded).timeline
+        assertEquals("one master shown: working hours and free time", 2, timeline.workingHours?.size)
+    }
+
+    @Test
+    fun pastAndCurrentAppointmentsAreMarked() {
+        // 23:30 in Kyiv: both appointments of the day are over.
+        calendar.server = mapOf(today to TestCalendar.day(today, TestCalendar.appointment("a1", today, 10), TestCalendar.appointment("a2", today, 22)))
+        val vm = viewModel()
+        vm.onDayShown(today)
+
+        val phases = (vm.state.value.day(today).content as DayContent.Loaded).timeline.items
+            .filterIsInstance<TimelineItem.Booked>().map { it.phase }
+        assertEquals(listOf(Phase.Past, Phase.Past), phases)
+        assertTrue(
+            "the now line is drawn today",
+            (vm.state.value.day(today).content as DayContent.Loaded).timeline.items.last() is TimelineItem.Now,
+        )
+    }
+
+    private fun pending(id: String, date: LocalDate) = Appointment(
+        id = id,
+        status = AppointmentStatus.Pending,
+        startsAt = date.atTime(10, 0).atZone(kyiv).toOffsetDateTime(),
+        endsAt = date.atTime(11, 0).atZone(kyiv).toOffsetDateTime(),
+        clientName = "Олена",
+        clientPhone = null,
+        items = emptyList(),
+        totalPrice = null,
+        clientComment = null,
+        staffNote = null,
+        staffId = "s1",
+    )
 }

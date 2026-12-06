@@ -6,8 +6,15 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -36,8 +43,12 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import ua.nails.core.ui.format.UkFormats
+import ua.nails.core.ui.navigation.AppointmentFormKey
+import ua.nails.core.ui.navigation.AppointmentKey
+import ua.nails.core.ui.navigation.LocalNavigator
 import ua.nails.core.ui.network.LocalNetworkStatus
 import ua.nails.core.ui.network.OfflineBanner
+import ua.nails.core.ui.tenant.LocalTenantUi
 
 /** Pages on each side of the anchor day: about two years of swiping. */
 internal const val DAYS_EACH_SIDE = 365
@@ -49,9 +60,15 @@ internal fun LocalDate.pageOf(date: LocalDate): Int =
 
 internal fun LocalDate.dateOf(page: Int): LocalDate = plusDays((page - CENTER_PAGE).toLong())
 
+/**
+ * "Сьогодні" ([date] null, the tab root) or a day opened from the week ([date], with "back"): the same screen,
+ * the pager anchored on that day.
+ */
 @Composable
-fun TodayRoute(viewModel: TodayViewModel = hiltViewModel()) {
+fun TodayRoute(date: LocalDate? = null) {
+    val viewModel = hiltViewModel<TodayViewModel, TodayViewModel.Factory>(creationCallback = { it.create(date) })
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val navigator = LocalNavigator.current
     // Visible = composed (top of the current tab) and the app in the foreground (architecture 10.7).
     LifecycleStartEffect(viewModel) {
         viewModel.onVisible()
@@ -66,8 +83,35 @@ fun TodayRoute(viewModel: TodayViewModel = hiltViewModel()) {
         effects = viewModel.effects,
         onDayShown = viewModel::onDayShown,
         onRefresh = viewModel::refresh,
+        onSelectStaff = viewModel::selectStaff,
+        isDayOpenedFromWeek = date != null,
+        actions = TodayActions(
+            onBack = { navigator.goBack() },
+            onOpenWeek = { shown -> navigator.navigate(WeekKey(shown.toString())) },
+            onOpenAppointments = { filter -> navigator.navigate(AppointmentsKey(filter)) },
+            onOpenAppointment = { id -> navigator.navigate(AppointmentKey(id)) },
+            onNewAppointment = { shown, free ->
+                navigator.navigate(
+                    AppointmentFormKey(
+                        date = shown.toString(),
+                        time = free?.start?.atZoneSameInstant(state.zone ?: free.start.offset)?.toLocalTime()?.toString(),
+                        staffId = free?.staffId ?: state.staffFilter,
+                    ),
+                )
+            },
+        ),
     )
 }
+
+/** Where the day screen leads (architecture 10.4). */
+data class TodayActions(
+    val onBack: () -> Unit = {},
+    val onOpenWeek: (LocalDate) -> Unit = {},
+    val onOpenAppointments: (AppointmentsFilter) -> Unit = {},
+    val onOpenAppointment: (String) -> Unit = {},
+    /** New appointment on the shown day; with the tapped free time when there is one. */
+    val onNewAppointment: (LocalDate, TimelineItem.Free?) -> Unit = { _, _ -> },
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -76,6 +120,9 @@ fun TodayScreen(
     onDayShown: (LocalDate) -> Unit,
     onRefresh: (LocalDate) -> Unit,
     effects: Flow<TodayEffect> = emptyFlow(),
+    onSelectStaff: (String?) -> Unit = {},
+    isDayOpenedFromWeek: Boolean = false,
+    actions: TodayActions = TodayActions(),
 ) {
     val anchor = state.anchor
     val zone = state.zone
@@ -89,6 +136,8 @@ fun TodayScreen(
     val shownDate = anchor.dateOf(pagerState.currentPage)
     val snackbars = remember { SnackbarHostState() }
     val resources = LocalResources.current
+    val canEdit = LocalNetworkStatus.current.canEdit
+    val tenantUi = LocalTenantUi.current
 
     LaunchedEffect(pagerState, anchor) {
         snapshotFlow { pagerState.settledPage }.collect { onDayShown(anchor.dateOf(it)) }
@@ -104,6 +153,13 @@ fun TodayScreen(
     Scaffold(
         topBar = {
             TopAppBar(
+                navigationIcon = {
+                    if (isDayOpenedFromWeek) {
+                        IconButton(onClick = actions.onBack) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
+                    }
+                },
                 title = { DayTitle(date = shownDate, today = today) },
                 actions = {
                     if (shownDate != today) {
@@ -112,8 +168,31 @@ fun TodayScreen(
                             modifier = Modifier.testTag(TAG_GO_TODAY),
                         ) { Text(stringResource(R.string.today_go_today)) }
                     }
+                    if (!isDayOpenedFromWeek) {
+                        TextButton(
+                            onClick = { actions.onOpenWeek(shownDate) },
+                            modifier = Modifier.testTag(TAG_OPEN_WEEK),
+                        ) { Text(stringResource(R.string.today_week)) }
+                        IconButton(
+                            onClick = { actions.onOpenAppointments(AppointmentsFilter.Upcoming) },
+                            modifier = Modifier.testTag(TAG_OPEN_APPOINTMENTS),
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.appointments_title))
+                        }
+                    }
                 },
             )
+        },
+        floatingActionButton = {
+            // Offline the app only reads (architecture 10.7): no booking button at all.
+            if (canEdit) {
+                FloatingActionButton(
+                    onClick = { actions.onNewAppointment(shownDate, null) },
+                    modifier = Modifier.testTag(TAG_NEW_APPOINTMENT),
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_appointment))
+                }
+            }
         },
         snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
@@ -125,6 +204,12 @@ fun TodayScreen(
             if (!LocalNetworkStatus.current.isOnline) {
                 OfflineBanner(updatedAt = state.day(shownDate).updatedAt, zone = zone, today = today)
             }
+            state.pendingCount?.takeIf { it > 0 }?.let { count ->
+                PendingBanner(count = count, onClick = { actions.onOpenAppointments(AppointmentsFilter.Pending) })
+            }
+            if (tenantUi.showsStudioControls && tenantUi.staff.size > 1) {
+                StaffFilterChips(staff = tenantUi.staff, selected = state.staffFilter, onSelect = onSelectStaff)
+            }
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -133,7 +218,14 @@ fun TodayScreen(
                 key = { it },
             ) { page ->
                 val date = anchor.dateOf(page)
-                DayPage(day = state.day(date), zone = zone, onRefresh = { onRefresh(date) })
+                DayPage(
+                    day = state.day(date),
+                    zone = zone,
+                    onRefresh = { onRefresh(date) },
+                    canEdit = canEdit,
+                    onAppointmentClick = { actions.onOpenAppointment(it.id) },
+                    onFreeClick = { actions.onNewAppointment(date, it) },
+                )
             }
         }
     }
@@ -159,3 +251,6 @@ private fun DayTitle(date: LocalDate, today: LocalDate) {
 
 internal const val TAG_PAGER = "today_pager"
 internal const val TAG_GO_TODAY = "today_go_today"
+internal const val TAG_OPEN_WEEK = "today_open_week"
+internal const val TAG_OPEN_APPOINTMENTS = "today_open_appointments"
+internal const val TAG_NEW_APPOINTMENT = "today_new_appointment"

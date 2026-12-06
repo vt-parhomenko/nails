@@ -1,6 +1,6 @@
 # Контракт API майстра v0 з боку Android
 
-**Стан на 2026-12-07.** Серверні задачі 1.1.8 (API майстра v0), 1.2.7 (HTTP-платформа) і 1.2.12 (профіль тенанта) завершено. Повний контракт задає сервер:
+**Стан на 2026-12-07.** Серверні задачі 1.1.8 (API майстра v0), 1.2.7 (HTTP-платформа) і 1.2.12 (профіль тенанта) завершено. Розклад і записи застосунку (задача 1.4.2) читають і змінюють записи через API 1.2.4–1.2.6 (арх. 6.8, 7.19, 7.20) — розділ «Записи, вікна, послуги, клієнти» нижче. Повний контракт задає сервер:
 - `nails-server/openapi/openapi.json` (генерує Scramble, CI-джоб `openapi`);
 - архітектура, розділи 7.12 (API v0), 7.14 (HTTP-платформа), 7.15 (профіль і «Поділитись»).
 
@@ -38,7 +38,10 @@
 | `403` з `code: no_active_membership` на `POST /auth/token` | «У цього номера немає доступу до жодного кабінету…» (код правильний, але активного членства немає) |
 | `403` без відомого `code` (наприклад, HTML-сторінка Cloudflare) | На вході — «Сервер тимчасово недоступний»; на інших екранах — «Недостатньо прав для цієї дії» |
 | `422` (`login_code_invalid`, `validation_failed`) на вході | «Неправильний номер або код»; поле з `errors.phone` / `errors.code` підсвічується |
-| `412` `version_mismatch` (PATCH із застарілим `If-Match`, 1.2.7) | «Дані вже змінилися. Оновіть екран і спробуйте ще раз»; екран перечитує ресурс |
+| `412` `version_mismatch` (PATCH чи дія із застарілим `If-Match`, 1.2.7) | «Дані вже змінилися. Оновіть екран і спробуйте ще раз»; екран перечитує ресурс |
+| `422` `invalid_status_transition`, `409` `conflict` (дія із записом, 1.2.5) | «Запис уже змінився, тож дію не виконано…»; деталі перечитуються (`appointment_status` читається) |
+| `409` `slot_taken` (запис чи перенесення) | Форма показує «Цей час уже зайнято» і до трьох вікон з `alternatives` |
+| `422` `outside_hours_confirmation_required` | Діалог «Поза робочим графіком. Записати все одно?» → той самий запит з `outside_hours: true` (новий `Idempotency-Key`: тіло інше) |
 | `428` `precondition_required` (PATCH без `If-Match`, 1.2.7) | Помилка самого застосунку: «Сервер тимчасово недоступний», ніколи не провина користувача |
 | `426` або `code: app_update_required` | Увесь застосунок показує лише «Оновіть застосунок» з переходом у Google Play (`min_app_version` читається) |
 | `429` (`too_many_requests`; 300/хв на токен з 1.2.7) | «Забагато спроб» / «Забагато запитів» (заголовок `Retry-After` читається) |
@@ -101,9 +104,9 @@ Bearer. Відповідь `204` без тіла. Помилка мережі н
 ```
 Застосунок читає всі поля. Майстер є в дні й тоді, коли це вихідний (порожній `work_intervals`). Скасованих і відхилених записів у календарі немає. Ціни й телефону клієнта календар не віддає: картка в «Сьогодні» показує час, клієнта, послуги й статус, решта — у деталях запису (1.4.2). Порожній `client_name` показується як «Клієнт без імені». Відповідь замінює в кеші весь запитаний період: записи, яких сервер більше не повертає, зникають.
 
-### `GET /api/v1/appointments?from=YYYY-MM-DD&to=YYYY-MM-DD[&cursor=…]`
+### `GET /api/v1/appointments?from=YYYY-MM-DD&to=YYYY-MM-DD[&status[]=…][&staff=…]&per_page=100[&cursor=…]`
 
-Онлайн-список (`AppointmentsRepository`) для екрана «Записи» (1.4.2); «Сьогодні» з 1.4.1 читає календар. `from` і `to` — включні дати в поясі тенанта; у список потрапляють записи, що **починаються** в період. Застосунок іде за `meta.next_cursor`, доки він не стане `null` (не більше 20 сторінок по `per_page` = 50 за замовчуванням). Фільтри `staff` і `status[]` застосунок поки не надсилає.
+Онлайн-список (`AppointmentsRepository`) для екрана «Записи» і банера «Очікують підтвердження» (1.4.2); «Сьогодні» читає календар. `from` і `to` — включні дати в поясі тенанта, не більше 366 днів (`MAX_APPOINTMENT_DAYS`); у список потрапляють записи, що **починаються** в період, за часом початку. Застосунок іде за `meta.next_cursor`, доки він не стане `null` (не більше 20 сторінок по 100). `status[]` — статуси фільтра «Записів», `staff` — чип майстра власника студії.
 
 ```json
 {
@@ -131,8 +134,31 @@ Bearer. Відповідь `204` без тіла. Помилка мережі н
   "meta": {"path": "https://api.example.ua/api/v1/appointments", "per_page": 50, "next_cursor": null, "prev_cursor": null}
 }
 ```
-Застосунок вимагає лише `id`, `starts_at`, `ends_at`, а читає ще `status`, `client`, `client_name_snapshot`, `items[]` (`name`, `kind`, `duration_min`, `price_amount`), `total_price_amount`, `currency`, `client_comment`, `staff_note`. `status`: `pending` | `confirmed` | `completed` | `cancelled` | `declined` | `no_show`. Ім'я клієнта береться з `client.display_name`, інакше з `client_name_snapshot`.
+Застосунок вимагає лише `id`, `starts_at`, `ends_at`, а читає й решту полів `AppointmentResource` (арх. 7.12, 7.19): `staff_id`, `source`, `client` (`id`, `display_name`, `phone`), `client_name_snapshot`, `items[]` (`service_id`, `name`, `kind`, `duration_min`, `price_amount`), `total_duration_min`, `total_price_amount`, `final_price_amount`, `currency`, `client_comment`, `staff_note`, `outside_hours`, `referral_src`, `confirmed_at`, `cancelled_at`, `cancelled_by`, `cancel_reason`, `version`. `status`: `pending` | `confirmed` | `completed` | `cancelled` | `declined` | `no_show`. Ім'я клієнта береться з `client.display_name`, інакше з `client_name_snapshot`.
+
+### Записи, вікна, послуги, клієнти (задача 1.4.2)
+
+Відповіді записано з локального сервера у фікстури (`appointment_200.json`, `appointment_create_201.json`, `availability_200.json`, `services_200.json`, `clients_search_200.json`, проблеми 409/422) і прогнано `ServerContractV0Test`; уся послідовність дій проти справжнього сервера — `LiveServerCheckTest` (README, «Перевірка проти сервера»).
+
+| Запит | Що надсилає застосунок | Що читає |
+|---|---|---|
+| `GET /appointments/{id}` | — | Запис з усіма полями (деталі) |
+| `POST /appointments` | `Idempotency-Key` (новий на інший запит, той самий на повтор того самого після обриву); `client_id` або `client {name, phone?}`, `service_id`, `addon_ids?`, `staff_id?` (лише власник студії), `start` (`2026-12-08T10:15:00+02:00`), `outside_hours?` (лише `true` після підтвердження), `notify_client`, `staff_note?` | 201 — запис; 409 `slot_taken` + `alternatives`; 422 `outside_hours_confirmation_required`; 422 `validation_failed` з `errors` (`client.name`, `client.phone`, `start`…) |
+| `PATCH /appointments/{id}` | `If-Match: version`; `staff_note` (порожній рядок прибирає нотатку) або `final_price_amount` | Запис після зміни |
+| `POST /appointments/{id}/confirm`, `/decline` | `If-Match: version`; `{notify_client}` | Запис після дії; 412, 422 `invalid_status_transition` |
+| `POST /appointments/{id}/cancel` | `If-Match`; `{reason: client_cancelled \| master_unavailable \| other, notify_client}` | те саме |
+| `POST /appointments/{id}/complete` | `If-Match`; `{final_price_amount}` (за замовчуванням — сума запису) | те саме |
+| `POST /appointments/{id}/no-show` | `If-Match`, без тіла | те саме |
+| `POST /appointments/{id}/reschedule` | `If-Match`; `start`, `staff_id` (лише якщо власник обрав іншого), `service_id` + `addon_ids` (лише якщо вибір змінено; `addon_ids: []` прибирає додаткові), `outside_hours?`, `notify_client` | Запис; 409 з альтернативами; 422 поза графіком |
+| `GET /availability?service&addons[]&staff&from&to` | Один день; `staff` — лише власник студії (майстер чи `any`), інакше параметра немає | `staff[]` (тривалість і ціна майстра), `days[].slots[]` (`start`, `end`, `recommended` — зірка, `staff_ids`) |
+| `GET /services` | — | `id`, `kind`, `name`, `duration_min`, `price_amount`, `price_is_from`, `is_active`, `position`, `addon_ids` |
+| `GET /clients?q=…&per_page=10` | Від двох символів, через 300 мс після введення | `id`, `display_name`, `phone`, `is_blocked`, `visits_count` |
+
+`notify_client` сервер поки лише зберігає (повідомлення клієнтам — етап 2); застосунок так і пояснює під прапорцем.
 
 ### Чого застосунок ще не використовує
+
+`GET /availability` з `exclude_appointment_id` сервер не приймає (лише клієнтські `/b/{code}/slots`, 1.3.3), тож у формі перенесення власний час запису виглядає зайнятим — майстер може обрати його через «Інший час».
+
 
 `GET/PATCH /api/v1/tenant` і `GET /api/v1/tenant/share` (1.2.12) — екрани «Профіль» (1.4.5) і «Поділитись» (1.4.10). Відповіді загорнуто в `{"data": …}` (арх. 7.15); PATCH — з `If-Match`, зміна профілю доступна лише власнику (майстру студії — 403 `forbidden`).

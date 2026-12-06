@@ -18,6 +18,10 @@ data class Spacing(
     /** Progress indicator inside a button, sized like the button label. */
     val buttonProgressSize: Dp = 20.dp,
     val buttonProgressStroke: Dp = 2.dp,
+    /** A week column at least this wide also shows client names, not only times (tablets, landscape). */
+    val weekColumnWithNames: Dp = 88.dp,
+    /** Minimum height of a week column, so an empty day is still easy to tap. */
+    val weekColumnMinHeight: Dp = 160.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }

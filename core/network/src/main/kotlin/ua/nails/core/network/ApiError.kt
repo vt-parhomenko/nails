@@ -1,8 +1,13 @@
 package ua.nails.core.network
 
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import ua.nails.core.model.SlotAlternative
+import ua.nails.core.network.model.SlotAlternativeDto
+import ua.nails.core.network.model.toModel
 
 /**
  * Every failure of a master API call, already classified for the UI. Screens turn it into a message with
@@ -39,6 +44,29 @@ val ApiError.problemCode: String?
         is ApiError.Network, is ApiError.Unexpected -> null
     }
 
+/** Problem details of an HTTP error, if the server sent them. */
+val ApiError.problem: Problem?
+    get() = when (this) {
+        is ApiError.Http -> problem
+        is ApiError.Unauthorized -> problem
+        is ApiError.UpdateRequired -> problem
+        is ApiError.RateLimited -> problem
+        is ApiError.Network, is ApiError.Unexpected -> null
+    }
+
+/**
+ * Free windows offered with 409 `slot_taken` (extension `alternatives`, up to three, architecture 7.13, 7.19).
+ * Empty when the server found none nearby or the error is something else; unreadable items are skipped.
+ */
+val ApiError.slotAlternatives: List<SlotAlternative>
+    get() {
+        val items = problem?.takeIf { it.code == ProblemCode.SLOT_TAKEN }?.extensions?.get("alternatives") as? JsonArray
+            ?: return emptyList()
+        return items.mapNotNull { item ->
+            runCatching { NetworkJson.decodeFromJsonElement(SlotAlternativeDto.serializer(), item).toModel() }.getOrNull()
+        }
+    }
+
 /**
  * RFC 9457 problem details with the machine-readable `code` (architecture 7.11).
  * [fieldErrors] are taken from the `errors` extension of 422 responses; every other non-standard member
@@ -54,6 +82,9 @@ data class Problem(
 ) {
     /** Integer extension member, e.g. `min_app_version` of 426. */
     fun intExtension(name: String): Int? = (extensions[name] as? JsonPrimitive)?.intOrNull
+
+    /** String extension member, e.g. `appointment_status` of 422 `invalid_status_transition`. */
+    fun stringExtension(name: String): String? = (extensions[name] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull
 }
 
 /**
@@ -73,6 +104,12 @@ object ProblemCode {
     const val SLOT_TAKEN = "slot_taken"
     const val CONTACT_MASTER = "contact_master"
     const val OUTSIDE_HOURS_CONFIRMATION_REQUIRED = "outside_hours_confirmation_required"
+
+    /** 422: the appointment action is not allowed in its current status; `appointment_status` says which (7.19). */
+    const val INVALID_STATUS_TRANSITION = "invalid_status_transition"
+
+    /** 409: the appointment changed under the action (e.g. moved meanwhile); re-read it. */
+    const val CONFLICT = "conflict"
     const val IDEMPOTENCY_KEY_REUSE = "idempotency_key_reuse"
 
     /** 412: `If-Match` did not match. Re-read the resource and let the user decide again. */

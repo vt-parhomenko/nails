@@ -10,9 +10,16 @@ import okhttp3.Headers.Companion.headersOf
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ua.nails.core.model.AppointmentAction
+import ua.nails.core.model.AppointmentSource
 import ua.nails.core.model.AppointmentStatus
+import ua.nails.core.model.ClientChoice
+import ua.nails.core.model.NewAppointment
+import ua.nails.core.model.Reschedule
+import ua.nails.core.model.ServiceKind
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.Money
 import ua.nails.core.model.TenantMode
@@ -192,6 +199,135 @@ class ServerContractV0Test {
         assertEquals(403, error.status)
         assertEquals(ProblemCode.NO_ACTIVE_MEMBERSHIP, error.problem?.code)
     }
+
+    @Test
+    fun appointmentDetailsOfTask125AreRead() = runTest {
+        tokens.token = "t"
+        reply(200, "appointment_200.json")
+
+        val appointment = (source.appointment("01a24bff-8bd5-73ba-81cf-ed77ebcf34b1") as ApiResult.Success).value
+
+        assertEquals("/api/v1/appointments/01a24bff-8bd5-73ba-81cf-ed77ebcf34b1", server.takeRequest().url.encodedPath)
+        assertEquals(AppointmentStatus.Confirmed, appointment.status)
+        assertEquals(AppointmentSource.StaffApp, appointment.source)
+        assertEquals("01a24bee-669f-7a24-b730-b5fdeb45dd9c", appointment.staffId)
+        assertEquals("01a24bff-8bcb-7000-bba3-f36a83a0d553", appointment.clientId)
+        assertEquals("Тест Контракт", appointment.clientName)
+        assertEquals("+380671112233", appointment.clientPhone)
+        val item = appointment.items.single()
+        assertEquals("01a24bee-66ae-72d0-a6d7-227417f06353", item.serviceId)
+        assertEquals(ServiceKind.Main, item.kind)
+        assertEquals(60, item.durationMin)
+        assertEquals(Money(40_000, "UAH"), item.price)
+        assertEquals(60, appointment.totalDurationMin)
+        assertNull(appointment.finalPrice)
+        assertEquals("Нотатка контракту", appointment.staffNote)
+        assertEquals(false, appointment.outsideHours)
+        assertEquals(OffsetDateTime.parse("2026-12-06T17:36:08+02:00"), appointment.confirmedAt)
+        assertNull(appointment.cancelledAt)
+        assertEquals(1L, appointment.version)
+    }
+
+    @Test
+    fun bookingByTheMasterAnswersWithTheAppointment() = runTest {
+        tokens.token = "t"
+        reply(201, "appointment_create_201.json")
+
+        val created = (
+            source.createAppointment(
+                NewAppointment(
+                    client = ClientChoice.New("Тест Контракт", "+380671112233"),
+                    serviceId = "01a24bee-66ae-72d0-a6d7-227417f06353",
+                    addonIds = emptyList(),
+                    staffId = null,
+                    start = OffsetDateTime.parse("2026-12-10T10:15:00+02:00"),
+                    outsideHours = false,
+                    notifyClient = true,
+                    staffNote = "Нотатка контракту",
+                ),
+                "6f1c1d2e-0000-4000-8000-000000000001",
+            ) as ApiResult.Success
+            ).value
+
+        assertEquals("6f1c1d2e-0000-4000-8000-000000000001", server.takeRequest().headers[HEADER_IDEMPOTENCY_KEY])
+        assertEquals("01a24bff-8bd5-73ba-81cf-ed77ebcf34b1", created.id)
+        assertEquals(OffsetDateTime.parse("2026-12-10T10:15:00+02:00"), created.startsAt)
+    }
+
+    @Test
+    fun takenSlotCarriesThreeAlternatives() = runTest {
+        tokens.token = "t"
+        reply(409, "problem_409_slot_taken.json", "application/problem+json")
+
+        val error = (source.reschedule("a1", reschedule(), version = 1) as ApiResult.Failure).error
+
+        assertEquals(ProblemCode.SLOT_TAKEN, error.problemCode)
+        assertEquals(
+            listOf("09:00", "09:15", "11:15"),
+            error.slotAlternatives.map { it.start.toLocalTime().toString() },
+        )
+        assertEquals(OffsetDateTime.parse("2026-12-10T10:00:00+02:00"), error.slotAlternatives.first().end)
+        assertEquals("01a24bee-669f-7a24-b730-b5fdeb45dd9c", error.slotAlternatives.first().staffId)
+    }
+
+    @Test
+    fun outsideHoursAndInvalidTransitionKeepTheirCodes() = runTest {
+        tokens.token = "t"
+        reply(422, "problem_422_outside_hours.json", "application/problem+json")
+        reply(422, "problem_422_invalid_status_transition.json", "application/problem+json")
+
+        val outside = (source.reschedule("a1", reschedule(), version = null) as ApiResult.Failure).error
+        val transition = (source.appointmentAction("a1", AppointmentAction.NoShow, version = null) as ApiResult.Failure).error
+
+        assertEquals(ProblemCode.OUTSIDE_HOURS_CONFIRMATION_REQUIRED, outside.problemCode)
+        assertEquals(ProblemCode.INVALID_STATUS_TRANSITION, transition.problemCode)
+        assertEquals("confirmed", transition.problem?.stringExtension("appointment_status"))
+        assertEquals(emptyList<Any>(), transition.slotAlternatives)
+    }
+
+    @Test
+    fun servicesAvailabilityAndClientSearchAreRead() = runTest {
+        tokens.token = "t"
+        reply(200, "services_200.json")
+        reply(200, "availability_200.json")
+        reply(200, "clients_search_200.json")
+        val date = LocalDate.of(2026, 12, 10)
+
+        val services = (source.services() as ApiResult.Success).value
+        val availability = (source.staffAvailability("01a24bee-66ae-72d0-a6d7-227417f06353", emptyList(), null, date, date) as ApiResult.Success).value
+        val clients = (source.searchClients("контракт", 10) as ApiResult.Success).value
+
+        assertEquals(listOf(1, 2, 3, 4), services.map { it.position })
+        assertEquals("Манікюр гігієнічний", services[1].name)
+        assertEquals(Money(40_000, "UAH"), services[1].price)
+        assertEquals(60, services[1].durationMin)
+        assertEquals(ServiceKind.Main, services[1].kind)
+        server.takeRequest()
+        val slotsRequest = server.takeRequest()
+        assertEquals("/api/v1/availability", slotsRequest.url.encodedPath)
+        assertEquals("2026-12-10", slotsRequest.url.queryParameter("from"))
+        assertNull("the master themselves", slotsRequest.url.queryParameter("staff"))
+        assertEquals(ZoneId.of("Europe/Kyiv"), availability.timeZone)
+        assertEquals(Money(40_000, "UAH"), availability.offers.single().price)
+        val slots = availability.days.single { it.date == date }.slots
+        assertEquals("09:00", slots.first().start.toLocalTime().toString())
+        assertEquals(OffsetDateTime.parse("2026-12-10T10:00:00+02:00"), slots.first().end)
+        assertTrue("windows clients see too are starred", slots.any { it.recommended })
+        assertEquals(listOf("01a24bee-669f-7a24-b730-b5fdeb45dd9c"), slots.first().staffIds)
+        assertEquals("контракт", server.takeRequest().url.queryParameter("q"))
+        assertEquals(listOf("Тест Контракт"), clients.map { it.displayName })
+        assertEquals("+380671112233", clients.single().phone)
+        assertEquals(1, clients.single().visitsCount)
+    }
+
+    private fun reschedule() = Reschedule(
+        start = OffsetDateTime.parse("2026-12-10T10:30:00+02:00"),
+        staffId = null,
+        serviceId = null,
+        addonIds = emptyList(),
+        outsideHours = false,
+        notifyClient = true,
+    )
 
     private class Tokens : AuthTokenProvider {
         @Volatile var token: String? = null

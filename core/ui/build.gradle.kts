@@ -3,6 +3,8 @@
 plugins {
     alias(libs.plugins.nails.android.library)
     alias(libs.plugins.nails.android.compose)
+    // Navigation keys shared by features (`navigation`) are @Serializable.
+    alias(libs.plugins.kotlin.serialization)
 }
 
 android {

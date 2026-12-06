@@ -1,10 +1,23 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <string name="back">Назад</string>
+    <string name="dialog_back">Назад</string>
+    <string name="dialog_ok">Готово</string>
+    <string name="new_appointment">Новий запис</string>
+
+    <!-- "Сьогодні" and a day from the week (architecture 10.4). -->
     <string name="today_title_today">Сьогодні</string>
     <string name="today_title_tomorrow">Завтра</string>
     <string name="today_title_yesterday">Вчора</string>
     <string name="today_go_today">Сьогодні</string>
+    <string name="today_week">Тиждень</string>
     <string name="today_empty">На цей день записів немає</string>
+    <string name="today_day_off">Вихідний</string>
+    <string name="today_working_hours">Робочий час: %1$s</string>
+    <string name="today_break">Перерва %1$s–%2$s</string>
+    <string name="today_free">Вільно %1$s–%2$s</string>
+    <string name="today_free_book">Записати на цей час</string>
+    <string name="today_now">Зараз %1$s</string>
     <string name="today_retry">Повторити</string>
     <string name="today_time_range_a11y">з %1$s до %2$s</string>
     <string name="today_client_unknown">Клієнт без імені</string>
@@ -13,4 +26,149 @@
     <string name="today_status_cancelled">Скасовано</string>
     <string name="today_status_declined">Відхилено</string>
     <string name="today_status_no_show">Неявка</string>
+    <string name="status_confirmed">Підтверджено</string>
+    <string name="status_unknown">Невідомий статус</string>
+    <string name="phase_past">Минув</string>
+    <string name="phase_current">Зараз триває</string>
+    <string name="pending_banner">Очікують підтвердження (%1$d)</string>
+    <string name="staff_all">Усі</string>
+    <string name="staff_unnamed">Майстер без імені</string>
+
+    <!-- "Тиждень". -->
+    <string name="week_title">Тиждень</string>
+    <string name="week_current">Цей тиждень</string>
+    <string name="week_day_off">вихідний</string>
+    <string name="week_day_not_loaded">—</string>
+    <string name="week_open_day">відкрити день</string>
+    <string name="week_day_off_a11y">%1$s: вихідний</string>
+    <string name="week_day_unknown_a11y">%1$s: ще не завантажено</string>
+    <!-- Not a plural: the plural form would follow the device language, and the interface is Ukrainian only. -->
+    <string name="week_day_a11y">%1$s: записів — %2$d</string>
+
+    <!-- Appointment details. -->
+    <string name="details_title">Запис</string>
+    <string name="details_client">Клієнт</string>
+    <string name="details_call">Подзвонити</string>
+    <string name="details_time">%1$s–%2$s · %3$s</string>
+    <string name="details_master">Майстер</string>
+    <string name="details_status">Статус</string>
+    <string name="details_confirmed_at">Підтверджено %1$s о %2$s</string>
+    <string name="details_cancelled_at">%1$s о %2$s</string>
+    <string name="details_outside_hours">Поза робочим графіком</string>
+    <string name="details_total">Разом</string>
+    <string name="details_final_price">Сплачено</string>
+    <string name="details_source">Джерело</string>
+    <string name="details_source_with_referral">%1$s · %2$s</string>
+    <string name="details_client_comment">Коментар клієнта</string>
+    <string name="details_note">Нотатка майстра</string>
+    <string name="details_note_empty">Немає</string>
+    <string name="details_note_hint">Що варто пам’ятати про цей запис</string>
+    <string name="details_cached_hint">Немає зв’язку із сервером: показано те, що збережено в розкладі. Ціни, телефон і дії з’являться, коли зв’язок відновиться.</string>
+    <string name="details_decline_title">Відхилити запис?</string>
+    <string name="details_cancel_title">Скасувати запис?</string>
+    <string name="details_complete_title">Запис виконано</string>
+    <string name="details_complete_text">Скільки сплатив клієнт? За замовчуванням — сума запису.</string>
+    <string name="details_no_show_title">Клієнт не прийшов?</string>
+    <string name="details_no_show_text">Запис позначиться як неявка. Це видно в історії клієнта.</string>
+    <string name="details_final_price_title">Фактична сума</string>
+    <string name="details_amount_label">Сума</string>
+    <string name="details_amount_invalid">Введіть суму, наприклад 650 або 650,50</string>
+    <string name="currency_uah">₴</string>
+    <string name="details_confirmed">Запис підтверджено</string>
+    <string name="details_declined">Запис відхилено</string>
+    <string name="details_cancelled">Запис скасовано</string>
+    <string name="details_completed">Запис позначено виконаним</string>
+    <string name="details_no_show">Позначено: клієнт не прийшов</string>
+    <string name="details_note_saved">Нотатку збережено</string>
+    <string name="details_final_price_saved">Суму збережено</string>
+    <string name="details_changed_meanwhile">Запис уже змінився, тож дію не виконано. Перевірте його й спробуйте ще раз.</string>
+
+    <string name="action_confirm">Підтвердити</string>
+    <string name="action_decline">Відхилити</string>
+    <string name="action_complete">Виконано</string>
+    <string name="action_no_show">Не прийшов</string>
+    <string name="action_reschedule">Перенести</string>
+    <string name="action_cancel">Скасувати</string>
+    <string name="action_cancel_appointment">Скасувати запис</string>
+    <string name="action_edit_final_price">Змінити суму</string>
+    <string name="action_save">Зберегти</string>
+    <string name="action_add">Додати</string>
+    <string name="action_change">Змінити</string>
+
+    <string name="notify_client">Повідомити клієнта</string>
+    <string name="notify_client_hint">Повідомлення почнуть надходити, коли запрацюють Telegram і SMS.</string>
+    <string name="cancel_choice_client">Клієнт попросив скасувати</string>
+    <string name="cancel_choice_master">Я не можу (хвороба, зміна планів)</string>
+    <string name="cancel_choice_other">Інша причина</string>
+
+    <string name="source_web">Сторінка запису</string>
+    <string name="source_telegram_mini_app">Telegram (запис у боті)</string>
+    <string name="source_telegram_chat">Telegram</string>
+    <string name="source_viber">Viber</string>
+    <string name="source_instagram">Instagram</string>
+    <string name="source_staff_app">Записав майстер</string>
+    <string name="source_staff_voice">Голосовий помічник</string>
+    <string name="source_web_admin">Веб-кабінет</string>
+    <string name="source_unknown">Невідомо</string>
+    <string name="referral_qr">QR-код</string>
+    <string name="referral_link">посилання</string>
+    <string name="referral_ig">Instagram</string>
+    <string name="referral_tg">Telegram</string>
+    <string name="cancelled_by_staff">скасував майстер</string>
+    <string name="cancelled_by_agent">скасував помічник</string>
+    <string name="cancelled_by_client">скасував клієнт</string>
+    <string name="cancelled_by_system">скасувала система</string>
+    <string name="cancelled_by_ops">скасував оператор</string>
+    <string name="cancelled_by_unknown">невідомо хто скасував</string>
+    <string name="cancel_reason_client">на прохання клієнта</string>
+    <string name="cancel_reason_master">майстер не може</string>
+    <string name="cancel_reason_other">інша причина</string>
+    <string name="cancel_reason_undo">відкат дії помічника</string>
+
+    <!-- New appointment / reschedule. -->
+    <string name="form_title_reschedule">Перенести запис</string>
+    <string name="form_close">Закрити</string>
+    <string name="form_client">Клієнт</string>
+    <string name="form_client_search">Ім’я або телефон клієнта</string>
+    <string name="form_client_blocked">у чорному списку</string>
+    <string name="form_new_client">Новий клієнт</string>
+    <string name="form_new_client_named">Новий клієнт «%1$s»</string>
+    <string name="form_new_client_phone">Телефон (необов’язково)</string>
+    <string name="form_new_client_phone_hint">За номером знайдемо клієнта, якщо він уже записувався</string>
+    <string name="form_phone_invalid">Введіть 9 цифр номера після +380</string>
+    <string name="form_master">Майстер</string>
+    <string name="form_service">Послуга</string>
+    <string name="form_no_services">Немає активних послуг. Додайте їх у розділі «Послуги».</string>
+    <string name="form_addons">Додатково</string>
+    <string name="form_offer">Тривалість і ціна: %1$s · %2$s</string>
+    <string name="form_date_time">Дата й час</string>
+    <string name="form_previous_day">Попередній день</string>
+    <string name="form_next_day">Наступний день</string>
+    <string name="form_slots_choose_service">Оберіть послугу, щоб побачити вільні вікна.</string>
+    <string name="form_slots_empty">Вільних вікон цього дня немає. Оберіть інший день або інший час.</string>
+    <string name="form_slots_hint">Вільні вікна. Зірка — вікна, які бачать і клієнти.</string>
+    <string name="form_slot_recommended">Рекомендоване вікно</string>
+    <string name="form_other_time">Інший час</string>
+    <string name="form_chosen_time">Обраний час: %1$s</string>
+    <string name="form_time_outside_windows">Цей час не збігається з вільними вікнами: він може перетинатися з іншим записом або бути поза графіком.</string>
+    <string name="form_slot_taken">Цей час уже зайнято</string>
+    <string name="form_slot_taken_alternatives">Вільно поруч:</string>
+    <string name="form_slot_taken_no_alternatives">Поруч вільних вікон немає. Оберіть інший день.</string>
+    <string name="form_note">Нотатка (необов’язково)</string>
+    <string name="form_submit_new">Записати</string>
+    <string name="form_submit_reschedule">Перенести</string>
+    <string name="form_outside_hours_title">Поза робочим графіком</string>
+    <string name="form_outside_hours_text">Цей час поза вашим робочим графіком. Записати все одно?</string>
+    <string name="form_outside_hours_confirm">Записати все одно</string>
+
+    <!-- "Записи". -->
+    <string name="appointments_title">Записи</string>
+    <string name="appointments_search">Пошук: клієнт, телефон, послуга</string>
+    <string name="appointments_empty">Записів немає</string>
+    <string name="appointments_more_later">Показати далі</string>
+    <string name="appointments_more_earlier">Показати раніше</string>
+    <string name="filter_pending">Очікують</string>
+    <string name="filter_upcoming">Майбутні</string>
+    <string name="filter_past">Минулі</string>
+    <string name="filter_cancelled">Скасовані</string>
 </resources>

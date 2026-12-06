@@ -29,6 +29,10 @@ abstract class CalendarCacheDao {
         deleteOutside(keepFrom, keepTo)
     }
 
+    /** One cached appointment block by id: the details screen shows it while offline. */
+    @Query("SELECT * FROM calendar_appointments WHERE id = :id LIMIT 1")
+    abstract fun observeAppointment(id: String): Flow<CalendarAppointmentEntity?>
+
     /** Everything goes: sign-out, another account (architecture 10.9). */
     @Query("DELETE FROM calendar_days")
     abstract suspend fun clear()

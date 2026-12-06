@@ -35,6 +35,9 @@ interface CalendarRepository {
     /** Cached days of [from]..[to], updated after every refresh. Days never loaded are absent. */
     fun observeCached(from: LocalDate, to: LocalDate): Flow<Map<LocalDate, Cached<CalendarDay>>>
 
+    /** The cached block of one appointment (null when not cached): details show it while offline. */
+    fun observeCachedAppointment(id: String): Flow<CalendarAppointment?>
+
     /**
      * Loads [from]..[to] (at most [MasterNetworkDataSource.MAX_CALENDAR_DAYS] days) from GET /calendar and
      * replaces these days in the cache, so changes and deletions appear. On failure the cache stays as it was.
@@ -53,6 +56,9 @@ internal class OfflineFirstCalendarRepository @Inject constructor(
         dao.observeDays(from.toString(), to.toString()).map { rows ->
             rows.mapNotNull { it.toModelOrNull() }.associateBy { it.value.date }
         }
+
+    override fun observeCachedAppointment(id: String): Flow<CalendarAppointment?> =
+        dao.observeAppointment(id).map { row -> row?.let { runCatching { it.toModel() }.getOrNull() } }
 
     override suspend fun refresh(from: LocalDate, to: LocalDate): ApiResult<Unit> {
         val calendar = when (val result = network.calendar(from, to)) {

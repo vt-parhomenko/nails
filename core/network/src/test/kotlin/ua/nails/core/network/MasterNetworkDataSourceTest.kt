@@ -16,8 +16,13 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
+import ua.nails.core.model.CancelReason
+import ua.nails.core.model.ClientChoice
 import ua.nails.core.model.MembershipRole
+import ua.nails.core.model.NewAppointment
+import ua.nails.core.model.Reschedule
 import ua.nails.core.model.Money
 import ua.nails.core.model.TenantMode
 
@@ -362,6 +367,133 @@ class MasterNetworkDataSourceTest {
         assertTrue(error.toString(), error is ApiError.Network)
     }
 
+    @Test
+    fun filteredAppointmentsSendStatusesStaffAndPageSize() = runTest {
+        tokens.token = "1|abc"
+        server.enqueue(json(200, """{"data":[],"meta":{"next_cursor":null}}"""))
+
+        source.appointments(
+            LocalDate.of(2026, 11, 6),
+            LocalDate.of(2027, 11, 6),
+            setOf(AppointmentStatus.Pending, AppointmentStatus.Confirmed, AppointmentStatus.Unknown),
+            staffId = "s2",
+        )
+
+        val url = server.takeRequest().url
+        assertEquals(listOf("confirmed", "pending"), url.queryParameterValues("status[]"))
+        assertEquals("s2", url.queryParameter("staff"))
+        assertEquals("100", url.queryParameter("per_page"))
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun appointmentsRefuseMoreThanTheServerLimit() = runTest {
+        source.appointments(LocalDate.of(2026, 11, 6), LocalDate.of(2027, 11, 7))
+    }
+
+    @Test
+    fun bookingSendsTheKeyAndOnlyGivenFields() = runTest {
+        tokens.token = "1|abc"
+        server.enqueue(json(201, APPOINTMENT))
+        server.enqueue(json(201, APPOINTMENT))
+        val start = OffsetDateTime.parse("2026-12-08T10:15:00+02:00")
+        val base = NewAppointment(
+            client = ClientChoice.New("Лена", null),
+            serviceId = "svc",
+            addonIds = emptyList(),
+            staffId = null,
+            start = start,
+            outsideHours = false,
+            notifyClient = false,
+            staffNote = null,
+        )
+
+        source.createAppointment(base, "key-1")
+        source.createAppointment(
+            base.copy(client = ClientChoice.Existing("c1", "Олена", null), addonIds = listOf("a1"), staffId = "s2", outsideHours = true, staffNote = "Дизайн"),
+            "key-2",
+        )
+
+        val first = server.takeRequest()
+        assertEquals("/api/v1/appointments", first.url.encodedPath)
+        assertEquals("key-1", first.headers[HEADER_IDEMPOTENCY_KEY])
+        val body = Json.parseToJsonElement(first.body!!.utf8()).jsonObject
+        assertEquals(setOf("client", "service_id", "start", "notify_client"), body.keys)
+        assertEquals("Лена", body["client"]!!.jsonObject["name"]!!.jsonPrimitive.content)
+        assertTrue("no phone", "phone" !in body["client"]!!.jsonObject)
+        assertEquals("2026-12-08T10:15:00+02:00", body["start"]!!.jsonPrimitive.content)
+        assertEquals("false", body["notify_client"]!!.jsonPrimitive.content)
+        val second = Json.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        assertEquals(setOf("client_id", "service_id", "addon_ids", "staff_id", "start", "outside_hours", "notify_client", "staff_note"), second.keys)
+        assertEquals("true", second["outside_hours"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun actionsSendTheVersionWhenKnownAndTheirBodies() = runTest {
+        tokens.token = "1|abc"
+        repeat(6) { server.enqueue(json(200, APPOINTMENT)) }
+
+        source.appointmentAction("a1", AppointmentAction.Confirm(notifyClient = true), version = 3)
+        source.appointmentAction("a1", AppointmentAction.Cancel(CancelReason.MasterUnavailable, notifyClient = false), version = 4)
+        source.appointmentAction("a1", AppointmentAction.Complete(finalPriceMinor = 70_000), version = null)
+        source.appointmentAction("a1", AppointmentAction.NoShow, version = 5)
+        source.appointmentAction("a1", AppointmentAction.Decline(notifyClient = true), version = 6)
+        source.reschedule(
+            "a1",
+            Reschedule(OffsetDateTime.parse("2026-12-09T12:00:00+02:00"), staffId = null, serviceId = "svc2", addonIds = emptyList(), outsideHours = false, notifyClient = true),
+            version = 7,
+        )
+
+        val confirm = server.takeRequest()
+        assertEquals("/api/v1/appointments/a1/confirm", confirm.url.encodedPath)
+        assertEquals("3", confirm.headers[HEADER_IF_MATCH])
+        assertEquals("""{"notify_client":true}""", confirm.body!!.utf8())
+        val cancel = server.takeRequest()
+        assertEquals("/api/v1/appointments/a1/cancel", cancel.url.encodedPath)
+        assertEquals("""{"reason":"master_unavailable","notify_client":false}""", cancel.body!!.utf8())
+        val complete = server.takeRequest()
+        assertNull("no version — no If-Match", complete.headers[HEADER_IF_MATCH])
+        assertEquals("""{"final_price_amount":70000}""", complete.body!!.utf8())
+        val noShow = server.takeRequest()
+        assertEquals("/api/v1/appointments/a1/no-show", noShow.url.encodedPath)
+        assertEquals("POST", noShow.method)
+        assertEquals("/api/v1/appointments/a1/decline", server.takeRequest().url.encodedPath)
+        val move = server.takeRequest()
+        assertEquals("/api/v1/appointments/a1/reschedule", move.url.encodedPath)
+        val moveBody = Json.parseToJsonElement(move.body!!.utf8()).jsonObject
+        assertEquals("another service replaces the add-ons, even with none", "[]", moveBody["addon_ids"].toString())
+        assertTrue("same master is not sent", "staff_id" !in moveBody)
+    }
+
+    @Test
+    fun noteRemovalSendsAnEmptyStringWithIfMatch() = runTest {
+        tokens.token = "1|abc"
+        server.enqueue(json(200, APPOINTMENT))
+        server.enqueue(json(200, APPOINTMENT))
+
+        source.updateStaffNote("a1", version = 2, note = null)
+        source.updateFinalPrice("a1", version = 3, amountMinor = 65_050)
+
+        val note = server.takeRequest()
+        assertEquals("PATCH", note.method)
+        assertEquals("2", note.headers[HEADER_IF_MATCH])
+        assertEquals("""{"staff_note":""}""", note.body!!.utf8())
+        assertEquals("""{"final_price_amount":65050}""", server.takeRequest().body!!.utf8())
+    }
+
+    @Test
+    fun availabilitySendsAddonsAndStaff() = runTest {
+        tokens.token = "1|abc"
+        server.enqueue(json(200, """{"data":{"service_id":"svc","staff_id":null,"timezone":"Europe/Kyiv","currency":"UAH","staff":[],"days":[]}}"""))
+        val date = LocalDate.of(2026, 12, 8)
+
+        source.staffAvailability("svc", listOf("a1", "a2"), MasterNetworkDataSource.STAFF_ANY, date, date)
+
+        val url = server.takeRequest().url
+        assertEquals(listOf("a1", "a2"), url.queryParameterValues("addons[]"))
+        assertEquals("any", url.queryParameter("staff"))
+        assertEquals("svc", url.queryParameter("service"))
+    }
+
     private class FakeTokens : AuthTokenProvider {
         @Volatile var token: String? = null
         val unauthorized = mutableListOf<String>()
@@ -371,5 +503,10 @@ class MasterNetworkDataSourceTest {
         override fun onUnauthorized(token: String) {
             unauthorized += token
         }
+    }
+
+    private companion object {
+        const val APPOINTMENT =
+            """{"data":{"id":"a1","status":"confirmed","starts_at":"2026-12-08T10:15:00+02:00","ends_at":"2026-12-08T11:15:00+02:00","version":2}}"""
     }
 }
