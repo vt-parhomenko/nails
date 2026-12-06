@@ -1,7 +1,9 @@
 <?php
 
 use App\Modules\Tenants\Support\LandingMedia;
+use App\Modules\Tenants\Support\LandingScripts;
 use App\Platform\EdgeCache\PurgeEdgeCache;
+use App\Platform\Http\Csp\ContentSecurityPolicy;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
@@ -184,9 +186,13 @@ it('shows the hero, avatar and ready portfolio photos and has no JavaScript but 
         ->and(substr_count($html, 'data-lightbox '))->toBe(2)
         ->and(jsonLdOf($this->get("/{$this->a['slug']}"))['image'])->toBe('https://example.ua/media/l/'.$hero.'-og.jpg');
 
-    // JS на сторінці — лише inline-скрипт лайтбоксу: жодних зовнішніх скриптів і модулів Vite.
-    preg_match_all('#<script\b([^>]*)>#', $html, $scripts);
+    // JS на сторінці — лише inline-скрипт лайтбоксу: жодних зовнішніх скриптів і модулів Vite. CSP дозволяє саме його
+    // хешем (задача 1.3.4).
+    preg_match_all('#<script\b([^>]*)>(.*?)</script>#s', $html, $scripts);
+    $policy = (string) $this->get("/{$this->a['slug']}")->headers->get('Content-Security-Policy');
     expect($scripts[1])->toBe([' type="application/ld+json"', ''])
+        ->and($scripts[2][1])->toBe(LandingScripts::lightbox())
+        ->and($policy)->toContain(ContentSecurityPolicy::hash($scripts[2][1]))
         ->and($html)->toContain('<dialog id="lightbox"')
         ->and($html)->not->toContain('type="module"');
 });

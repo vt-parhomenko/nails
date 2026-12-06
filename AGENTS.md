@@ -118,6 +118,9 @@
   `tenant_slug_taken()`, старий slug — у `tenant_slug_history`. HTML-сторінки — middleware `tenant.slug:redirect` (старий
   slug — 301), публічний API — `tenant.slug` (старий slug — синонім). Новий маршрут сторінки `/{slug}/…` — з
   `TenantSlug::ROUTE_PATTERN` і `tenant.slug:redirect`.
+- Inline-код публічних сторінок (`<style>`, `<script>` без `src`) — лише через `Platform\Http\Csp\ContentSecurityPolicy`
+  (`inlineStyle()`/`inlineScript()` у контролері): CSP дозволяє його хешем саме цього рядка (арх. 11.12). Блоки даних
+  (`application/json`, `ld+json`) хешу не потребують. Острівці — без eval (`jitless.ts` першим імпортом входу).
 - Акцент майстра — лише `Tenants\Support\AccentColor` → `AccentTokens::css()` inline-стилем після `public.css`; у розмітці —
   лише токени (`bg-accent`, `text-on-accent`). Тести з фото — `Storage::fake()` обох дисків і `Tests\Support\Media\TestPhotos`
   (файл із вмістом: тип визначається за вмістом, як у справжньому запиті, а не за розширенням, як в `UploadedFile::fake()`).

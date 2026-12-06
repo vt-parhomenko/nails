@@ -4,6 +4,7 @@ namespace App\Modules\Booking\Http\Controllers;
 
 use App\Modules\Booking\Http\Resources\BookingPageBootstrap;
 use App\Modules\Booking\Support\BookingPageQuery;
+use App\Platform\Http\Csp\ContentSecurityPolicy;
 use App\Platform\Support\PhoneNumber;
 use App\Platform\Tenancy\TenantContext;
 use Illuminate\Contracts\View\View;
@@ -19,7 +20,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class BookingPageController
 {
-    public function __invoke(TenantContext $context, BookingPageQuery $query): View
+    public function __invoke(TenantContext $context, BookingPageQuery $query, ContentSecurityPolicy $csp): View
     {
         $page = $query->forTenant($context->requireTenantId()) ?? throw new NotFoundHttpException;
         $contacts = $page->tenant->contacts;
@@ -27,7 +28,8 @@ final class BookingPageController
         return view('public.book', [
             'tenantName' => $page->tenant->name,
             // Акцент майстра з опублікованого лендінгу (арх. 11.7): перевизначає --accent* з resources/css/public.css.
-            'accentCss' => $page->accent->css(),
+            // Inline-стиль, тож CSP дозволяє його хешем саме цього рядка (задача 1.3.4).
+            'accentCss' => $csp->inlineStyle($page->accent->css()),
             'themeColor' => $page->accent->accent,
             'bookable' => $page->isBookable(),
             'bootstrapId' => BookingPageBootstrap::ELEMENT_ID,

@@ -215,6 +215,7 @@ final class IsolationProbes
             new P('GET {}', 'own landing', $anonymous, 'GET', "/{$s->slug}", html: true),
             new P('GET {}', 'own old slug', $anonymous, 'GET', "/{$s->slug}-was", expect: [301], html: true),
             new P('GET sitemap.xml', 'global sitemap', $anonymous, 'GET', '/sitemap.xml', html: true),
+            new P('GET robots.txt', 'global robots', $anonymous, 'GET', '/robots.txt', html: true),
 
             // Керування записом за посиланням (задача 1.3.3): тенант і запис визначає сам код. Скасування й перенесення
             // в E2E йдуть у перемішаному порядку, тож після скасування перенесення — 422.

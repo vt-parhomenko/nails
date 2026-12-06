@@ -1,6 +1,7 @@
 // Точка входу острівця запису (арх. 11.2, задачі 1.1.7, 1.3.2). Blade-сторінка /{slug}/book віддає шапку й
 // bootstrap-JSON; острівець замінює вміст #booking повним потоком запису. Середовище (кнопки, «Назад», файли,
 // зовнішні посилання) — через шар Platform: зараз WebPlatform, Mini App — задача 2.4.2.
+import './jitless';
 import { render } from 'preact';
 import { App } from './App';
 import { readBootstrap, type Bootstrap } from './bootstrap';

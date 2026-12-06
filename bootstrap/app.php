@@ -1,5 +1,6 @@
 <?php
 
+use App\Platform\Http\Middleware\AddContentSecurityPolicy;
 use App\Platform\Http\Middleware\EnsureIdempotency;
 use App\Platform\Http\Middleware\EnsureSupportedAppVersion;
 use App\Platform\Http\Middleware\PreventCaching;
@@ -44,9 +45,10 @@ return Application::configure(basePath: dirname(__DIR__))
         // неавтентифікований запит до API отримує 401 problem+json і без заголовка Accept: application/json.
         $middleware->redirectGuestsTo(fn () => null);
 
-        // Публічні сторінки (routes/public.php): лише прив'язка моделей маршруту. Групи web (сесія, cookies, CSRF)
-        // тут немає: HTML кешується на edge і не може містити нічого персонального (арх. 11.3).
-        $middleware->group('public', [SubstituteBindings::class]);
+        // Публічні сторінки (routes/public.php): прив'язка моделей маршруту й Content-Security-Policy з хешами inline-коду
+        // (задача 1.3.4). Групи web (сесія, cookies, CSRF) тут немає: HTML кешується на edge і не може містити нічого
+        // персонального (арх. 11.3).
+        $middleware->group('public', [SubstituteBindings::class, AddContentSecurityPolicy::class]);
 
         $middleware->alias([
             // Визначення тенанта (арх. 5.5).

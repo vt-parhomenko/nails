@@ -14,6 +14,14 @@ export default tseslint.config(
         ...reactHooks.configs.flat['recommended-latest'],
     },
     {
+        // Inline-скрипти Blade-сторінок (лайтбокс лендінгу) — звичайний JS у браузері без збірки.
+        files: ['resources/views/**/*.js'],
+        languageOptions: {
+            sourceType: 'script',
+            globals: { document: 'readonly', HTMLDialogElement: 'readonly' },
+        },
+    },
+    {
         // Службові скрипти збірки й CI виконуються в Node.
         files: ['scripts/**/*.mjs'],
         languageOptions: {

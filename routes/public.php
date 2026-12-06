@@ -4,6 +4,7 @@ use App\Modules\Booking\Http\Controllers\BookingPageController;
 use App\Modules\Booking\Http\Controllers\ManagePageController;
 use App\Modules\Booking\Support\ManageCode;
 use App\Modules\Tenants\Http\Controllers\LandingPageController;
+use App\Modules\Tenants\Http\Controllers\RobotsController;
 use App\Modules\Tenants\Http\Controllers\SitemapController;
 use App\Modules\Tenants\Support\TenantSlug;
 use App\Platform\Http\RateLimits;
@@ -22,6 +23,8 @@ use Illuminate\Support\Facades\Route;
  * (tenant.manage_code) після ліміту 30/хв з IP (спільного з /api/public/v1/b/{code}*); secret.url — no-store,
  * Referrer-Policy: no-referrer і noindex на будь-якій відповіді, зокрема 404 і 429.
  *
+ * Група public ставить Content-Security-Policy з хешами inline-коду на HTML-сторінки (задача 1.3.4, арх. 11.2).
+ *
  * /{slug}/privacy і /{slug}/tg додадуть задачі 1.3.x і 2.4.x.
  */
 
@@ -32,6 +35,11 @@ $tenantPage = ['tenant.slug:'.TenantFromSlug::REDIRECT, 'cache.headers:public;s_
 Route::get('sitemap.xml', SitemapController::class)
     ->middleware('cache.headers:public;s_maxage=3600')
     ->name('public.sitemap');
+
+// robots.txt з картою сайту на домені PUBLIC_BASE_URL (задача 1.3.4).
+Route::get('robots.txt', RobotsController::class)
+    ->middleware('cache.headers:public;s_maxage=86400')
+    ->name('public.robots');
 
 Route::get('b/{code}', ManagePageController::class)
     ->where('code', ManageCode::ROUTE_PATTERN)

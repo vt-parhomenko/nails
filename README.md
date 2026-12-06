@@ -281,6 +281,15 @@ E2E_BASE_URL=https://<staging> npx playwright test               # staging (по
 підміняє відповідь `POST /bookings` і нічого не пише. Справжніх записів у прогоні кілька, тож dev і CI піднімають ліміт
 спроб запису з IP змінною `PUBLIC_BOOKINGS_PER_WINDOW=50` (на сервері її немає — 5 за 10 хв).
 
+## Заголовки публічних сторінок
+
+Лендінг, сторінка запису й сторінка керування записом віддають `Content-Security-Policy` (арх. 11.12): JS і CSS лише з
+того самого origin, Turnstile — з `challenges.cloudflare.com`, inline-код (стиль акценту, скрипт лайтбоксу) — лише
+хешем того рядка, який контролер передав через `ContentSecurityPolicy::inlineStyle()`/`inlineScript()`,
+`frame-ancestors 'none'`. Новий inline-фрагмент без цього браузер заблокує — Playwright `tests/e2e/security.spec.ts`
+ловить будь-яке порушення CSP. З dev-сервером Vite (`--profile frontend`) політика не ставиться. `GET /robots.txt` —
+`Disallow: /api/` і карта сайту на домені `PUBLIC_BASE_URL`. Що налаштувати в Cloudflare, коли буде домен, — арх. 14.1.
+
 ## Керування записом за посиланням
 
 `/b/{code}` (арх. 11.5, як реалізовано — 11.11): посилання з відповіді на запис (`manage_url`, кнопки «Змінити час» і
