@@ -29,8 +29,10 @@ import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.CancelReason
+import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientChoice
 import ua.nails.core.model.NewAppointment
+import ua.nails.core.model.NewClient
 import ua.nails.core.model.Reschedule
 import ua.nails.core.model.ServiceKind
 
@@ -167,6 +169,100 @@ class LiveServerCheckTest {
             assertTrue(pendingLeft.none { it.id == pendingA || it.id == pendingB })
         }
         api.logout()
+    }
+
+    /**
+     * Clients against a real server (plan 1.4.3: "пошук «Лєна» знаходить Олену, а блокування з застосунку впливає на
+     * сторінку запису"): search, card, edit with `If-Match`, the blacklist seen by the public booking, history,
+     * merge and its undo. Uses the demo client «Олена Демо» and creates its own clients with random phones.
+     */
+    @Test
+    fun clientsWorkAgainstTheServerAndTheBlacklistStopsThePublicBooking() = runTest {
+        assumeTrue("NAILS_LIVE_API is not set", baseUrl != null)
+        val config = NetworkConfig(baseUrl!!, appVersionCode = 1)
+        api = RetrofitMasterNetworkDataSource(createMasterApi(config, createOkHttpClient(config, tokens, extraInterceptors = emptyList())), json)
+        tokens.token = api.issueToken(phone, code, "live-check-${UUID.randomUUID()}", "LiveServerCheckTest").ok("sign-in").token
+        val zone = api.me().ok("me").timeZone
+        val service = api.services().ok("services").first { it.isActive && it.kind == ServiceKind.Main }
+
+        // "Лєна" finds Олена: the everyday form with «є» goes to the server as typed.
+        val lena = api.clients("Лєна", blockedOnly = false, cursor = null, pageSize = 50).ok("search Лєна").items
+        assertTrue("Лєна → ${lena.map { it.displayName }}", lena.any { it.displayName.startsWith("Олена") })
+        assertNull("a search has one page", api.clients("Лєна", false, null, 50).ok("search again").nextCursor)
+
+        // A new client, the card, an edit with the card's version; the same version again is stale.
+        val clientPhone = "+38067" + (1_000_000..9_999_999).random()
+        val created = api.createClient(NewClient("Перевірка Клієнтів", clientPhone, null)).ok("create")
+        assertEquals(clientPhone, created.phone)
+        val taken = api.createClient(NewClient("Інша Людина", clientPhone, null)).failure("same phone")
+        assertTrue("phone taken: ${taken.problem}", taken.problem?.fieldErrors?.containsKey("phone") == true)
+        val edited = api.updateClient(created.id, created.version, ClientChanges(notes = "Перевірка 1.4.3")).ok("edit")
+        assertEquals("Перевірка 1.4.3", edited.notes)
+        assertEquals(
+            ProblemCode.VERSION_MISMATCH,
+            api.updateClient(created.id, created.version, ClientChanges(notes = "Стара")).failure("stale edit").problemCode,
+        )
+
+        // The blacklist from the app stops the booking page for this phone; after unblocking it books again.
+        val day = (15L..45L).map { LocalDate.now(zone).plusDays(it) }
+            .filter { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }
+            .first { publicSlots(service.id, it).isNotEmpty() }
+        val blocked = api.blockClient(created.id, "Перевірка чорного списку").ok("block")
+        assertTrue(blocked.isBlocked)
+        assertTrue(api.clients(null, blockedOnly = true, cursor = null, pageSize = 100).ok("blacklist").items.any { it.id == created.id })
+        val (refusedStatus, refused) = publicBookingAttempt(service.id, day, "Перевірка Клієнтів", clientPhone)
+        assertEquals("blocked client on the booking page: $refused", 422, refusedStatus)
+        assertEquals(ProblemCode.CONTACT_MASTER, refused["code"]?.jsonPrimitive?.content)
+        assertTrue(api.clientHistory(created.id, null, 20).ok("history while blocked").items.isEmpty())
+
+        assertTrue(!api.unblockClient(created.id).ok("unblock").isBlocked)
+        val (bookedStatus, booked) = publicBookingAttempt(service.id, day, "Перевірка Клієнтів", clientPhone)
+        assertEquals("unblocked client books again: $booked", 201, bookedStatus)
+        val history = api.clientHistory(created.id, null, 20).ok("history").items
+        assertEquals("the web booking is in the client's history", 1, history.size)
+        api.appointmentAction(history.single().id, AppointmentAction.Cancel(CancelReason.Other, false), null).ok("cancel the web booking")
+
+        // Merge another client into this one and undo it; a second undo is refused with errors.merge.
+        val other = api.createClient(NewClient("Перевірка Склейки", null, "Нотатка іншого")).ok("second client")
+        val merge = api.mergeClients(other.id, created.id).ok("merge")
+        assertEquals(created.id, merge.intoClientId)
+        assertTrue(merge.intoClient.notes.orEmpty().contains("Нотатка іншого"))
+        assertEquals("the merged card is gone", 404, (api.client(other.id).failure("merged card") as ApiError.Http).status)
+        val reverted = api.revertClientMerge(merge.id).ok("revert")
+        assertTrue(reverted.revertedAt != null)
+        assertEquals("Нотатка іншого", api.client(other.id).ok("card back").notes)
+        val again = api.revertClientMerge(merge.id).failure("second revert")
+        assertTrue("errors.merge: ${again.problem}", again.problem?.fieldErrors?.containsKey("merge") == true)
+
+        api.logout()
+    }
+
+    private fun publicSlots(serviceId: String, date: LocalDate): List<String> {
+        val (_, slots) = call(
+            Request.Builder().url("${baseUrl}api/public/v1/$slug/availability/slots?service=$serviceId&date=$date")
+                .header("Accept", "application/json").build(),
+        )
+        return slots["data"]?.jsonObject?.get("slots")?.jsonArray?.map { it.jsonObject["start"]!!.jsonPrimitive.content }.orEmpty()
+    }
+
+    /** A booking from the public page with [clientPhone]; the answer as it is (201, or 422 `contact_master`). */
+    private fun publicBookingAttempt(serviceId: String, date: LocalDate, name: String, clientPhone: String): Pair<Int, JsonObject> {
+        val public = "${baseUrl}api/public/v1/$slug"
+        val (_, consent) = call(Request.Builder().url("$public/consent").header("Accept", "application/json").build())
+        val version = consent["data"]!!.jsonObject["version"]!!.jsonPrimitive.content
+        val body = buildJsonObject {
+            put("service_id", serviceId)
+            put("start", publicSlots(serviceId, date).first())
+            put("name", name)
+            put("phone", clientPhone)
+            putJsonObject("consent") { put("document_version", version) }
+            put("turnstile_token", "XXXX.DUMMY.TOKEN.XXXX")
+        }
+        return call(
+            Request.Builder().url("$public/bookings").header("Accept", "application/json")
+                .header("Idempotency-Key", UUID.randomUUID().toString())
+                .post(body.toString().toRequestBody(JSON)).build(),
+        )
     }
 
     /** A past visit; a weekend day is outside the hours, which the master confirms. */

@@ -9,6 +9,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import ua.nails.core.database.CalendarCacheDao
+import ua.nails.core.database.ClientMergeDao
 import ua.nails.core.database.NailsCacheDatabase
 
 @Module
@@ -23,4 +24,7 @@ internal object DatabaseModule {
 
     @Provides
     fun calendarCacheDao(database: NailsCacheDatabase): CalendarCacheDao = database.calendarCacheDao()
+
+    @Provides
+    fun clientMergeDao(database: NailsCacheDatabase): ClientMergeDao = database.clientMergeDao()
 }

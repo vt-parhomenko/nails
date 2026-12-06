@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <string name="back">Назад</string>
+    <string name="dialog_back">Назад</string>
+    <string name="form_close">Закрити</string>
+    <string name="action_add">Додати</string>
+    <string name="action_change">Змінити</string>
+    <string name="action_save">Зберегти</string>
+    <string name="action_show_more">Показати ще</string>
+
+    <!-- «Клієнти» (architecture 10.4). -->
+    <string name="clients_title">Клієнти</string>
+    <string name="clients_search">Ім’я або телефон</string>
+    <string name="clients_search_clear">Очистити пошук</string>
+    <string name="clients_filter_all">Усі</string>
+    <string name="clients_filter_blocked">Чорний список</string>
+    <string name="clients_new">Новий клієнт</string>
+    <string name="clients_retry">Повторити</string>
+    <!-- Not a plural: the plural form would follow the device language, and the interface is Ukrainian only. -->
+    <string name="clients_visits">Записів: %1$d</string>
+    <string name="clients_blocked_label">У чорному списку</string>
+    <string name="clients_empty">Клієнтів ще немає. Вони з’являються самі з записами, або додайте клієнта кнопкою нижче.</string>
+    <string name="clients_blocked_empty">У чорному списку нікого немає</string>
+    <string name="clients_not_found">Нікого не знайдено</string>
+
+    <!-- Client card. -->
+    <string name="client_title">Клієнт</string>
+    <string name="client_unnamed">Клієнт без імені</string>
+    <string name="client_no_phone">Без телефону</string>
+    <string name="client_call">Подзвонити</string>
+    <string name="client_edit">Змінити дані клієнта</string>
+    <string name="client_more">Ще дії</string>
+    <string name="client_book">Записати</string>
+    <string name="client_gone">Клієнта не знайдено: його об’єднали з іншим або видалили.</string>
+    <string name="client_visits">Записи</string>
+    <string name="client_visit_counts">Усього: %1$d · виконано: %2$d · неявок: %3$d</string>
+    <string name="client_last_visit">Останній візит: %1$s</string>
+    <string name="client_first_channel">Звідки</string>
+    <string name="client_channel_web">Сторінка запису</string>
+    <string name="client_channel_staff">Додано майстром</string>
+    <string name="client_channel_telegram">Telegram</string>
+    <string name="client_channel_viber">Viber</string>
+    <string name="client_channel_instagram">Instagram</string>
+    <string name="client_notes">Нотатки</string>
+    <string name="client_notes_empty">Немає</string>
+    <string name="client_history">Історія записів</string>
+    <string name="client_history_empty">Записів ще немає</string>
+    <string name="client_history_no_services">Без послуг</string>
+
+    <!-- Blacklist (owner only). -->
+    <string name="client_block">У чорний список</string>
+    <string name="client_unblock">Прибрати з чорного списку</string>
+    <string name="client_unblock_short">Прибрати</string>
+    <string name="client_change_reason">Змінити причину</string>
+    <string name="client_blocked_since">з %1$s</string>
+    <string name="client_blocked_reason">Причина: %1$s</string>
+    <string name="client_blocked_hint">Сам записатися не може: сторінка запису пропонує зв’язатися з вами. Записати його можете ви.</string>
+    <string name="client_block_title">Додати в чорний список?</string>
+    <string name="client_block_change_title">Причина блокування</string>
+    <string name="client_block_text">Клієнт не зможе записатися сам: сторінка запису запропонує зв’язатися з вами. Про чорний список клієнт не дізнається. Записати його ви зможете й далі.</string>
+    <string name="client_block_reason">Причина (необов’язково)</string>
+    <string name="client_block_reason_hint">Бачите лише ви</string>
+    <string name="client_block_confirm">У чорний список</string>
+    <string name="client_blocked_message">Клієнта додано в чорний список</string>
+    <string name="client_unblock_title">Прибрати з чорного списку?</string>
+    <string name="client_unblock_text">Клієнт знову зможе записуватися сам.</string>
+    <string name="client_unblock_confirm">Прибрати</string>
+    <string name="client_unblocked_message">Клієнта прибрано з чорного списку</string>
+
+    <!-- Merge (owner only). -->
+    <string name="client_merge">Об’єднати з іншим клієнтом</string>
+    <string name="client_merge_title">Об’єднати клієнтів</string>
+    <string name="client_merge_hint">Оберіть клієнта, якого треба об’єднати з «%1$s». Його записи й нотатки перейдуть сюди.</string>
+    <string name="client_merge_confirm_title">Об’єднати «%1$s» з «%2$s»?</string>
+    <string name="client_merge_confirm_text">Записи «%1$s» перейдуть до «%2$s», нотатки допишуться, а телефон перейде, якщо в «%2$s» його немає. Залишиться картка «%2$s» з її ім’ям, картки «%1$s» у списку більше не буде. Скасувати можна кнопкою «Роз’єднати» в картці «%2$s».</string>
+    <string name="client_merge_confirm">Об’єднати</string>
+    <string name="client_merged_overline">Об’єднано на цьому телефоні</string>
+    <string name="client_merged_with">З «%1$s»</string>
+    <string name="client_revert">Роз’єднати</string>
+    <string name="client_merge_hide">Приховати</string>
+    <string name="client_revert_title">Роз’єднати «%1$s»?</string>
+    <string name="client_revert_text">Записи, телефон і нотатки, що перейшли від «%1$s», повернуться в окрему картку. Те, що додали після об’єднання, лишиться тут.</string>
+    <string name="client_revert_confirm">Роз’єднати</string>
+    <string name="client_merge_reverted">«%1$s» знову окремий клієнт</string>
+    <string name="client_merge_not_found">Це об’єднання вже не знайдено</string>
+
+    <!-- New client and edit. -->
+    <string name="client_form_new_title">Новий клієнт</string>
+    <string name="client_form_edit_title">Дані клієнта</string>
+    <string name="client_form_name">Ім’я</string>
+    <string name="client_form_phone">Телефон (необов’язково)</string>
+    <string name="client_form_phone_hint">Український мобільний номер</string>
+    <string name="client_form_phone_invalid">Введіть 9 цифр після +380</string>
+    <string name="client_form_notes_hint">Що варто пам’ятати про клієнта</string>
+    <string name="client_form_create">Додати клієнта</string>
+</resources>

@@ -9,17 +9,25 @@ import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Calendar
+import ua.nails.core.model.Client
+import ua.nails.core.model.ClientChanges
+import ua.nails.core.model.ClientMerge
 import ua.nails.core.model.ClientSummary
 import ua.nails.core.model.Me
 import ua.nails.core.model.NewAppointment
+import ua.nails.core.model.NewClient
+import ua.nails.core.model.Page
 import ua.nails.core.model.Reschedule
 import ua.nails.core.model.Service
 import ua.nails.core.model.StaffAvailability
+import ua.nails.core.network.model.BlockClientDto
 import ua.nails.core.network.model.CancelDto
 import ua.nails.core.network.model.CompleteDto
 import ua.nails.core.network.model.DecisionDto
+import ua.nails.core.network.model.MergeClientsDto
 import ua.nails.core.network.model.TokenRequestDto
 import ua.nails.core.network.model.UpdateAppointmentDto
+import ua.nails.core.network.model.toClient
 import ua.nails.core.network.model.toDto
 import ua.nails.core.network.model.toModel
 import ua.nails.core.network.model.toSummaryOrNull
@@ -65,6 +73,32 @@ interface MasterNetworkDataSource {
 
     /** Best matches of [query] (name, its everyday forms, phone digits), at most [limit]. */
     suspend fun searchClients(query: String, limit: Int): ApiResult<List<ClientSummary>>
+
+    /**
+     * One page of clients (architecture 7.20): without [query] — by name, continued with [cursor]; with [query] — the
+     * best matches only, never a next page. [blockedOnly] — the blacklist.
+     */
+    suspend fun clients(query: String?, blockedOnly: Boolean, cursor: String?, pageSize: Int): ApiResult<Page<Client>>
+
+    suspend fun client(id: String): ApiResult<Client>
+
+    suspend fun createClient(client: NewClient): ApiResult<Client>
+
+    /** Only the given fields change; [version] goes to `If-Match` (412 when someone changed the client meanwhile). */
+    suspend fun updateClient(id: String, version: Long, changes: ClientChanges): ApiResult<Client>
+
+    /** Owner only. Null or blank [reason] — none. */
+    suspend fun blockClient(id: String, reason: String?): ApiResult<Client>
+
+    suspend fun unblockClient(id: String): ApiResult<Client>
+
+    /** Appointments of the client, newest first, one page. */
+    suspend fun clientHistory(id: String, cursor: String?, pageSize: Int): ApiResult<Page<Appointment>>
+
+    /** [fromId] becomes part of [intoId] (owner only). */
+    suspend fun mergeClients(fromId: String, intoId: String): ApiResult<ClientMerge>
+
+    suspend fun revertClientMerge(mergeId: String): ApiResult<ClientMerge>
 
     /**
      * Free windows for the master (audience STAFF), at most [MAX_CALENDAR_DAYS] days. [staff] — a `staff_id`,
@@ -181,6 +215,43 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
 
     override suspend fun searchClients(query: String, limit: Int): ApiResult<List<ClientSummary>> =
         apiCall(json) { api.clients(query.trim(), limit).data.mapNotNull { it.toSummaryOrNull() } }
+
+    override suspend fun clients(query: String?, blockedOnly: Boolean, cursor: String?, pageSize: Int): ApiResult<Page<Client>> =
+        apiCall(json) {
+            val search = query?.trim()?.takeIf { it.isNotEmpty() }
+            val page = api.clients(
+                query = search,
+                perPage = pageSize,
+                blocked = if (blockedOnly) 1 else null,
+                // A search answers with one page only: no cursor goes with it.
+                cursor = if (search == null) cursor else null,
+            )
+            Page(page.data.map { it.toClient() }, page.meta?.nextCursor?.takeIf { it.isNotBlank() && search == null })
+        }
+
+    override suspend fun client(id: String): ApiResult<Client> = apiCall(json) { api.client(id).toClient() }
+
+    override suspend fun createClient(client: NewClient): ApiResult<Client> = apiCall(json) { api.createClient(client.toDto()).toClient() }
+
+    override suspend fun updateClient(id: String, version: Long, changes: ClientChanges): ApiResult<Client> =
+        apiCall(json) { api.updateClient(id, version, changes.toDto()).toClient() }
+
+    override suspend fun blockClient(id: String, reason: String?): ApiResult<Client> =
+        apiCall(json) { api.blockClient(id, BlockClientDto(reason?.trim()?.takeIf { it.isNotEmpty() })).toClient() }
+
+    override suspend fun unblockClient(id: String): ApiResult<Client> = apiCall(json) { api.unblockClient(id).toClient() }
+
+    override suspend fun clientHistory(id: String, cursor: String?, pageSize: Int): ApiResult<Page<Appointment>> =
+        apiCall(json) {
+            val page = api.clientHistory(id, pageSize, cursor)
+            Page(page.data.map { it.toModel() }, page.meta?.nextCursor?.takeIf { it.isNotBlank() })
+        }
+
+    override suspend fun mergeClients(fromId: String, intoId: String): ApiResult<ClientMerge> =
+        apiCall(json) { api.mergeClients(MergeClientsDto(fromId, intoId)).toModel() }
+
+    override suspend fun revertClientMerge(mergeId: String): ApiResult<ClientMerge> =
+        apiCall(json) { api.revertClientMerge(mergeId).toModel() }
 
     override suspend fun staffAvailability(
         serviceId: String,

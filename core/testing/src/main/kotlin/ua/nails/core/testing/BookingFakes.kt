@@ -4,12 +4,10 @@ import java.time.LocalDate
 import kotlinx.coroutines.CompletableDeferred
 import ua.nails.core.data.AppointmentsRepository
 import ua.nails.core.data.AvailabilityRepository
-import ua.nails.core.data.ClientsRepository
 import ua.nails.core.data.ServicesRepository
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
-import ua.nails.core.model.ClientSummary
 import ua.nails.core.model.Money
 import ua.nails.core.model.NewAppointment
 import ua.nails.core.model.Reschedule
@@ -147,14 +145,6 @@ class FakeServicesRepository(var services: List<Service> = emptyList()) : Servic
     }
 }
 
-class FakeClientsRepository(var clients: List<ClientSummary> = emptyList()) : ClientsRepository {
-    val queries = mutableListOf<String>()
-
-    override suspend fun search(query: String, limit: Int): ApiResult<List<ClientSummary>> {
-        queries += query
-        return ApiResult.Success(clients.filter { it.displayName.contains(query, ignoreCase = true) }.take(limit))
-    }
-}
 
 /** [answer] gives the windows for a request; [calls] records them. */
 class FakeAvailabilityRepository(var answer: (Request) -> ApiResult<StaffAvailability>) : AvailabilityRepository {

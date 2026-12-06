@@ -180,6 +180,23 @@ class ScheduleOfflineUiTest {
     }
 
     @Test
+    fun clientRowOpensTheClientCard() {
+        var opened: String? = null
+        val state = AppointmentDetailsUiState(
+            zone = KYIV,
+            today = today,
+            now = now,
+            appointment = appointment(AppointmentStatus.Confirmed).copy(clientId = "c1"),
+            isLoading = false,
+        )
+        compose.setContent { NailsTheme { AppointmentDetailsScreen(state = state, onOpenClient = { opened = it }) } }
+
+        compose.onNodeWithTag(TAG_DETAILS_CLIENT).performClick()
+
+        assertEquals("c1", opened)
+    }
+
+    @Test
     fun cancelAsksForTheReasonAndNotification() {
         val actions = mutableListOf<AppointmentAction>()
         val state = AppointmentDetailsUiState(zone = KYIV, today = today, now = now, appointment = appointment(AppointmentStatus.Confirmed), isLoading = false)

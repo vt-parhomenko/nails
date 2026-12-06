@@ -5,9 +5,14 @@ import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Calendar
+import ua.nails.core.model.Client
+import ua.nails.core.model.ClientChanges
+import ua.nails.core.model.ClientMerge
 import ua.nails.core.model.ClientSummary
 import ua.nails.core.model.Me
 import ua.nails.core.model.NewAppointment
+import ua.nails.core.model.NewClient
+import ua.nails.core.model.Page
 import ua.nails.core.model.Reschedule
 import ua.nails.core.model.Service
 import ua.nails.core.model.StaffAvailability
@@ -48,6 +53,25 @@ internal abstract class UnusedNetwork : MasterNetworkDataSource {
     override suspend fun services(): ApiResult<List<Service>> = error("not used")
 
     override suspend fun searchClients(query: String, limit: Int): ApiResult<List<ClientSummary>> = error("not used")
+
+    override suspend fun clients(query: String?, blockedOnly: Boolean, cursor: String?, pageSize: Int): ApiResult<Page<Client>> =
+        error("not used")
+
+    override suspend fun client(id: String): ApiResult<Client> = error("not used")
+
+    override suspend fun createClient(client: NewClient): ApiResult<Client> = error("not used")
+
+    override suspend fun updateClient(id: String, version: Long, changes: ClientChanges): ApiResult<Client> = error("not used")
+
+    override suspend fun blockClient(id: String, reason: String?): ApiResult<Client> = error("not used")
+
+    override suspend fun unblockClient(id: String): ApiResult<Client> = error("not used")
+
+    override suspend fun clientHistory(id: String, cursor: String?, pageSize: Int): ApiResult<Page<Appointment>> = error("not used")
+
+    override suspend fun mergeClients(fromId: String, intoId: String): ApiResult<ClientMerge> = error("not used")
+
+    override suspend fun revertClientMerge(mergeId: String): ApiResult<ClientMerge> = error("not used")
 
     override suspend fun staffAvailability(
         serviceId: String,

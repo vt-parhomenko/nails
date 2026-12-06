@@ -15,10 +15,10 @@ import ua.nails.core.data.ApplicationScope
 import ua.nails.core.data.AvailabilityRepository
 import ua.nails.core.data.ClientsRepository
 import ua.nails.core.data.OnlineAvailabilityRepository
-import ua.nails.core.data.OnlineClientsRepository
 import ua.nails.core.data.OnlineServicesRepository
 import ua.nails.core.data.ServicesRepository
 import ua.nails.core.data.CacheAccountDataCleaner
+import ua.nails.core.data.DefaultClientsRepository
 import ua.nails.core.data.DefaultSessionRepository
 import ua.nails.core.data.OnlineAppointmentsRepository
 import ua.nails.core.data.SessionRepository
@@ -50,7 +50,7 @@ internal interface DataBindings {
     fun servicesRepository(impl: OnlineServicesRepository): ServicesRepository
 
     @Binds
-    fun clientsRepository(impl: OnlineClientsRepository): ClientsRepository
+    fun clientsRepository(impl: DefaultClientsRepository): ClientsRepository
 
     @Binds
     fun availabilityRepository(impl: OnlineAvailabilityRepository): AvailabilityRepository

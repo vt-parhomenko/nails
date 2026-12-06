@@ -9,9 +9,11 @@ import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 
 /**
- * Local cache of the app (architecture 10.2, 10.7): only the last answers of "Сьогодні" and "Тиждень".
- * It is a cache, so a schema change simply drops it (`fallbackToDestructiveMigration`) and the screens reload.
- * Schemas are exported to `core/database/schemas`.
+ * Local cache of the app (architecture 10.2, 10.7): the last answers of "Сьогодні" and "Тиждень", and the merges of
+ * clients done on this device (for «Роз'єднати», architecture 10.15). It is a cache, so a schema change simply drops
+ * it (`fallbackToDestructiveMigration`) and the screens reload. Schemas are exported to `core/database/schemas`.
+ *
+ * Version 2 (plan 1.4.3): `client_merges`.
  */
 @Database(
     entities = [
@@ -19,13 +21,16 @@ import kotlinx.serialization.json.Json
         StaffDayEntity::class,
         IntervalEntity::class,
         CalendarAppointmentEntity::class,
+        ClientMergeEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @ColumnTypeConverters(CacheConverters::class)
 abstract class NailsCacheDatabase : RoomDatabase() {
     abstract fun calendarCacheDao(): CalendarCacheDao
+
+    abstract fun clientMergeDao(): ClientMergeDao
 
     companion object {
         const val FILE_NAME = "nails-cache.db"

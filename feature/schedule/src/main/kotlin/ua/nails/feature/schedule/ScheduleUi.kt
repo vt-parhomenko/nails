@@ -24,34 +24,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.AppointmentSource
-import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.CancelReason
 import ua.nails.core.model.StaffMember
-
-/** Status label of an appointment; confirmed (the usual state) has none in lists. */
-@StringRes
-internal fun AppointmentStatus.labelRes(): Int? = when (this) {
-    AppointmentStatus.Pending -> R.string.today_status_pending
-    AppointmentStatus.Completed -> R.string.today_status_completed
-    AppointmentStatus.Cancelled -> R.string.today_status_cancelled
-    AppointmentStatus.Declined -> R.string.today_status_declined
-    AppointmentStatus.NoShow -> R.string.today_status_no_show
-    AppointmentStatus.Confirmed, AppointmentStatus.Unknown -> null
-}
-
-/** Status in the details, confirmed included. */
-@StringRes
-internal fun AppointmentStatus.fullLabelRes(): Int = labelRes() ?: when (this) {
-    AppointmentStatus.Confirmed -> R.string.status_confirmed
-    else -> R.string.status_unknown
-}
-
-@Composable
-internal fun AppointmentStatus.labelColor(): Color = when (this) {
-    AppointmentStatus.Pending -> MaterialTheme.colorScheme.tertiary
-    AppointmentStatus.Cancelled, AppointmentStatus.Declined, AppointmentStatus.NoShow -> MaterialTheme.colorScheme.error
-    else -> MaterialTheme.colorScheme.onSurfaceVariant
-}
 
 @StringRes
 internal fun AppointmentSource.labelRes(): Int = when (this) {

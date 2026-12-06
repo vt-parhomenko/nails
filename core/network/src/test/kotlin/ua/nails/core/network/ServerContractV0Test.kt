@@ -16,8 +16,10 @@ import org.junit.Test
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentSource
 import ua.nails.core.model.AppointmentStatus
+import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientChoice
 import ua.nails.core.model.NewAppointment
+import ua.nails.core.model.NewClient
 import ua.nails.core.model.Reschedule
 import ua.nails.core.model.ServiceKind
 import ua.nails.core.model.MembershipRole
@@ -318,6 +320,100 @@ class ServerContractV0Test {
         assertEquals(listOf("Тест Контракт"), clients.map { it.displayName })
         assertEquals("+380671112233", clients.single().phone)
         assertEquals(1, clients.single().visitsCount)
+    }
+
+    @Test
+    fun clientListPagesAndTheLenaSearchAreRead() = runTest {
+        tokens.token = "t"
+        reply(200, "clients_page_200.json")
+        reply(200, "clients_search_lena_200.json")
+
+        val page = (source.clients(null, blockedOnly = false, cursor = null, pageSize = 2) as ApiResult.Success).value
+        val found = (source.clients("Лєна", blockedOnly = false, cursor = null, pageSize = 50) as ApiResult.Success).value
+
+        assertEquals(listOf("Ірина Демо", "Лена Контракт"), page.items.map { it.displayName })
+        assertTrue("more clients follow", !page.nextCursor.isNullOrBlank())
+        val first = page.items.first()
+        assertEquals("+380670000002", first.phone)
+        assertEquals("staff_app", first.firstChannel)
+        assertEquals(3, first.visitsCount)
+        assertEquals(1L, first.version)
+        assertEquals(OffsetDateTime.parse("2026-12-06T18:23:21+02:00"), first.createdAt)
+        val listRequest = server.takeRequest()
+        assertEquals("/api/v1/clients", listRequest.url.encodedPath)
+        assertEquals("2", listRequest.url.queryParameter("per_page"))
+        assertNull(listRequest.url.queryParameter("q"))
+        // Plan 1.4.3: "Лєна" finds Олена (the everyday forms are the server's, architecture 7.20).
+        assertEquals("Лєна", server.takeRequest().url.queryParameter("q"))
+        assertTrue(found.items.any { it.displayName == "Олена Демо" })
+        assertNull("a search has one page", found.nextCursor)
+    }
+
+    @Test
+    fun clientCardHistoryAndChangesAreRead() = runTest {
+        tokens.token = "t"
+        reply(200, "client_200.json")
+        reply(200, "client_history_200.json")
+        reply(201, "client_create_201.json")
+        reply(200, "client_update_200.json")
+        reply(200, "client_block_200.json")
+
+        val card = (source.client("01a24c2a-c3ee-7e83-8ee0-34200459d43b") as ApiResult.Success).value
+        val history = (source.clientHistory(card.id, cursor = null, pageSize = 2) as ApiResult.Success).value
+        val created = (source.createClient(NewClient("Лена Контракт", "0671119900", "Записалась телефоном")) as ApiResult.Success).value
+        val updated = (source.updateClient("01a24c2b-37b5-7d47-870e-b0edb4f5b14f", 1, ClientChanges(notes = "Любить нюд")) as ApiResult.Success).value
+        val blocked = (source.blockClient(created.id, "Двічі не прийшла") as ApiResult.Success).value
+
+        assertEquals("Олена Демо", card.displayName)
+        assertEquals(3, card.visitsCount)
+        assertEquals(false, card.isBlocked)
+        assertEquals(2, history.items.size)
+        assertTrue("newest first", history.items[0].startsAt.isAfter(history.items[1].startsAt))
+        assertEquals("Олена Демо", history.items.first().clientName)
+        assertTrue(!history.nextCursor.isNullOrBlank())
+        assertEquals("+380671119900", created.phone)
+        assertEquals("Записалась телефоном", created.notes)
+        assertEquals("Любить нюд", updated.notes)
+        assertEquals(2L, updated.version)
+        assertTrue(blocked.isBlocked)
+        assertEquals("Двічі не прийшла", blocked.blockedReason)
+        assertEquals("01a24c2a-c3ae-7b91-bf06-b4ba2202aa9f", blocked.blockedBy)
+        assertEquals(OffsetDateTime.parse("2026-12-06T18:23:51+02:00"), blocked.blockedAt)
+        server.takeRequest()
+        assertEquals("/api/v1/clients/01a24c2a-c3ee-7e83-8ee0-34200459d43b/history", server.takeRequest().url.encodedPath)
+        server.takeRequest()
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals("1", patch.headers["If-Match"])
+    }
+
+    @Test
+    fun mergeRevertAndTheirRefusalsAreRead() = runTest {
+        tokens.token = "t"
+        reply(201, "client_merge_201.json")
+        reply(200, "client_merge_revert_200.json")
+        reply(422, "problem_422_merge_already_reverted.json", "application/problem+json")
+        reply(422, "problem_422_client_phone_taken.json", "application/problem+json")
+
+        val merge = (source.mergeClients("01a24c2b-379f-7c10-9999-5e0383af4a13", "01a24c2b-37b5-7d47-870e-b0edb4f5b14f") as ApiResult.Success).value
+        val reverted = (source.revertClientMerge(merge.id) as ApiResult.Success).value
+        val again = (source.revertClientMerge(merge.id) as ApiResult.Failure).error
+        val taken = (source.createClient(NewClient("Хтось Інший", "+380670000001", null)) as ApiResult.Failure).error
+
+        assertEquals("01a24c2b-382e-7160-8807-334d141c15b1", merge.id)
+        assertNull(merge.revertedAt)
+        assertEquals("Лена Контракт", merge.fromClient.displayName)
+        assertEquals("the phone moved into the client that stayed", "+380671119900", merge.intoClient.phone)
+        assertTrue("the blacklist moved too", merge.intoClient.isBlocked)
+        assertEquals(merge.id, reverted.id)
+        assertTrue(reverted.revertedAt != null)
+        assertNull("the phone went back", reverted.intoClient.phone)
+        assertEquals(ProblemCode.VALIDATION_FAILED, again.problemCode)
+        assertEquals(listOf("Це об'єднання вже скасовано."), again.problem?.fieldErrors?.get("merge"))
+        assertEquals(
+            listOf("Цей номер уже має інший клієнт. Знайдіть його в пошуку або об'єднайте клієнтів."),
+            taken.problem?.fieldErrors?.get("phone"),
+        )
     }
 
     private fun reschedule() = Reschedule(

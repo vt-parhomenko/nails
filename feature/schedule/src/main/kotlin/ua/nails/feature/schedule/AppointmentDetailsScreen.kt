@@ -2,6 +2,7 @@ package ua.nails.feature.schedule
 
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -70,12 +71,15 @@ import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CancelReason
 import ua.nails.core.model.Money
 import ua.nails.core.model.UaPhone
+import ua.nails.core.ui.appointment.fullLabelRes
+import ua.nails.core.ui.appointment.labelColor
 import ua.nails.core.ui.error.UserError
 import ua.nails.core.ui.error.text
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.format.durationText
 import ua.nails.core.ui.format.text
 import ua.nails.core.ui.navigation.AppointmentFormKey
+import ua.nails.core.ui.navigation.ClientKey
 import ua.nails.core.ui.navigation.LocalNavigator
 import ua.nails.core.ui.network.LocalNetworkStatus
 import ua.nails.core.ui.network.OfflineBanner
@@ -99,6 +103,7 @@ fun AppointmentDetailsRoute(appointmentId: String) {
         onRetry = viewModel::reload,
         onAction = viewModel::perform,
         onReschedule = { navigator.navigate(AppointmentFormKey(appointmentId = appointmentId)) },
+        onOpenClient = { navigator.navigate(ClientKey(it)) },
         onSaveNote = viewModel::saveNote,
         onSaveFinalPrice = viewModel::saveFinalPrice,
     )
@@ -121,6 +126,7 @@ fun AppointmentDetailsScreen(
     onRetry: () -> Unit = {},
     onAction: (AppointmentAction) -> Unit = {},
     onReschedule: () -> Unit = {},
+    onOpenClient: (String) -> Unit = {},
     onSaveNote: (String?) -> Unit = {},
     onSaveFinalPrice: (Long) -> Unit = {},
 ) {
@@ -190,6 +196,7 @@ fun AppointmentDetailsScreen(
                     canEdit = network.canEdit && state.busy == null,
                     noteBusy = state.busy == DetailsBusy.Note,
                     onEditNote = { dialog = DetailsDialog.Note },
+                    onOpenClient = onOpenClient,
                 )
                 state.isLoading && cached == null -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator()
@@ -270,6 +277,7 @@ private fun DetailsContent(
     canEdit: Boolean,
     noteBusy: Boolean,
     onEditNote: () -> Unit,
+    onOpenClient: (String) -> Unit,
 ) {
     val tenantUi = LocalTenantUi.current
     val context = LocalContext.current
@@ -278,6 +286,7 @@ private fun DetailsContent(
     LazyColumn(Modifier.fillMaxSize().testTag(TAG_DETAILS)) {
         item(key = "client") {
             val phone = appointment.clientPhone
+            val clientId = appointment.clientId
             ListItem(
                 leadingContent = { Icon(Icons.Filled.Person, contentDescription = null) },
                 overlineContent = { Text(stringResource(R.string.details_client)) },
@@ -293,6 +302,12 @@ private fun DetailsContent(
                         }) { Icon(Icons.Filled.Call, contentDescription = stringResource(R.string.details_call)) }
                     }
                 },
+                // The client card (plan 1.4.3): history, notes, blacklist, «Записати».
+                modifier = Modifier
+                    .clickable(enabled = clientId != null, onClickLabel = stringResource(R.string.details_open_client)) {
+                        clientId?.let(onOpenClient)
+                    }
+                    .testTag(TAG_DETAILS_CLIENT),
             ) {
                 Text(appointment.clientName ?: stringResource(R.string.today_client_unknown), style = MaterialTheme.typography.titleLarge)
             }
@@ -634,6 +649,7 @@ internal const val NOTE_MAX_LENGTH = 1000
 
 internal const val TAG_DETAILS = "details"
 internal const val TAG_DETAILS_CACHED = "details_cached"
+internal const val TAG_DETAILS_CLIENT = "details_client"
 internal const val TAG_ACTIONS = "details_actions"
 internal const val TAG_ACTION_PREFIX = "details_action_"
 internal const val TAG_STATUS = "details_status"

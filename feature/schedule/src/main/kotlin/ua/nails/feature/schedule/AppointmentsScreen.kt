@@ -49,6 +49,8 @@ import kotlinx.coroutines.flow.emptyFlow
 import ua.nails.core.designsystem.component.StateMessage
 import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.Appointment
+import ua.nails.core.ui.appointment.labelColor
+import ua.nails.core.ui.appointment.labelRes
 import ua.nails.core.ui.error.text
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.navigation.AppointmentKey

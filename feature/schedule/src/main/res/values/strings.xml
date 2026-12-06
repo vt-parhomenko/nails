@@ -21,13 +21,6 @@
     <string name="today_retry">Повторити</string>
     <string name="today_time_range_a11y">з %1$s до %2$s</string>
     <string name="today_client_unknown">Клієнт без імені</string>
-    <string name="today_status_pending">Очікує підтвердження</string>
-    <string name="today_status_completed">Виконано</string>
-    <string name="today_status_cancelled">Скасовано</string>
-    <string name="today_status_declined">Відхилено</string>
-    <string name="today_status_no_show">Неявка</string>
-    <string name="status_confirmed">Підтверджено</string>
-    <string name="status_unknown">Невідомий статус</string>
     <string name="phase_past">Минув</string>
     <string name="phase_current">Зараз триває</string>
     <string name="pending_banner">Очікують підтвердження (%1$d)</string>
@@ -49,6 +42,7 @@
     <string name="details_title">Запис</string>
     <string name="details_client">Клієнт</string>
     <string name="details_call">Подзвонити</string>
+    <string name="details_open_client">відкрити картку клієнта</string>
     <string name="details_time">%1$s–%2$s · %3$s</string>
     <string name="details_master">Майстер</string>
     <string name="details_status">Статус</string>

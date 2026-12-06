@@ -8,11 +8,16 @@ import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
 import ua.nails.core.network.model.AppointmentDto
+import ua.nails.core.network.model.BlockClientDto
 import ua.nails.core.network.model.CalendarDto
 import ua.nails.core.network.model.CancelDto
 import ua.nails.core.network.model.ClientDto
+import ua.nails.core.network.model.ClientMergeDto
 import ua.nails.core.network.model.CompleteDto
 import ua.nails.core.network.model.CreateAppointmentDto
+import ua.nails.core.network.model.CreateClientDto
+import ua.nails.core.network.model.MergeClientsDto
+import ua.nails.core.network.model.UpdateClientDto
 import ua.nails.core.network.model.DecisionDto
 import ua.nails.core.network.model.ListDto
 import ua.nails.core.network.model.MeDto
@@ -98,12 +103,54 @@ internal interface MasterApi {
     @GET("api/v1/services")
     suspend fun services(): ListDto<ServiceDto>
 
-    /** With [query] — one page of the best matches (architecture 7.20). */
+    /**
+     * Without [query] — the visible clients by name in cursor pages; with [query] — one page of the best matches
+     * (`next_cursor` is null). [blocked] = 1 — only the blacklist (architecture 7.20).
+     */
     @GET("api/v1/clients")
     suspend fun clients(
         @Query("q") query: String?,
         @Query("per_page") perPage: Int? = null,
+        @Query("blocked") blocked: Int? = null,
+        @Query("cursor") cursor: String? = null,
     ): PageDto<ClientDto>
+
+    @GET("api/v1/clients/{id}")
+    suspend fun client(@Path("id") id: String): ClientDto
+
+    /** A phone another client already has — 422 with `errors.phone`. No idempotency here (architecture 7.8). */
+    @POST("api/v1/clients")
+    suspend fun createClient(@Body body: CreateClientDto): ClientDto
+
+    @PATCH("api/v1/clients/{id}")
+    suspend fun updateClient(
+        @Path("id") id: String,
+        @Header(HEADER_IF_MATCH) version: Long,
+        @Body body: UpdateClientDto,
+    ): ClientDto
+
+    /** Owner only (a studio master gets 403); a repeat only changes the reason. */
+    @POST("api/v1/clients/{id}/block")
+    suspend fun blockClient(@Path("id") id: String, @Body body: BlockClientDto): ClientDto
+
+    @POST("api/v1/clients/{id}/unblock")
+    suspend fun unblockClient(@Path("id") id: String): ClientDto
+
+    /** Appointments of the client in any status, newest first; a studio master gets only their own. */
+    @GET("api/v1/clients/{id}/history")
+    suspend fun clientHistory(
+        @Path("id") id: String,
+        @Query("per_page") perPage: Int? = null,
+        @Query("cursor") cursor: String? = null,
+    ): PageDto<AppointmentDto>
+
+    /** Owner only; refusals are 422 with `errors.from_client_id` / `errors.into_client_id`. */
+    @POST("api/v1/clients/merge")
+    suspend fun mergeClients(@Body body: MergeClientsDto): ClientMergeDto
+
+    /** Owner only; a refusal is 422 with `errors.merge`. */
+    @POST("api/v1/client-merges/{id}/revert")
+    suspend fun revertClientMerge(@Path("id") id: String): ClientMergeDto
 
     /**
      * Free windows for the master (audience STAFF, architecture 6.8), at most 42 days. [staff] — a `staff_id`, `any`

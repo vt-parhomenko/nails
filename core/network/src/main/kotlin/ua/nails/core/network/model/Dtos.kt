@@ -90,14 +90,70 @@ internal data class AppointmentDto(
     val version: Long? = null,
 )
 
-/** A client inside an appointment, and an item of GET /clients (ClientResource, architecture 7.20). */
+/**
+ * A client inside an appointment (`id`, `display_name`, `phone`), and the whole card of GET/POST/PATCH /clients
+ * (ClientResource, architecture 7.20).
+ */
 @Serializable
 internal data class ClientDto(
     val id: String? = null,
     @SerialName("display_name") val displayName: String? = null,
     val phone: String? = null,
+    val notes: String? = null,
+    @SerialName("first_channel") val firstChannel: String? = null,
+    @SerialName("created_by_staff_id") val createdByStaffId: String? = null,
+    @SerialName("preferred_staff_id") val preferredStaffId: String? = null,
     @SerialName("is_blocked") val isBlocked: Boolean = false,
+    @SerialName("blocked_at") val blockedAt: String? = null,
+    @SerialName("blocked_reason") val blockedReason: String? = null,
+    @SerialName("blocked_by") val blockedBy: String? = null,
     @SerialName("visits_count") val visitsCount: Int = 0,
+    @SerialName("completed_visits_count") val completedVisitsCount: Int = 0,
+    @SerialName("no_show_count") val noShowCount: Int = 0,
+    @SerialName("last_visit_at") val lastVisitAt: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    val version: Long? = null,
+)
+
+// Bodies of the client endpoints (architecture 7.20). Nulls are not sent: a PATCH changes only the given fields,
+// an empty string removes the phone or the notes.
+
+@Serializable
+internal data class CreateClientDto(
+    @SerialName("display_name") val displayName: String,
+    val phone: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+internal data class UpdateClientDto(
+    @SerialName("display_name") val displayName: String? = null,
+    val phone: String? = null,
+    val notes: String? = null,
+)
+
+@Serializable
+internal data class BlockClientDto(
+    val reason: String? = null,
+)
+
+@Serializable
+internal data class MergeClientsDto(
+    @SerialName("from_client_id") val fromClientId: String,
+    @SerialName("into_client_id") val intoClientId: String,
+)
+
+/** POST /clients/merge and POST /client-merges/{id}/revert (ClientMergeResource): the merge with both cards. */
+@Serializable
+internal data class ClientMergeDto(
+    val id: String,
+    @SerialName("from_client_id") val fromClientId: String,
+    @SerialName("into_client_id") val intoClientId: String,
+    val reason: String? = null,
+    @SerialName("created_at") val createdAt: String? = null,
+    @SerialName("reverted_at") val revertedAt: String? = null,
+    @SerialName("from_client") val fromClient: ClientDto,
+    @SerialName("into_client") val intoClient: ClientDto,
 )
 
 @Serializable

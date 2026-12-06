@@ -1,6 +1,6 @@
 # Контракт API майстра v0 з боку Android
 
-**Стан на 2026-12-07.** Серверні задачі 1.1.8 (API майстра v0), 1.2.7 (HTTP-платформа) і 1.2.12 (профіль тенанта) завершено. Розклад і записи застосунку (задача 1.4.2) читають і змінюють записи через API 1.2.4–1.2.6 (арх. 6.8, 7.19, 7.20) — розділ «Записи, вікна, послуги, клієнти» нижче. Повний контракт задає сервер:
+**Стан на 2026-12-07.** Серверні задачі 1.1.8 (API майстра v0), 1.2.7 (HTTP-платформа) і 1.2.12 (профіль тенанта) завершено. Розклад і записи застосунку (задача 1.4.2) читають і змінюють записи через API 1.2.4–1.2.6 (арх. 6.8, 7.19, 7.20) — розділ «Записи, вікна, послуги, клієнти» нижче. Екрани клієнтів (1.4.3) — розділ «Клієнти». Повний контракт задає сервер:
 - `nails-server/openapi/openapi.json` (генерує Scramble, CI-джоб `openapi`);
 - архітектура, розділи 7.12 (API v0), 7.14 (HTTP-платформа), 7.15 (профіль і «Поділитись»).
 
@@ -155,6 +155,25 @@ Bearer. Відповідь `204` без тіла. Помилка мережі н
 | `GET /clients?q=…&per_page=10` | Від двох символів, через 300 мс після введення | `id`, `display_name`, `phone`, `is_blocked`, `visits_count` |
 
 `notify_client` сервер поки лише зберігає (повідомлення клієнтам — етап 2); застосунок так і пояснює під прапорцем.
+
+### Клієнти (задача 1.4.3)
+
+Відповіді записано з окремого локального стека сервера (`main` 5c00fa8) у фікстури `clients_page_200.json`, `clients_search_lena_200.json`, `client_200.json`, `client_history_200.json`, `client_create_201.json`, `client_update_200.json`, `client_block_200.json`, `client_merge_201.json`, `client_merge_revert_200.json`, `problem_422_client_phone_taken.json`, `problem_422_merge_already_reverted.json` і прогнано `ServerContractV0Test`; уся послідовність проти справжнього сервера — `LiveServerCheckTest` (другий тест). Картка клієнта — `ClientResource` (арх. 7.20): застосунок читає всі поля.
+
+| Запит | Що надсилає застосунок | Що читає |
+|---|---|---|
+| `GET /clients?per_page=50&cursor&blocked=1` | Список за ім'ям; `cursor` — `meta.next_cursor` попередньої сторінки; `blocked=1` — фільтр «Чорний список» | `data[]` — картки, `meta.next_cursor` |
+| `GET /clients?q=…&per_page=50` | Пошук від двох символів, через 300 мс, текст як є («Лєна»); без `cursor` | Одна сторінка найкращих збігів (`next_cursor` не читається) |
+| `GET /clients/{id}` | — | Картка; 404 — об'єднано з іншим, стерто або не видно |
+| `POST /clients` | `display_name`, `phone?` (E.164), `notes?` | 201 — картка; 422 `errors.display_name|phone|notes` (зайнятий номер — `errors.phone`) |
+| `PATCH /clients/{id}` | `If-Match: version`; лише змінені `display_name`, `phone`, `notes` (порожній рядок прибирає телефон чи нотатки) | Картка; 412 `version_mismatch`; 422 полів |
+| `POST /clients/{id}/block` | `{reason?}` (порожня причина не надсилається), лише власник | Картка з `is_blocked`, `blocked_at`, `blocked_reason`, `blocked_by`; 403 майстру студії |
+| `POST /clients/{id}/unblock` | Без тіла, лише власник | Картка |
+| `GET /clients/{id}/history?per_page=20&cursor` | Курсор — як у списку | `data[]` — записи (`AppointmentResource`, як у «Записах»), від найновішого |
+| `POST /clients/merge` | `{from_client_id, into_client_id}`, лише власник | 201 — `id` склейки, `created_at`, `reverted_at`, `from_client`, `into_client`; 422 `errors.from_client_id|into_client_id` |
+| `POST /client-merges/{id}/revert` | Без тіла, лише власник | Та сама форма з `reverted_at`; 422 `errors.merge` (уже роз'єднано, клієнтів змінили, номер зайнятий); 404 |
+
+Списку склейок клієнта в API немає: `id` склейки застосунок бере з відповіді `POST /clients/merge` і зберігає на пристрої (арх. 10.15).
 
 ### Чого застосунок ще не використовує
 

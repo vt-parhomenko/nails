@@ -50,6 +50,8 @@ import ua.nails.core.model.CalendarDay
 import ua.nails.core.model.StaffDay
 import ua.nails.core.model.TenantUi
 import ua.nails.core.model.TimeSpan
+import ua.nails.core.ui.appointment.labelColor
+import ua.nails.core.ui.appointment.labelRes
 import ua.nails.core.ui.error.text
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.tenant.LocalTenantUi

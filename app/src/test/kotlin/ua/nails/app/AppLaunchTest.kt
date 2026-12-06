@@ -116,6 +116,26 @@ class AppLaunchTest {
     }
 
     @Test
+    fun clientsTabSitsBetweenTodayAndMoreAndOpensTheList() {
+        runBlocking { sessions.save(StoredSession(token = "1|test", tenantName = "Майстер Альфа", timeZone = "Europe/Kyiv")) }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag(tabTag(TopLevelDestination.Clients)).fetchSemanticsNodes().isNotEmpty()
+        }
+        assertEquals(
+            "architecture 10.3 order",
+            listOf(TopLevelDestination.Today, TopLevelDestination.Clients, TopLevelDestination.More),
+            TopLevelDestination.entries,
+        )
+
+        compose.onNodeWithTag(tabTag(TopLevelDestination.Clients)).performClick()
+
+        // The list is online only; the server is unreachable here, so the screen says so and offers a retry.
+        waitForText("Ім’я або телефон")
+        compose.onNodeWithTag(tabTag(TopLevelDestination.Clients)).assertIsSelected()
+    }
+
+    @Test
     fun backFromAnotherTabReturnsToTheStartTab() {
         runBlocking { sessions.save(StoredSession(token = "1|test", tenantName = "Майстер Альфа", timeZone = "Europe/Kyiv")) }
         scenario = ActivityScenario.launch(MainActivity::class.java)

@@ -12,12 +12,16 @@ import ua.nails.core.model.AvailabilityDay
 import ua.nails.core.model.Calendar
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
+import ua.nails.core.model.Client
+import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientChoice
+import ua.nails.core.model.ClientMerge
 import ua.nails.core.model.ClientSummary
 import ua.nails.core.model.Me
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.Money
 import ua.nails.core.model.NewAppointment
+import ua.nails.core.model.NewClient
 import ua.nails.core.model.Reschedule
 import ua.nails.core.model.Service
 import ua.nails.core.model.ServiceKind
@@ -80,6 +84,49 @@ internal fun ServiceDto.toModel(): Service = Service(
     isActive = isActive,
     position = position,
     addonIds = addonIds,
+)
+
+/** A card of the client endpoints; `id` is always there (unlike a client inside an appointment). */
+internal fun ClientDto.toClient(): Client = Client(
+    id = requireNotNull(id) { "Client without id" },
+    displayName = displayName?.takeIf { it.isNotBlank() }.orEmpty(),
+    phone = phone?.takeIf { it.isNotBlank() },
+    notes = notes?.takeIf { it.isNotBlank() },
+    firstChannel = firstChannel?.takeIf { it.isNotBlank() },
+    createdByStaffId = createdByStaffId,
+    preferredStaffId = preferredStaffId,
+    isBlocked = isBlocked,
+    blockedAt = blockedAt?.let(OffsetDateTime::parse),
+    blockedReason = blockedReason?.takeIf { it.isNotBlank() },
+    blockedBy = blockedBy,
+    visitsCount = visitsCount,
+    completedVisitsCount = completedVisitsCount,
+    noShowCount = noShowCount,
+    lastVisitAt = lastVisitAt?.let(OffsetDateTime::parse),
+    createdAt = createdAt?.let(OffsetDateTime::parse),
+    version = version ?: 0,
+)
+
+internal fun ClientMergeDto.toModel(): ClientMerge = ClientMerge(
+    id = id,
+    fromClientId = fromClientId,
+    intoClientId = intoClientId,
+    createdAt = createdAt?.let(OffsetDateTime::parse),
+    revertedAt = revertedAt?.let(OffsetDateTime::parse),
+    fromClient = fromClient.toClient(),
+    intoClient = intoClient.toClient(),
+)
+
+internal fun NewClient.toDto(): CreateClientDto = CreateClientDto(
+    displayName = displayName.trim(),
+    phone = phone?.takeIf { it.isNotBlank() },
+    notes = notes?.trim()?.takeIf { it.isNotEmpty() },
+)
+
+internal fun ClientChanges.toDto(): UpdateClientDto = UpdateClientDto(
+    displayName = displayName?.trim(),
+    phone = phone?.trim(),
+    notes = notes?.trim(),
 )
 
 internal fun ClientDto.toSummaryOrNull(): ClientSummary? {

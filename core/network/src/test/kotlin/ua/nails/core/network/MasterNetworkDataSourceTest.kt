@@ -19,6 +19,7 @@ import org.junit.Test
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.CancelReason
+import ua.nails.core.model.ClientChanges
 import ua.nails.core.model.ClientChoice
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.NewAppointment
@@ -494,6 +495,52 @@ class MasterNetworkDataSourceTest {
         assertEquals("svc", url.queryParameter("service"))
     }
 
+    @Test
+    fun clientListSendsTheBlacklistFlagAndNoCursorWithASearch() = runTest {
+        tokens.token = "1|abc"
+        val page = """{"data":[$CLIENT],"meta":{"next_cursor":"next"}}"""
+        server.enqueue(json(200, page))
+        server.enqueue(json(200, page))
+
+        val all = (source.clients(null, blockedOnly = true, cursor = "c1", pageSize = 50) as ApiResult.Success).value
+        val search = (source.clients(" 0671 ", blockedOnly = false, cursor = "c1", pageSize = 50) as ApiResult.Success).value
+
+        val first = server.takeRequest().url
+        assertEquals("1", first.queryParameter("blocked"))
+        assertEquals("c1", first.queryParameter("cursor"))
+        assertNull(first.queryParameter("q"))
+        assertEquals("next", all.nextCursor)
+        val second = server.takeRequest().url
+        assertEquals("0671", second.queryParameter("q"))
+        assertNull(second.queryParameter("cursor"))
+        assertNull(second.queryParameter("blocked"))
+        assertNull("a search answers one page", search.nextCursor)
+    }
+
+    @Test
+    fun clientChangesSendOnlyWhatChangedWithIfMatch() = runTest {
+        tokens.token = "1|abc"
+        repeat(4) { server.enqueue(json(200, """{"data":$CLIENT}""")) }
+
+        source.updateClient("c1", 7, ClientChanges(phone = "", notes = " Нюд "))
+        source.blockClient("c1", "  ")
+        source.unblockClient("c1")
+        source.mergeClients("c2", "c1")
+
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals("/api/v1/clients/c1", patch.url.encodedPath)
+        assertEquals("7", patch.headers["If-Match"])
+        assertEquals("""{"phone":"","notes":"Нюд"}""", patch.body!!.utf8())
+        val block = server.takeRequest()
+        assertEquals("/api/v1/clients/c1/block", block.url.encodedPath)
+        assertEquals("a blank reason is none", "{}", block.body!!.utf8())
+        assertEquals("/api/v1/clients/c1/unblock", server.takeRequest().url.encodedPath)
+        val merge = server.takeRequest()
+        assertEquals("/api/v1/clients/merge", merge.url.encodedPath)
+        assertEquals("""{"from_client_id":"c2","into_client_id":"c1"}""", merge.body!!.utf8())
+    }
+
     private class FakeTokens : AuthTokenProvider {
         @Volatile var token: String? = null
         val unauthorized = mutableListOf<String>()
@@ -506,6 +553,8 @@ class MasterNetworkDataSourceTest {
     }
 
     private companion object {
+        const val CLIENT = """{"id":"c1","display_name":"Олена","phone":null,"visits_count":0,"version":8}"""
+
         const val APPOINTMENT =
             """{"data":{"id":"a1","status":"confirmed","starts_at":"2026-12-08T10:15:00+02:00","ends_at":"2026-12-08T11:15:00+02:00","version":2}}"""
     }

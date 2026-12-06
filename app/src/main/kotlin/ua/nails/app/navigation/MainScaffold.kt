@@ -22,6 +22,7 @@ import androidx.navigation3.runtime.rememberDecoratedNavEntries
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 import ua.nails.core.ui.navigation.LocalNavigator
+import ua.nails.feature.clients.clientsEntries
 import ua.nails.feature.schedule.scheduleEntries
 import ua.nails.feature.settings.settingsEntries
 
@@ -72,6 +73,7 @@ private fun AppNavDisplay(navigation: AppNavigationState, modifier: Modifier = M
     val entryProvider = remember {
         entryProvider<NavKey> {
             scheduleEntries()
+            clientsEntries()
             settingsEntries()
         }
     }

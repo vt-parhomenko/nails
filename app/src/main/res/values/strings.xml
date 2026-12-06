@@ -2,5 +2,6 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
     <!-- Bottom bar (architecture 10.3). -->
     <string name="tab_today">Сьогодні</string>
+    <string name="tab_clients">Клієнти</string>
     <string name="tab_more">Ще</string>
 </resources>

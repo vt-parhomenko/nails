@@ -1,8 +1,8 @@
 # nails-android
 
-Android-застосунок майстра (архітектура: `../docs/architecture.md`, розділи 2.4 і 10, реалізацію 1.4.1 описано в 10.13, розклад і записи 1.4.2 — у 10.14; план: `../docs/implementation-plan.md`, задачі 1.1.S3, 1.1.9, 1.4.1 і 1.4.2).
+Android-застосунок майстра (архітектура: `../docs/architecture.md`, розділи 2.4 і 10, реалізацію 1.4.1 описано в 10.13, розклад і записи 1.4.2 — у 10.14, клієнтів 1.4.3 — у 10.15; план: `../docs/implementation-plan.md`, задачі 1.1.S3, 1.1.9, 1.4.1–1.4.3).
 
-Зараз є: вхід за телефоном і одноразовим кодом; нижня панель «Сьогодні» | «Ще» зі стеком на кожну вкладку; «Сьогодні» — день з робочим часом, записами, перервами, вільним часом (дотик — новий запис) і лінією «Зараз» (минулі записи приглушені), банер «Очікують підтвердження», чипи майстрів для власника студії, свайп між днями, pull-to-refresh; «Тиждень» — сім колонок, дотик відкриває день; «Сьогодні» й «Тиждень» видно без мережі з кешу Room під банером «Офлайн», а кнопки змін неактивні; деталі запису з усіма діями (підтвердити, відхилити, перенести, скасувати, виконано з сумою, не прийшов, нотатка); новий запис і перенесення з пошуком клієнта, послугою й додатковими, вільними вікнами (зірка — їх бачать і клієнти) і будь-яким іншим часом з попередженням; «Записи» з фільтрами й пошуком; «Ще» — обліковий запис, версія, вихід; екран «Оновіть застосунок» на 426. Решта екранів віхи 1.4 додається в задачах 1.4.3–1.4.12 у вже створені модулі.
+Зараз є: вхід за телефоном і одноразовим кодом; нижня панель «Сьогодні» | «Клієнти» | «Ще» зі стеком на кожну вкладку; «Сьогодні» — день з робочим часом, записами, перервами, вільним часом (дотик — новий запис) і лінією «Зараз» (минулі записи приглушені), банер «Очікують підтвердження», чипи майстрів для власника студії, свайп між днями, pull-to-refresh; «Тиждень» — сім колонок, дотик відкриває день; «Сьогодні» й «Тиждень» видно без мережі з кешу Room під банером «Офлайн», а кнопки змін неактивні; деталі запису з усіма діями (підтвердити, відхилити, перенести, скасувати, виконано з сумою, не прийшов, нотатка); новий запис і перенесення з пошуком клієнта, послугою й додатковими, вільними вікнами (зірка — їх бачать і клієнти) і будь-яким іншим часом з попередженням; «Записи» з фільтрами й пошуком; «Клієнти» — пошук («Лєна» знаходить Олену), фільтр «Чорний список», картка з історією записів, нотатками, чорним списком і причиною, «Записати», новий клієнт і зміна даних, «Об'єднати» і «Роз'єднати» (чорний список і склейка — лише власнику); «Ще» — обліковий запис, версія, вихід; екран «Оновіть застосунок» на 426. Решта екранів віхи 1.4 додається в задачах 1.4.4–1.4.12 у вже створені модулі.
 
 ## Вимоги
 
@@ -22,7 +22,7 @@ Android-застосунок майстра (архітектура: `../docs/ar
 | Unit-тести (debug-варіанти + JVM-модулі) | `./gradlew test` |
 | Lint усіх модулів | `./gradlew lint` |
 | Оновити lock-файли після зміни залежностей | `./gradlew resolveAndLockAll :build-logic:convention:resolveAndLockAll --write-locks` |
-| Перевірка дій із записами проти справжнього сервера (поза CI) | `NAILS_LIVE_API=http://localhost:8091/ ./gradlew :core:network:testDebugUnitTest --tests '*LiveServerCheckTest' --rerun` |
+| Перевірка дій із записами й клієнтами проти справжнього сервера (поза CI) | `NAILS_LIVE_API=http://localhost:8091/ ./gradlew :core:network:testDebugUnitTest --tests '*LiveServerCheckTest' --rerun` |
 | Зупинити демон | `./gradlew --stop` |
 
 Пам'ять обмежено в `gradle.properties` (`-Xmx2g`, 2 воркери, Kotlin компілюється в демоні). CI-команда на машині розробки: ≈ 2 хв з нуля (`--rerun-tasks`, завантажені залежності), ≈ 1 хв інкрементально.
@@ -51,7 +51,7 @@ adb shell am start -n ua.example.nails.debug/ua.nails.app.MainActivity --es ua.n
 
 ### Перевірка проти сервера
 
-Staging ще немає (1.1.10). `LiveServerCheckTest` (`:core:network`) проходить усі дії із записами справжнім мережевим шаром проти будь-якого dev-стека з демо-акаунтом: запис з `Idempotency-Key` і його повтор, 409 з альтернативами, поза графіком з підтвердженням, деталі, перенесення, 412 на застарілій версії, нотатка, скасування й заборонені після нього дії, виконано з сумою і її зміна, неявка, а також підтвердження й відхилення онлайн-записів (на час тесту правила запису тенанта перемикаються на ручне підтвердження й повертаються). Без `NAILS_LIVE_API` тест пропускається. Окремий стек сервера, щоб не чіпати робочий: клон `nails-server`, `cd deploy && APP_PORT=8091 DB_FORWARD_PORT=5442 docker compose -p nails-andqa -f compose.yaml -f compose.dev.yaml up -d app`, після роботи — `... down -v`.
+Staging ще немає (1.1.10). `LiveServerCheckTest` (`:core:network`) проходить усі дії із записами справжнім мережевим шаром проти будь-якого dev-стека з демо-акаунтом: запис з `Idempotency-Key` і його повтор, 409 з альтернативами, поза графіком з підтвердженням, деталі, перенесення, 412 на застарілій версії, нотатка, скасування й заборонені після нього дії, виконано з сумою і її зміна, неявка, а також підтвердження й відхилення онлайн-записів (на час тесту правила запису тенанта перемикаються на ручне підтвердження й повертаються). Другий тест — клієнти: пошук «Лєна» → «Олена Демо», створення, зайнятий номер, PATCH і 412, чорний список, який зупиняє запис цього номера через публічний API сторінки запису (422 `contact_master`, після розблокування — 201), склейка й роз'єднання. Без `NAILS_LIVE_API` тести пропускаються. Окремий стек сервера, щоб не чіпати робочий: клон `nails-server`, `cd deploy && APP_PORT=8091 DB_FORWARD_PORT=5442 docker compose -p nails-andqa -f compose.yaml -f compose.dev.yaml up -d app`, після роботи — `... down -v`.
 
 Тестовий акаунт локального сервера (dev-стек `nails-server` готує його сам, README сервера): номер `0501234567`, постійний
 код `000000` — демо-кабінет `demo` з послугами, графіком пн–пт і записами на найближчі робочі дні. Код діє лише в dev
@@ -65,18 +65,18 @@ Staging ще немає (1.1.10). `LiveServerCheckTest` (`:core:network`) про
 |---|---|
 | `build-logic` | Convention-плагіни: `nails.android.application`, `.library`, `.compose`, `.feature`, `.hilt`, `.room`, `nails.jvm.library` |
 | `:app` | `Application`, `MainActivity`, `AppViewModel` (вхід / вкладки / «Оновіть застосунок», ViewModel-и екранів на одну сесію), вкладки й стеки Navigation 3 (`navigation/`), конфігурація з `BuildConfig` |
-| `:core:model` | Чисті Kotlin-моделі (`Appointment`, `Calendar`, `Session`, `Me`, `TenantUi`, `Cached`), нормалізація телефону `UaPhone` |
+| `:core:model` | Чисті Kotlin-моделі (`Appointment`, `Calendar`, `Client`, `Session`, `Me`, `TenantUi`, `Cached`, `Page`), нормалізація телефону `UaPhone` |
 | `:core:network` | Retrofit/OkHttp, `X-App-Version`, Bearer, мапінг `problem+json` → `ApiError` (`Problem.extensions`, каталог `ProblemCode`), `ServerStatus` (сервер відповідає? потрібне оновлення?), `MasterNetworkDataSource` |
-| `:core:database` | Room 3: кеш останніх відповідей `GET /calendar` («Сьогодні», «Тиждень»), схема в `schemas/` |
+| `:core:database` | Room 3: кеш останніх відповідей `GET /calendar` («Сьогодні», «Тиждень») і склейки клієнтів, зроблені на пристрої (для «Роз'єднати»), схема в `schemas/` |
 | `:core:datastore` | `SessionStore`: токен, профіль з `GET /me` і `device_id` у DataStore, зашифровані Tink AEAD з ключем в Android Keystore |
-| `:core:data` | `SessionRepository`, `CalendarRepository` (кеш + мережа), онлайн `AppointmentsRepository` (записи й дії; після змін перечитує кешовані дні), `ServicesRepository`, `ClientsRepository` (пошук), `AvailabilityRepository` (вікна майстра), `RefreshCoordinator`, `ConnectivityMonitor`, очищення кешу акаунта |
+| `:core:data` | `SessionRepository`, `CalendarRepository` (кеш + мережа), онлайн `AppointmentsRepository` (записи й дії; після змін перечитує кешовані дні), `ServicesRepository`, `ClientsRepository` (список, пошук, картка, зміни, чорний список, історія, склейка й журнал склейок пристрою), `AvailabilityRepository` (вікна майстра), `RefreshCoordinator`, `ConnectivityMonitor`, очищення кешу акаунта |
 | `:core:designsystem` | Тема Material 3: кольори, типографіка, форми й відступи токенами (арх. 1.5); `StateMessage`, `ButtonProgress` |
-| `:core:ui` | Спільне для екранів: `UserError` (тексти помилок), `OfflineBanner`, `LocalNetworkStatus`, `LocalTenantUi`, `Navigator` і ключі, які відкривають різні фічі (`AppointmentKey`, `AppointmentFormKey`), `UpdateRequiredScreen`, `UkFormats`, суми й тривалості (`Money.text()`, `durationText`) |
+| `:core:ui` | Спільне для екранів: `UserError` (тексти помилок), `OfflineBanner`, `LocalNetworkStatus`, `LocalTenantUi`, `Navigator` і ключі, які відкривають різні фічі (`AppointmentKey`, `AppointmentFormKey`, `ClientKey`), `UpdateRequiredScreen`, `UkFormats`, суми й тривалості (`Money.text()`, `durationText`), підписи статусів записів |
 | `:core:testing` | Фейки для тестів фіч: `FakeSessionRepository`, `FakeCalendarRepository`, `FakeAppointmentsRepository`, `FakeServicesRepository`, `FakeClientsRepository`, `FakeAvailabilityRepository`, `FakeRefreshCoordinator`, `FakeConnectivityMonitor`, `MainDispatcherRule`, `TestCalendar` |
 | `:feature:auth` | Екран «Вхід» |
 | `:feature:schedule` | «Сьогодні» і день із тижня, «Тиждень», деталі запису з діями, новий запис і перенесення, «Записи» (1.4.2) |
 | `:feature:settings` | Корінь вкладки «Ще»; далі профіль, лендінг, налаштування (1.4.5), «Поділитись» (1.4.10) |
-| `:feature:clients` | Порожній: клієнти (1.4.3) |
+| `:feature:clients` | «Клієнти», картка клієнта, новий клієнт і зміна даних, «Об'єднати» (1.4.3) |
 | `:feature:services`, `:feature:rules` | Порожні: послуги, графік і правила (1.4.4) |
 | `:feature:stats` | Порожній: статистика (1.4.5) |
 | `:feature:agent` | Порожній: голосовий шар (віха 1.6) |
