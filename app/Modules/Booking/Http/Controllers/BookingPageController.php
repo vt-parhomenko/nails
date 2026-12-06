@@ -27,6 +27,9 @@ final class BookingPageController
 
         return view('public.book', [
             'tenantName' => $page->tenant->name,
+            'description' => $page->tenant->city === null || trim($page->tenant->city) === ''
+                ? __('booking_page.description', ['name' => $page->tenant->name])
+                : __('booking_page.description_with_city', ['name' => $page->tenant->name, 'city' => $page->tenant->city]),
             // Акцент майстра з опублікованого лендінгу (арх. 11.7): перевизначає --accent* з resources/css/public.css.
             // Inline-стиль, тож CSP дозволяє його хешем саме цього рядка (задача 1.3.4).
             'accentCss' => $csp->inlineStyle($page->accent->css()),

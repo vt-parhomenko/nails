@@ -71,6 +71,18 @@ it('renders the booking page with the island bootstrap', function () {
         ->assertSee('id="consent-text"', false);
 });
 
+it('describes the page for search engines with the name and the city, escaping them', function () {
+    // Зауваження приймання 1.3.5: без meta description Lighthouse SEO сторінки запису — 91.
+    expect((string) $this->get("/{$this->a['slug']}/book")->assertOk()->getContent())
+        ->toContain('<meta name="description" content="Онлайн-запис до Олена Манікюр: вільні вікна, послуги й ціни. Запис за хвилину без дзвінків.">');
+
+    Seed::db()->table('tenants')->where('id', $this->a['tenant'])->update(['name' => 'Олена "<b>"', 'city' => 'Київ']);
+
+    expect((string) $this->get("/{$this->a['slug']}/book")->assertOk()->getContent())
+        ->toContain('<meta name="description" content="Онлайн-запис до Олена &quot;&lt;b&gt;&quot; (Київ): вільні вікна, послуги й ціни. Запис за хвилину без дзвінків.">')
+        ->not->toContain('<b>');
+});
+
 it('is cacheable on the edge and sets no cookies', function () {
     $response = $this->get("/{$this->a['slug']}/book")->assertOk();
 

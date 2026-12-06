@@ -4,6 +4,7 @@
     нічого персонального й живого тут немає.
 
     @var string $tenantName
+    @var string $description
     @var string $accentCss
     @var string $themeColor
     @var bool $bookable
@@ -18,6 +19,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>{{ __('booking_page.title', ['name' => $tenantName]) }}</title>
+    <meta name="description" content="{{ $description }}">
     <meta name="theme-color" content="{{ $themeColor }}">
     @vite('resources/css/public.css')
     {{-- Акцент майстра з опублікованого лендінгу (задача 1.3.1): значення збирає сервер, лише #rrggbb. --}}
