@@ -7,8 +7,10 @@ import java.security.ProviderException
 import java.time.ZoneId
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
 import ua.nails.core.datastore.SessionStore
 import ua.nails.core.datastore.StoredSession
 import ua.nails.core.datastore.StoredStaff
@@ -21,6 +23,7 @@ import ua.nails.core.model.TenantUi
 import ua.nails.core.model.UaPhone
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
+import ua.nails.core.network.IssuedToken
 import ua.nails.core.network.MasterNetworkDataSource
 
 interface SessionRepository {
@@ -71,6 +74,13 @@ internal class DefaultSessionRepository @Inject constructor(
             is ApiResult.Failure -> return result
             is ApiResult.Success -> result.value
         }
+        // Saving the token switches the app to the tabs, which clears the sign-in screen's ViewModel and cancels
+        // its coroutine (seen on a device: GET /me was cancelled, "Ще" showed "Майстер · Мій кабінет" until a
+        // restart). The rest of the sign-in must not depend on the screen that started it.
+        return withContext(NonCancellable) { finishLogin(issued) }
+    }
+
+    private suspend fun finishLogin(issued: IssuedToken): ApiResult<Session> {
         // Whatever was cached belongs to the previous account.
         accountData.clear()
         val pending = StoredSession(token = issued.token, expiresAt = issued.expiresAt?.toString())

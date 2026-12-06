@@ -5,10 +5,12 @@ import java.io.IOException
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -70,6 +72,24 @@ class DefaultSessionRepositoryTest {
             store.state.value,
         )
         assertEquals("the previous account's cache is wiped", 1, cleaner.clears)
+    }
+
+    @Test
+    fun signInFinishesAfterTheCallerIsCancelledOnceTheTokenIsSaved() = runTest {
+        // On a device: saving the token switches the app to the tabs and clears the sign-in screen's ViewModel,
+        // which cancelled GET /me, so the profile (role, tenant, masters) stayed empty until a restart.
+        val profile = CompletableDeferred<Unit>()
+        network.meGate = profile
+        val login = launch { repository.login("0671234567", "123456") }
+        store.state.first { it != null }
+
+        login.cancel()
+        profile.complete(Unit)
+        login.join()
+
+        assertEquals(1, network.meCalls)
+        assertEquals("Студія", store.state.value?.tenantName)
+        assertEquals("owner", store.state.value?.role)
     }
 
     @Test
@@ -196,9 +216,14 @@ class DefaultSessionRepositoryTest {
 
         override suspend fun logout(): ApiResult<Unit> = logoutResult.also { logoutCalls++ }
 
-        override suspend fun me(): ApiResult<Me> = meResult.also {
+        /** When set, GET /me answers only after it completes. */
+        var meGate: CompletableDeferred<Unit>? = null
+
+        override suspend fun me(): ApiResult<Me> {
             meCalls++
             tokenSeenByMe = store.state.value?.token
+            meGate?.await()
+            return meResult
         }
 
         override suspend fun appointments(from: LocalDate, to: LocalDate): ApiResult<List<Appointment>> =
