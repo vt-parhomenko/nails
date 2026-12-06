@@ -48,6 +48,8 @@
   Рядок `tenants` у тесті тримайте `FOR NO KEY UPDATE`: `FOR UPDATE` блокує перевірки FK (`FOR KEY SHARE`) у будь-якій вставці тенанта.
 - Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена. SQL у журнал іде лише з плейсхолдерами
   (`mask_bindings_in_exception_messages`, `QueryException` у `SecretRedactor`), PostgreSQL не пише значень параметрів.
+  Журнал доступу Caddy пише URI разом із query: параметри з ПД чи секретами (`q`, `cursor`, `authorization`) замінює фільтр
+  у `deploy/Caddyfile`; новий такий параметр (чи ПД у шляху) — туди ж і в `tests/Unit/Security/AccessLogTest.php`.
 - Послуги змінюються лише через Actions модуля Catalog (журнал, `calendar_version++`, подія `ServicesChanged` → purge), не через
   модель `Service`. Ціна й тривалість послуги в конкретного майстра — `ServiceDirectory::forStaff()` (перевизначення `staff_services`,
   `null` — не виконує), а не `find()`; `staff_services` зберігає лише відмінності від типового (арх. 4.3, 7.16).

@@ -6,6 +6,7 @@ use App\Platform\Realtime\MercureHub;
 use Illuminate\Filesystem\Filesystem;
 use RuntimeException;
 use Symfony\Component\Process\Process;
+use Tests\Support\FrankenPhp;
 
 /**
  * Справжній хаб Mercure для тестів ізоляції (арх. 5.7 п. 8, задача 1.2.11): той самий бінарник FrankenPHP 1.14.1
@@ -32,8 +33,8 @@ final class MercureTestHub
             return self::$instance;
         }
 
-        $binary = self::binary();
-        $port = self::freePort();
+        $binary = FrankenPhp::binary();
+        $port = FrankenPhp::freePort();
         $directory = sys_get_temp_dir().'/mercure-test-hub-'.getmypid();
         @mkdir($directory, 0700, true);
 
@@ -127,26 +128,6 @@ final class MercureTestHub
         }
 
         throw new RuntimeException("Mercure test hub did not start:\n".$this->errorOutput());
-    }
-
-    private static function binary(): string
-    {
-        foreach (['/usr/local/bin/frankenphp', '/usr/bin/frankenphp'] as $path) {
-            if (is_executable($path)) {
-                return $path;
-            }
-        }
-
-        throw new RuntimeException('FrankenPHP binary not found: the Mercure isolation test runs in the dev or ci image.');
-    }
-
-    private static function freePort(): int
-    {
-        $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $error) ?: throw new RuntimeException($error);
-        $name = (string) stream_socket_get_name($server, false);
-        fclose($server);
-
-        return (int) substr($name, (int) strrpos($name, ':') + 1);
     }
 
     /**

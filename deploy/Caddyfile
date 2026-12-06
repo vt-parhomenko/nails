@@ -57,12 +57,20 @@
 	log {
 		level {$CADDY_SERVER_LOG_LEVEL}
 
-		# Mercure може передавати токен у query-параметрі authorization.
+		# Журнал доступу пише URI разом із query, тож параметри з ПД і секретами замінюються (загальний критерій 7
+		# плану, арх. 14.5; тест tests/Unit/Security/AccessLogTest.php):
+		# - authorization — токен Mercure у query;
+		# - q — пошук клієнтів (GET /api/v1/clients?q=…): телефон чи ім'я;
+		# - cursor — курсор сторінки: base64 з ключами сортування останнього рядка, у списку клієнтів — ім'я.
+		# Новий query-параметр з ПД додається сюди й у тест. Поле request>uri приймає лише один фільтр: маскування
+		# шляху (код /b/{code}, задача 1.3.3) — уже через multi_regexp разом із цими параметрами.
 		format filter {
 			wrap {$CADDY_SERVER_LOGGER}
 			fields {
 				request>uri query {
 					replace authorization REDACTED
+					replace q REDACTED
+					replace cursor REDACTED
 				}
 			}
 		}
