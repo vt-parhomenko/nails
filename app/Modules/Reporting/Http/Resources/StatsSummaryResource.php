@@ -54,10 +54,12 @@ final class StatsSummaryResource extends JsonResource
             /** Скасовані записи періоду: хто скасував. */
             'cancellations' => [
                 'total' => $stats->count(AppointmentStatus::Cancelled),
+                // (int): Scramble виводить з лічильника `$count = 0` у циклі константу 0 (`const: 0` у openapi.json) і
+                // ігнорує @var int як «надлишковий»; приведення дає просто ціле.
                 /** Клієнт: сторінка запису, Mini App, клієнтський агент. */
-                'by_client' => $summary->cancelledBy(StatsSummary::CLIENT_ACTORS),
+                'by_client' => (int) $summary->cancelledBy(StatsSummary::CLIENT_ACTORS),
                 /** Майстер: застосунок, адмінка, голосовий агент. */
-                'by_staff' => $summary->cancelledBy(StatsSummary::STAFF_ACTORS),
+                'by_staff' => (int) $summary->cancelledBy(StatsSummary::STAFF_ACTORS),
                 /** Система, оператор або невідомо хто. */
                 'by_other' => $summary->cancelledByOthers(),
                 /** Докладно за актором журналу (`staff`, `master_agent`, `client_web`, …), без нулів. */

@@ -101,7 +101,8 @@ docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
 `POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `GET staff`, `PATCH staff/{id}` (майстри студії:
 ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
-на <http://localhost:8080/docs/api>. Після будь-якої зміни маршрутів, запитів чи ресурсів:
+на <http://localhost:8080/docs/api>. Справжні відповіді кожного маршруту звіряє з ним `tests/Feature/Api/OpenApiConformanceTest.php`
+(типи полів, обов'язкові й зайві ключі, розширення problem, задокументовані статуси). Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
 ```sh
 dc run --rm --no-deps app php artisan scramble:export   # потрібна мігрована dev-БД: Scramble читає схему моделей

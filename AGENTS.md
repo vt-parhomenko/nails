@@ -36,7 +36,9 @@
   під `FOR UPDATE` і кидає `Platform\Support\VersionConflict` → 412). Створення даних з арх. 7.8 — з `idempotent:{scope}`,
   ліміти — `throttle:<ім'я>` з `Platform\Http\RateLimits`; ці правила маршрутів перевіряє `RouteConventionsTest`.
 - Після зміни маршрутів, запитів чи ресурсів API — `php artisan scramble:export` (на мігрованій БД) і коміт `openapi/openapi.json`:
-  CI-джоб `openapi` падає на розбіжності. Класи Scramble (dev-залежність) у рантайм-коді — лише в `Platform\Http\OpenApi` і атрибутах
+  CI-джоб `openapi` падає на розбіжності. Справжні відповіді матриці `IsolationProbes` звіряє з контрактом `OpenApiConformanceTest`:
+  хибно виведений Scramble тип виправляйте в ресурсі (`(int)` для лічильника з `$count = 0` — `@var int` Scramble ігнорує), новий ключ
+  розширення problem — у `ProblemSchema::extensions()`, `ValidationException` з допоміжного методу — `@throws` у контролері. Класи Scramble (dev-залежність) у рантайм-коді — лише в `Platform\Http\OpenApi` і атрибутах
   `#[Group]`; у `config/scramble.php` — лише як рядки `::class`.
 - Публічні API-маршрути — `no.store` (Cache-Control: no-store на будь-якій відповіді, найзовнішній) і `tenant.slug` (транзакція на весь запит, відповідь ≥ 400 відкочує все, зокрема ключ
   ідемпотентності); створення даних за запитом клієнта — з `idempotent:{scope}`. Advisory-lock запису, розкладу й правил — лише через

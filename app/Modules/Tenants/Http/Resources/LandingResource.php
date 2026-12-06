@@ -58,7 +58,11 @@ final class LandingResource extends JsonResource
                 'name' => $s['service']->name,
                 'visible' => $s['visible'],
             ])->values()->all(),
-            /** Видимість блоків. */
+            /**
+             * Видимість блоків: ключ блоку → чи показувати.
+             *
+             * @var array<string, bool>
+             */
             'blocks' => collect(LandingBlock::cases())->mapWithKeys(fn (LandingBlock $block): array => [$block->value => $draft->shows($block)])->all(),
             'indexable' => $draft->indexable,
             /** Коли лендінг публікували востаннє; `null` — ще ні (сторінка показує типовий вигляд і не індексується). */

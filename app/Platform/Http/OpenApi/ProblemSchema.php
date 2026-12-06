@@ -11,6 +11,7 @@ use Dedoc\Scramble\Support\Generator\Types\ArrayType;
 use Dedoc\Scramble\Support\Generator\Types\IntegerType;
 use Dedoc\Scramble\Support\Generator\Types\ObjectType;
 use Dedoc\Scramble\Support\Generator\Types\StringType;
+use Dedoc\Scramble\Support\Generator\Types\Type;
 
 /**
  * Схема application/problem+json для openapi.json (арх. 7.1, 7.11) — та сама форма, що віддає ProblemDetails.
@@ -34,10 +35,58 @@ final class ProblemSchema
             ->addProperty('detail', (new StringType)->setDescription('Локалізоване пояснення конкретного випадку, якщо є.'))
             ->addProperty('errors', (new ObjectType)
                 ->setDescription('Помилки по полях запиту: поле → повідомлення.')
-                ->additionalProperties((new ArrayType)->setItems(new StringType)))
-            ->setRequired(['type', 'title', 'status', 'code']);
+                ->additionalProperties((new ArrayType)->setItems(new StringType)));
+
+        foreach (self::extensions() as $name => $type) {
+            $schema->addProperty($name, $type);
+        }
+
+        $schema->setRequired(['type', 'title', 'status', 'code']);
 
         return $components->addSchema(self::NAME, Schema::fromType($schema));
+    }
+
+    /**
+     * Розширення (RFC 9457, extension members) окремих кодів — поля `extensions` підкласів ApiProblem. Відповіді з одним
+     * статусом зливаються в одну (MergeProblemResponses), тож розширення описано в спільній схемі з переліком кодів, що
+     * їх віддають. Новий ключ розширення — сюди (OpenApiConformanceTest звіряє справжні відповіді з контрактом).
+     *
+     * @return array<string, Type>
+     */
+    public static function extensions(): array
+    {
+        $alternative = (new ObjectType)
+            ->addProperty('start', (new StringType)->format('date-time'))
+            ->addProperty('end', (new StringType)->format('date-time'))
+            ->addProperty('staff_id', (new StringType)->format('uuid'))
+            ->setRequired(['start', 'end', 'staff_id']);
+        $link = fn (string ...$fields): ObjectType => tap(new ObjectType, function (ObjectType $object) use ($fields): void {
+            foreach ($fields as $field) {
+                $object->addProperty($field, new StringType);
+            }
+            $object->setRequired($fields);
+        });
+
+        return [
+            'alternatives' => (new ArrayType)->setItems($alternative)->setDescription(
+                'Лише `slot_taken` і `slot_not_offered`: до трьох найближчих вікон, які можна запропонувати (у зсуві часового поясу тенанта); порожній список — поблизу вікон немає.',
+            ),
+            'appointment_status' => (new StringType)->enum(['pending', 'confirmed', 'completed', 'cancelled', 'declined', 'no_show'])->setDescription(
+                'Лише `invalid_status_transition`: поточний статус запису (поле `status` зайняте HTTP-статусом) — перечитайте запис.',
+            ),
+            'combos' => (new ArrayType)->setItems($link('id', 'name'))->setDescription(
+                'Лише `service_in_use`: комбо, до яких входить послуга; спершу приберіть її з їхнього складу.',
+            ),
+            'contacts' => (new ObjectType)
+                ->addProperty('phone', (new StringType)->nullable(true))
+                ->addProperty('instagram', $link('username', 'url')->nullable(true))
+                ->addProperty('viber', $link('url')->nullable(true))
+                ->setRequired(['phone', 'instagram', 'viber'])
+                ->setDescription('Лише `contact_master`: публічні контакти майстра (незаповнене — `null`).'),
+            'min_app_version' => (new IntegerType)->setDescription(
+                'Лише `app_update_required`: найменший `versionCode` застосунку, з яким працює API.',
+            ),
+        ];
     }
 
     /**

@@ -3261,7 +3261,7 @@
         "/v1/client-merges/{merge}/revert": {
             "post": {
                 "operationId": "v1.client-merges.revert",
-                "description": "\u041f\u043e\u0432\u0435\u0440\u0442\u0430\u0454 \u0441\u0442\u0430\u043d \u0434\u043e \u0441\u043a\u043b\u0435\u0439\u043a\u0438: \u0437\u0430\u043f\u0438\u0441\u0438, \u0437\u0433\u043e\u0434\u0438 \u0439 \u0440\u043e\u0437\u043c\u043e\u0432\u043d\u0456 \u043d\u0430\u0437\u0432\u0438, \u0449\u043e \u043f\u0435\u0440\u0435\u0439\u0448\u043b\u0438, \u2014 \u043d\u0430\u0437\u0430\u0434 \u0434\u043e `from`, \u043f\u043e\u043b\u044f `into` \u2014 \u044f\u043a \u0431\u0443\u043b\u0438\n(\u044f\u043a\u0449\u043e \u0457\u0445 \u0432\u0456\u0434\u0442\u043e\u0434\u0456 \u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u0432\u0430\u043b\u0438). \u0421\u0442\u0432\u043e\u0440\u0435\u043d\u0435 \u043f\u0456\u0441\u043b\u044f \u0441\u043a\u043b\u0435\u0439\u043a\u0438 \u043b\u0438\u0448\u0430\u0454\u0442\u044c\u0441\u044f \u0432 `into`. \u041b\u0438\u0448\u0435 \u0432\u043b\u0430\u0441\u043d\u0438\u043a.",
+                "description": "\u041f\u043e\u0432\u0435\u0440\u0442\u0430\u0454 \u0441\u0442\u0430\u043d \u0434\u043e \u0441\u043a\u043b\u0435\u0439\u043a\u0438: \u0437\u0430\u043f\u0438\u0441\u0438, \u0437\u0433\u043e\u0434\u0438 \u0439 \u0440\u043e\u0437\u043c\u043e\u0432\u043d\u0456 \u043d\u0430\u0437\u0432\u0438, \u0449\u043e \u043f\u0435\u0440\u0435\u0439\u0448\u043b\u0438, \u2014 \u043d\u0430\u0437\u0430\u0434 \u0434\u043e `from`, \u043f\u043e\u043b\u044f `into` \u2014 \u044f\u043a \u0431\u0443\u043b\u0438\n(\u044f\u043a\u0449\u043e \u0457\u0445 \u0432\u0456\u0434\u0442\u043e\u0434\u0456 \u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u0432\u0430\u043b\u0438). \u0421\u0442\u0432\u043e\u0440\u0435\u043d\u0435 \u043f\u0456\u0441\u043b\u044f \u0441\u043a\u043b\u0435\u0439\u043a\u0438 \u043b\u0438\u0448\u0430\u0454\u0442\u044c\u0441\u044f \u0432 `into`. \u041f\u043e\u0432\u0442\u043e\u0440\u043d\u0435 \u0440\u043e\u0437'\u0454\u0434\u043d\u0430\u043d\u043d\u044f \u0447\u0438 \u0441\u043a\u043b\u0435\u0439\u043a\u0430, \u044f\u043a\u0443 \u0432\u0436\u0435\n\u043d\u0435 \u043f\u043e\u0432\u0435\u0440\u043d\u0443\u0442\u0438 (\u043a\u043b\u0456\u0454\u043d\u0442\u0430 \u0432\u0456\u0434\u0442\u043e\u0434\u0456 \u0437\u043c\u0456\u043d\u0438\u043b\u0438), \u2014 422 \u0437 \u043f\u043e\u043c\u0438\u043b\u043a\u043e\u044e \u043f\u043e\u043b\u044f `merge`. \u041b\u0438\u0448\u0435 \u0432\u043b\u0430\u0441\u043d\u0438\u043a.",
                 "summary": "\u0420\u043e\u0437'\u0454\u0434\u043d\u0430\u0442\u0438 \u043a\u043b\u0456\u0454\u043d\u0442\u0456\u0432",
                 "tags": [
                     "Clients"
@@ -3308,6 +3308,9 @@
                     },
                     "404": {
                         "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -7792,7 +7795,40 @@
                     "services": {
                         "type": "array",
                         "description": "\u0410\u043a\u0442\u0438\u0432\u043d\u0456 \u043f\u043e\u0437\u0438\u0446\u0456\u0457 \u043a\u0430\u0442\u0435\u0433\u043e\u0440\u0456\u0457 \u0437\u0430 \u043f\u043e\u0440\u044f\u0434\u043a\u043e\u043c.",
-                        "items": {}
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string",
+                                    "description": "\u041f\u0435\u0440\u0435\u0434\u0430\u0454\u0442\u044c\u0441\u044f \u0432 `catalog_service_id` \u043f\u0456\u0434 \u0447\u0430\u0441 \u0441\u0442\u0432\u043e\u0440\u0435\u043d\u043d\u044f \u043f\u043e\u0441\u043b\u0443\u0433\u0438."
+                                },
+                                "code": {
+                                    "type": "string",
+                                    "description": "\u041d\u0435\u0437\u043c\u0456\u043d\u043d\u0438\u0439 \u043a\u043e\u0434 \u043f\u043e\u0437\u0438\u0446\u0456\u0457."
+                                },
+                                "name": {
+                                    "type": "string"
+                                },
+                                "default_kind": {
+                                    "description": "\u0422\u0438\u043f-\u043f\u0456\u0434\u043a\u0430\u0437\u043a\u0430 \u0434\u043b\u044f \u0444\u043e\u0440\u043c\u0438: `main` \u0430\u0431\u043e `addon`.",
+                                    "$ref": "#/components/schemas/ServiceKind"
+                                },
+                                "synonyms": {
+                                    "type": "array",
+                                    "description": "\u0420\u043e\u0437\u043c\u043e\u0432\u043d\u0456 \u0444\u043e\u0440\u043c\u0438 \u0434\u043b\u044f \u043f\u043e\u0448\u0443\u043a\u0443 \u0432 \u0434\u043e\u0432\u0456\u0434\u043d\u0438\u043a\u0443, \u0443 \u043d\u0438\u0436\u043d\u044c\u043e\u043c\u0443 \u0440\u0435\u0433\u0456\u0441\u0442\u0440\u0456.",
+                                    "items": {
+                                        "type": "string"
+                                    }
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "code",
+                                "name",
+                                "default_kind",
+                                "synonyms"
+                            ]
+                        }
                     }
                 },
                 "required": [
@@ -9004,9 +9040,9 @@
                     },
                     "blocks": {
                         "type": "object",
-                        "description": "\u0412\u0438\u0434\u0438\u043c\u0456\u0441\u0442\u044c \u0431\u043b\u043e\u043a\u0456\u0432.",
+                        "description": "\u0412\u0438\u0434\u0438\u043c\u0456\u0441\u0442\u044c \u0431\u043b\u043e\u043a\u0456\u0432: \u043a\u043b\u044e\u0447 \u0431\u043b\u043e\u043a\u0443 \u2192 \u0447\u0438 \u043f\u043e\u043a\u0430\u0437\u0443\u0432\u0430\u0442\u0438.",
                         "additionalProperties": {
-                            "type": "string"
+                            "type": "boolean"
                         }
                     },
                     "indexable": {
@@ -9516,6 +9552,116 @@
                                 "type": "string"
                             }
                         }
+                    },
+                    "alternatives": {
+                        "type": "array",
+                        "description": "\u041b\u0438\u0448\u0435 `slot_taken` \u0456 `slot_not_offered`: \u0434\u043e \u0442\u0440\u044c\u043e\u0445 \u043d\u0430\u0439\u0431\u043b\u0438\u0436\u0447\u0438\u0445 \u0432\u0456\u043a\u043e\u043d, \u044f\u043a\u0456 \u043c\u043e\u0436\u043d\u0430 \u0437\u0430\u043f\u0440\u043e\u043f\u043e\u043d\u0443\u0432\u0430\u0442\u0438 (\u0443 \u0437\u0441\u0443\u0432\u0456 \u0447\u0430\u0441\u043e\u0432\u043e\u0433\u043e \u043f\u043e\u044f\u0441\u0443 \u0442\u0435\u043d\u0430\u043d\u0442\u0430); \u043f\u043e\u0440\u043e\u0436\u043d\u0456\u0439 \u0441\u043f\u0438\u0441\u043e\u043a \u2014 \u043f\u043e\u0431\u043b\u0438\u0437\u0443 \u0432\u0456\u043a\u043e\u043d \u043d\u0435\u043c\u0430\u0454.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "start": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                "end": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                },
+                                "staff_id": {
+                                    "type": "string",
+                                    "format": "uuid"
+                                }
+                            },
+                            "required": [
+                                "start",
+                                "end",
+                                "staff_id"
+                            ]
+                        }
+                    },
+                    "appointment_status": {
+                        "type": "string",
+                        "description": "\u041b\u0438\u0448\u0435 `invalid_status_transition`: \u043f\u043e\u0442\u043e\u0447\u043d\u0438\u0439 \u0441\u0442\u0430\u0442\u0443\u0441 \u0437\u0430\u043f\u0438\u0441\u0443 (\u043f\u043e\u043b\u0435 `status` \u0437\u0430\u0439\u043d\u044f\u0442\u0435 HTTP-\u0441\u0442\u0430\u0442\u0443\u0441\u043e\u043c) \u2014 \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0437\u0430\u043f\u0438\u0441.",
+                        "enum": [
+                            "pending",
+                            "confirmed",
+                            "completed",
+                            "cancelled",
+                            "declined",
+                            "no_show"
+                        ]
+                    },
+                    "combos": {
+                        "type": "array",
+                        "description": "\u041b\u0438\u0448\u0435 `service_in_use`: \u043a\u043e\u043c\u0431\u043e, \u0434\u043e \u044f\u043a\u0438\u0445 \u0432\u0445\u043e\u0434\u0438\u0442\u044c \u043f\u043e\u0441\u043b\u0443\u0433\u0430; \u0441\u043f\u0435\u0440\u0448\u0443 \u043f\u0440\u0438\u0431\u0435\u0440\u0456\u0442\u044c \u0457\u0457 \u0437 \u0457\u0445\u043d\u044c\u043e\u0433\u043e \u0441\u043a\u043b\u0430\u0434\u0443.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "name": {
+                                    "type": "string"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "name"
+                            ]
+                        }
+                    },
+                    "contacts": {
+                        "type": "object",
+                        "description": "\u041b\u0438\u0448\u0435 `contact_master`: \u043f\u0443\u0431\u043b\u0456\u0447\u043d\u0456 \u043a\u043e\u043d\u0442\u0430\u043a\u0442\u0438 \u043c\u0430\u0439\u0441\u0442\u0440\u0430 (\u043d\u0435\u0437\u0430\u043f\u043e\u0432\u043d\u0435\u043d\u0435 \u2014 `null`).",
+                        "properties": {
+                            "phone": {
+                                "type": [
+                                    "string",
+                                    "null"
+                                ]
+                            },
+                            "instagram": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "username": {
+                                        "type": "string"
+                                    },
+                                    "url": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "username",
+                                    "url"
+                                ]
+                            },
+                            "viber": {
+                                "type": [
+                                    "object",
+                                    "null"
+                                ],
+                                "properties": {
+                                    "url": {
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "url"
+                                ]
+                            }
+                        },
+                        "required": [
+                            "phone",
+                            "instagram",
+                            "viber"
+                        ]
+                    },
+                    "min_app_version": {
+                        "type": "integer",
+                        "description": "\u041b\u0438\u0448\u0435 `app_update_required`: \u043d\u0430\u0439\u043c\u0435\u043d\u0448\u0438\u0439 `versionCode` \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443, \u0437 \u044f\u043a\u0438\u043c \u043f\u0440\u0430\u0446\u044e\u0454 API."
                     }
                 },
                 "required": [
@@ -10386,13 +10532,11 @@
                             },
                             "by_client": {
                                 "type": "integer",
-                                "description": "\u041a\u043b\u0456\u0454\u043d\u0442: \u0441\u0442\u043e\u0440\u0456\u043d\u043a\u0430 \u0437\u0430\u043f\u0438\u0441\u0443, Mini App, \u043a\u043b\u0456\u0454\u043d\u0442\u0441\u044c\u043a\u0438\u0439 \u0430\u0433\u0435\u043d\u0442.",
-                                "const": 0
+                                "description": "\u041a\u043b\u0456\u0454\u043d\u0442: \u0441\u0442\u043e\u0440\u0456\u043d\u043a\u0430 \u0437\u0430\u043f\u0438\u0441\u0443, Mini App, \u043a\u043b\u0456\u0454\u043d\u0442\u0441\u044c\u043a\u0438\u0439 \u0430\u0433\u0435\u043d\u0442."
                             },
                             "by_staff": {
                                 "type": "integer",
-                                "description": "\u041c\u0430\u0439\u0441\u0442\u0435\u0440: \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a, \u0430\u0434\u043c\u0456\u043d\u043a\u0430, \u0433\u043e\u043b\u043e\u0441\u043e\u0432\u0438\u0439 \u0430\u0433\u0435\u043d\u0442.",
-                                "const": 0
+                                "description": "\u041c\u0430\u0439\u0441\u0442\u0435\u0440: \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a, \u0430\u0434\u043c\u0456\u043d\u043a\u0430, \u0433\u043e\u043b\u043e\u0441\u043e\u0432\u0438\u0439 \u0430\u0433\u0435\u043d\u0442."
                             },
                             "by_other": {
                                 "type": "integer",

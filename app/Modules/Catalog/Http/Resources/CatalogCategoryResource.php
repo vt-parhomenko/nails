@@ -30,7 +30,7 @@ final class CatalogCategoryResource extends JsonResource
             'code' => $this->category->code,
             'name' => $this->category->name,
             /** Активні позиції категорії за порядком. */
-            'services' => array_map(static fn (CatalogServiceView $service): array => [
+            'services' => collect($this->category->services)->map(static fn (CatalogServiceView $service): array => [
                 /** Передається в `catalog_service_id` під час створення послуги. */
                 'id' => $service->id,
                 /** Незмінний код позиції. */
@@ -40,7 +40,7 @@ final class CatalogCategoryResource extends JsonResource
                 'default_kind' => $service->defaultKind,
                 /** Розмовні форми для пошуку в довіднику, у нижньому регістрі. */
                 'synonyms' => $service->synonyms,
-            ], $this->category->services),
+            ])->values()->all(),
         ];
     }
 }

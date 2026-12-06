@@ -1,16 +1,13 @@
 <?php
 
-use App\Modules\Identity\Support\LoginCodes;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
-use Illuminate\Support\Str;
-use Illuminate\Testing\TestResponse;
 use Tests\Support\Isolation\IsolationCheck;
 use Tests\Support\Isolation\IsolationProbe;
 use Tests\Support\Isolation\IsolationProbes;
+use Tests\Support\Isolation\IsolationRequests;
 use Tests\Support\Isolation\TenantFixture;
 use Tests\Support\Isolation\TenantTables;
-use Tests\TestCase;
 
 /*
  * Арх. 5.7, п. 3 через API (задача 1.2.8): тенант A не бачить, не змінює й не видаляє дані B через жоден маршрут
@@ -30,28 +27,6 @@ function isolationRouteSignatures(RoutingRoute $route): array
     $uri = preg_replace('/\{[^}]+\}/', '{}', $route->uri()) ?? $route->uri();
 
     return array_values(array_map(fn (string $method): string => "{$method} {$uri}", array_diff($route->methods(), ['HEAD'])));
-}
-
-function sendIsolationProbe(TestCase $test, IsolationProbe $probe, TenantFixture $self): TestResponse
-{
-    app('auth')->forgetGuards();
-    $test->flushHeaders();
-
-    $headers = array_map(fn (string $value): string => $value === '{uuid}' ? (string) Str::uuid() : $value, $probe->headers);
-    $body = array_map(
-        fn (mixed $value): mixed => $value === '{login_code}' ? app(LoginCodes::class)->issue($self->owner['phone']) : $value,
-        $probe->body,
-    );
-    $token = match ($probe->actor) {
-        IsolationProbe::OWNER => $self->ownerToken,
-        IsolationProbe::MASTER => $self->masterToken,
-        IsolationProbe::LOGOUT => $self->logoutToken,
-        default => null,
-    };
-
-    $request = $token === null ? $test->withHeaders($headers) : $test->withToken($token)->withHeaders($headers);
-
-    return $probe->html ? $request->get($probe->uri) : $request->json($probe->method, $probe->uri, $body);
 }
 
 beforeEach(function () {
@@ -85,7 +60,7 @@ it('gives tenant A no data of tenant B through any route', function () {
     $bodies = '';
 
     foreach (IsolationProbes::between($this->a, $this->b) as $probe) {
-        $response = sendIsolationProbe($this, $probe, $this->a);
+        $response = IsolationRequests::send($this, $probe, $this->a);
         array_push($problems, ...IsolationCheck::problems($probe, $response->getStatusCode(), (string) $response->getContent(), $markers));
         $bodies .= $response->getContent()."\n";
     }
