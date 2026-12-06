@@ -8,7 +8,7 @@ import { bookViaApi, openBooking, pickFirstSlot } from './helpers';
 /*
  * Базова доступність публічних сторінок (задача 1.3.5, арх. 11.2): axe-core за правилами WCAG 2.1 A і AA — мітки полів,
  * доступні назви кнопок і посилань, контраст тексту, ролі й атрибути ARIA — на лендінгу, кроках «Вибір» і «Контакти»
- * (зокрема з помилками полів) і на сторінці керування записом; видимий фокус з клавіатури.
+ * (зокрема з помилками полів), на сторінці керування записом і на сторінках помилок; видимий фокус з клавіатури.
  */
 
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];
@@ -72,6 +72,18 @@ test('the manage page and its reschedule step have no WCAG A/AA violations', asy
 
     await page.getByRole('button', { name: ukManage.reschedule }).click();
     await expect(page.locator('section[aria-labelledby="calendar-heading"]').getByText(uk.calendar.loading)).toHaveCount(0);
+    await expectNoViolations(page);
+});
+
+test('the error pages are in Ukrainian and have no WCAG A/AA violations', async ({ page }) => {
+    // Тексти — resources/lang/uk/errors.php; стандартна англійська сторінка Laravel тут була б помилкою.
+    expect((await page.goto('/no-such-master-e2e'))?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'Сторінку не знайдено' })).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'uk');
+    await expectNoViolations(page);
+
+    expect((await page.goto('/b/AAAAAAAAAAAA'))?.status()).toBe(404);
+    await expect(page.getByRole('heading', { name: 'Посилання на запис недійсне' })).toBeVisible();
     await expectNoViolations(page);
 });
 

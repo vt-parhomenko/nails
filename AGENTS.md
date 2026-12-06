@@ -108,6 +108,8 @@
   підписника — `Identity\Actions\IssueRealtimeToken` за `Member::staffScope()`. Директиви хаба — `MercureHub::directives()` (Octane бере їх
   з `octane.mercure`); `MercureIsolationTest` запускає справжній хаб з бінарника FrankenPHP, тож Pest — лише в контейнері.
 - Публічні сторінки — `routes/public.php` (група `public`: без сесії, cookies і CSRF; HTML кешується на edge, тож нічого персонального).
+  Сторінки помилок — `resources/views/errors` (українською, `resources/lang/uk/errors.php`); кожна стандартна сторінка Laravel має пару
+  (`ErrorPagesTest`).
   Дані іншого модуля для сторінки — через контракти (`BookingPageQuery`). Bootstrap-JSON острівця і `resources/js/booking/bootstrap.ts`
   змінюються разом.
 - Лендінг і портфоліо (арх. 7.23) змінюються лише через Actions модуля Tenants (`UpdateLandingDraft`, `PublishLanding`,

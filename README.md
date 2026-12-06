@@ -326,7 +326,9 @@ E2E_BASE_URL=https://<staging> npx playwright test               # staging (по
 того самого origin, Turnstile — з `challenges.cloudflare.com`, inline-код (стиль акценту, скрипт лайтбоксу) — лише
 хешем того рядка, який контролер передав через `ContentSecurityPolicy::inlineStyle()`/`inlineScript()`,
 `frame-ancestors 'none'`. Новий inline-фрагмент без цього браузер заблокує — Playwright `tests/e2e/security.spec.ts`
-ловить будь-яке порушення CSP. З dev-сервером Vite (`--profile frontend`) політика не ставиться. `GET /robots.txt` —
+ловить будь-яке порушення CSP. З dev-сервером Vite (`--profile frontend`) політика не ставиться. Сторінки помилок (невідомий slug,
+призупинений тенант, недійсне посилання `/b/{code}`, 429, 500) — українською з `resources/views/errors` і `resources/lang/uk/errors.php`
+(не стандартні англійські Laravel; тест `ErrorPagesTest`). `GET /robots.txt` —
 `Disallow: /api/` і карта сайту на домені `PUBLIC_BASE_URL`. Що налаштувати в Cloudflare, коли буде домен, — арх. 14.1.
 
 ## Керування записом за посиланням
