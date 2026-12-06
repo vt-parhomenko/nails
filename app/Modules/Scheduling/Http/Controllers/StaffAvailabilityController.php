@@ -2,6 +2,7 @@
 
 namespace App\Modules\Scheduling\Http\Controllers;
 
+use App\Modules\Booking\Contracts\StaffAppointments;
 use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Scheduling\Availability\AvailabilityCache;
 use App\Modules\Scheduling\Contracts\BookingTargets;
@@ -31,7 +32,8 @@ final class StaffAvailabilityController
      * Для створення чи перенесення запису майстром: кожна дата періоду `from`–`to` (до 42 днів) з усіма вікнами, у які
      * вміщується вибір (послуга чи комбо + додаткові) з буферами. Мінімальний час до запису, горизонт і ущільнення на
      * майстра не діють; `recommended` позначає вікна, які бачать і клієнти. `staff=any` — будь-який майстер, що виконує
-     * вибір (лише власник); без `staff` — сам учасник. Майстер студії бачить лише свої вікна.
+     * вибір (лише власник); без `staff` — сам учасник. Майстер студії бачить лише свої вікна. Для перенесення —
+     * `exclude_appointment_id`: цей запис не займає час, тож його власне вікно теж у списку (невидимий учаснику запис — 422).
      */
     public function __invoke(
         StaffAvailabilityRequest $request,
@@ -39,6 +41,7 @@ final class StaffAvailabilityController
         TenantDirectory $tenants,
         BookingTargets $targets,
         AvailabilityCache $cache,
+        StaffAppointments $appointments,
     ): StaffAvailabilityResource {
         $member = $members->current() ?? throw new AccessDeniedHttpException;
         $tenant = $tenants->profile($member->tenantId) ?? throw new NotFoundHttpException;
@@ -50,6 +53,12 @@ final class StaffAvailabilityController
             $request->staffId() !== null => (new SchedulePolicy)->view($member, (string) $request->staffId()) ? $request->staffId() : throw new AccessDeniedHttpException,
             default => $member->staffId,
         };
+
+        $exclude = $request->excludeAppointmentId();
+
+        if ($exclude !== null && ! $appointments->isVisibleTo($member, $exclude)) {
+            throw ValidationException::withMessages(['exclude_appointment_id' => __('scheduling.exclude_appointment_unknown')]);
+        }
 
         try {
             $target = $targets->resolve(Audience::Staff, $request->serviceId(), $request->addonIds(), $staffId, $from, $to);
@@ -65,6 +74,7 @@ final class StaffAvailabilityController
             audience: Audience::Staff,
             now: CarbonImmutable::now(),
             addonIds: $target->addonIds(),
+            excludeAppointmentId: $exclude,
         ));
 
         return new StaffAvailabilityResource(new StaffAvailability(

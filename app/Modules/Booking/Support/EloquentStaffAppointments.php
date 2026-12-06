@@ -8,6 +8,7 @@ use App\Modules\Booking\Enums\AppointmentStatus;
 use App\Modules\Booking\Models\Appointment;
 use App\Modules\Booking\Models\AppointmentItem;
 use App\Modules\Clients\Contracts\ClientDirectory;
+use App\Modules\Identity\Data\Member;
 use Carbon\CarbonImmutable;
 
 final class EloquentStaffAppointments implements StaffAppointments
@@ -44,5 +45,13 @@ final class EloquentStaffAppointments implements StaffAppointments
             clientName: isset($clients[$a->client_id]) ? $clients[$a->client_id]->displayName : $a->client_name_snapshot,
             serviceNames: array_values($a->items->map(static fn (AppointmentItem $item): string => $item->name_snapshot)->all()),
         ))->all());
+    }
+
+    public function isVisibleTo(Member $member, string $appointmentId): bool
+    {
+        return Appointment::query()
+            ->withGlobalScope(VisibleToActor::class, new VisibleToActor($member))
+            ->whereKey($appointmentId)
+            ->exists();
     }
 }

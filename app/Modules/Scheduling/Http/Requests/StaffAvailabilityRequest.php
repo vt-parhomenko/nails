@@ -6,7 +6,7 @@ use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Platform\Http\Requests\LocalDateRangeRequest;
 
 /**
- * GET /api/v1/availability?service&addons[]&staff=any|id&from&to (арх. 7.4).
+ * GET /api/v1/availability?service&addons[]&staff=any|id&from&to&exclude_appointment_id (арх. 7.4).
  */
 final class StaffAvailabilityRequest extends LocalDateRangeRequest
 {
@@ -35,6 +35,11 @@ final class StaffAvailabilityRequest extends LocalDateRangeRequest
              * параметра — сам учасник.
              */
             'staff' => ['nullable', 'string', 'regex:'.self::STAFF_PATTERN],
+            /**
+             * Перенесення: запис, якого не рахувати зайнятим (арх. 6.2) — його власний час теж стає вільним. Запис має
+             * бути видимий учаснику (майстру студії — лише свій), інакше 422.
+             */
+            'exclude_appointment_id' => ['nullable', 'uuid'],
         ]);
     }
 
@@ -59,6 +64,13 @@ final class StaffAvailabilityRequest extends LocalDateRangeRequest
     public function wantsAnyStaff(): bool
     {
         return $this->validated('staff') === self::ANY_STAFF;
+    }
+
+    public function excludeAppointmentId(): ?string
+    {
+        $id = $this->validated('exclude_appointment_id');
+
+        return is_string($id) ? strtolower($id) : null;
     }
 
     public function staffId(): ?string

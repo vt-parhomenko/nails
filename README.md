@@ -89,7 +89,7 @@ docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-
 
 `/api/v1` (арх. 7.4, як реалізовано — 6.8, 7.7, 7.12, 7.15–7.22): `POST auth/token`, `POST auth/logout`, `GET me`, `POST realtime/token` (підписка на події, розділ «Realtime»), `GET appointments`,
 `GET|PATCH appointments/{id}`, `POST appointments` (запис майстром: будь-який час, поза графіком — з `outside_hours: true`),
-`POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника), `GET|PATCH tenant` (профіль, публічні контакти й slug), `GET tenant/share` (посилання для «Поділитись»),
+`POST appointments/{id}/confirm|decline|cancel|complete|no-show|reschedule` (дії за переходами статусів арх. 4.6), `GET calendar`, `GET availability` (вільні вікна для майстра: уся сітка з `recommended`, `staff=any` для власника, `exclude_appointment_id` — без запису, який переносять), `GET|PATCH tenant` (профіль, публічні контакти й slug), `GET tenant/share` (посилання для «Поділитись»),
 `GET|PUT tenant/landing` (чернетка лендінгу), `POST tenant/landing/publish`, `POST|DELETE tenant/landing/photos/{hero|avatar}`,
 `GET|POST portfolio`, `PATCH|DELETE portfolio/{id}`, `PUT portfolio/order` (портфоліо до 30 фото),
 `GET catalog/services` (стандартний довідник), `GET|POST services`, `GET|PATCH|DELETE services/{id}`,

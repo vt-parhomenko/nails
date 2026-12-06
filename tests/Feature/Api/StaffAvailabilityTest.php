@@ -134,6 +134,28 @@ it('shows a studio master only their own windows', function () {
     staffAvailability($this, ['staff' => $this->master['staff']])->assertOk()->assertJsonPath('data.staff_id', $this->master['staff']);
 });
 
+it('frees the own time of the appointment being rescheduled and rejects one the member cannot see', function () {
+    // Зауваження приймання 1.4: форма перенесення в застосунку показувала власний час запису зайнятим.
+    $start = CarbonImmutable::parse('2026-12-08 10:00', 'Europe/Kyiv');
+    $own = Seed::appointment($this->tenant, $this->owner['staff'], Seed::client($this->tenant), $start->toIso8601String(), $start->addHour()->toIso8601String());
+    Seed::db()->table('appointments')->insert($own);
+    $masterToken = MasterApi::token($this->master['user'], $this->tenant);
+
+    expect(staffAvailabilitySlots(staffAvailability($this)->assertOk()))->not->toHaveKey('10:00');
+
+    $response = staffAvailability($this, ['exclude_appointment_id' => strtoupper($own['id'])])->assertOk();
+    // Без самого запису день порожній: ущільнення (N = 3) радить перші три вікна, як у кейсі арх. 6.6 «лише свій».
+    expect(array_keys(staffAvailabilitySlots($response)))->toHaveCount(9)
+        ->and(array_keys(array_filter(staffAvailabilitySlots($response), fn (array $s) => $s[0])))->toBe(['09:00', '10:00', '11:00']);
+
+    // Майстер студії не бачить запису власниці, невідомий запис і не UUID — 422, id не повторюється у відповіді.
+    $foreign = staffAvailability($this, ['exclude_appointment_id' => $own['id']], $masterToken)->assertUnprocessable()
+        ->assertJsonPath('errors.exclude_appointment_id.0', __('scheduling.exclude_appointment_unknown'));
+    expect((string) $foreign->getContent())->not->toContain($own['id']);
+    staffAvailability($this, ['exclude_appointment_id' => (string) Str::uuid()])->assertUnprocessable()->assertJsonValidationErrors('exclude_appointment_id');
+    staffAvailability($this, ['exclude_appointment_id' => 'not-a-uuid'])->assertUnprocessable()->assertJsonValidationErrors('exclude_appointment_id');
+});
+
 it('offers services the clients cannot book online and validates the selection', function () {
     Seed::db()->table('services')->where('id', $this->service)->update(['is_bookable_online' => false]);
     $other = MasterApi::member('owner');
