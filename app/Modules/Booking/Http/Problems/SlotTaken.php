@@ -22,11 +22,22 @@ final class SlotTaken extends ApiProblem
     public function __construct(array $alternatives, string $timezone)
     {
         parent::__construct(self::STATUS, self::CODE, detail: __('booking.slot_taken_detail'), extensions: [
-            'alternatives' => array_map(static fn (SlotOption $option): array => [
-                'start' => $option->start->setTimezone($timezone)->toIso8601String(),
-                'end' => $option->end->setTimezone($timezone)->toIso8601String(),
-                'staff_id' => $option->staffId,
-            ], $alternatives),
+            'alternatives' => self::alternatives($alternatives, $timezone),
         ]);
+    }
+
+    /**
+     * Розширення alternatives (і для slot_not_offered).
+     *
+     * @param  list<SlotOption>  $alternatives
+     * @return list<array{start: string, end: string, staff_id: string}>
+     */
+    public static function alternatives(array $alternatives, string $timezone): array
+    {
+        return array_map(static fn (SlotOption $option): array => [
+            'start' => $option->start->setTimezone($timezone)->toIso8601String(),
+            'end' => $option->end->setTimezone($timezone)->toIso8601String(),
+            'staff_id' => $option->staffId,
+        ], $alternatives);
     }
 }

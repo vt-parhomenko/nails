@@ -94,8 +94,8 @@ it('makes a booking wait for an exception in progress and then refuses the close
     });
 
     expect($exception['status'])->toBe(201)
-        // Тихого запису у вихідний немає: повторна перевірка під lock бачить закритий день.
+        // Тихого запису у вихідний немає: повторна перевірка під lock бачить закритий день (час не пропонується).
         ->and($booking['status'])->toBe(409)
-        ->and($booking['body']['code'])->toBe('slot_taken')
+        ->and($booking['body']['code'])->toBe('slot_not_offered')
         ->and(Seed::db()->table('appointments')->where('tenant_id', $this->a['tenant'])->count())->toBe(0);
 });

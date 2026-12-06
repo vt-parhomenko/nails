@@ -180,10 +180,13 @@ it('answers 409 slot_taken with the three nearest windows and writes nothing', f
         ->and(Seed::db()->table('tenants')->where('id', $this->a['tenant'])->value('calendar_version'))->toBe(0);
 });
 
-it('answers 409 for a time that is not offered: off-grid, in the past, on a day off or beyond the horizon', function (string $localStart) {
+it('answers 409 slot_not_offered for a free time that is not offered: off-grid, in the past, on a day off or beyond the horizon', function (string $localStart) {
+    // Ніхто цей час не займав, тож не slot_taken («щойно зайняли»), а окремий код із доступними вікнами.
     postBooking($this, $this->a['slug'], PublicApi::booking($this->a, $localStart))
         ->assertConflict()
-        ->assertJsonPath('code', 'slot_taken');
+        ->assertJsonPath('code', 'slot_not_offered')
+        ->assertJsonPath('title', __('problems.slot_not_offered'))
+        ->assertJsonPath('detail', __('booking.slot_not_offered_detail'));
 
     expect(countRows('appointments', $this->a['tenant']))->toBe(0);
 })->with(['2026-12-08 10:07', '2026-12-07 07:00', '2026-12-12 10:00', '2027-03-01 10:00']);

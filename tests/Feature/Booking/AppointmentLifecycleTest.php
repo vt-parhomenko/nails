@@ -14,6 +14,7 @@ use App\Modules\Booking\Enums\RestoreRejection;
 use App\Modules\Booking\Events\AppointmentPendingOverdue;
 use App\Modules\Booking\Exceptions\RestoreRejected;
 use App\Modules\Booking\Exceptions\SlotUnavailable;
+use App\Modules\Booking\Exceptions\TimeNotOffered;
 use App\Modules\Scheduling\Enums\Audience;
 use App\Platform\Audit\ActorKind;
 use App\Platform\Tenancy\TenantDb;
@@ -173,6 +174,14 @@ describe('RescheduleAppointment by a client', function () {
         try {
             $reschedule('2026-12-08 13:00');
             $this->fail('13:00 must be refused: the client windows are 10:00, 11:00 and 12:00.');
+        } catch (TimeNotOffered $e) {
+            // 13:00 вільне, але не пропонується (ущільнення): не «щойно зайняли».
+            expect(lifeTimes($e->alternatives))->toBe(['2026-12-08 10:00', '2026-12-08 11:00', '2026-12-08 12:00']);
+        }
+
+        try {
+            $reschedule('2026-12-08 09:30');
+            $this->fail('09:30 overlaps the other appointment at 09:00.');
         } catch (SlotUnavailable $e) {
             expect(lifeTimes($e->alternatives))->toBe(['2026-12-08 10:00', '2026-12-08 11:00', '2026-12-08 12:00']);
         }

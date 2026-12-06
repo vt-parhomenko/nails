@@ -26,7 +26,7 @@ type Props = {
 
 type Notice =
     | { kind: 'text'; text: string }
-    | { kind: 'slot_taken'; alternatives: Alternative[] }
+    | { kind: 'slot_taken' | 'slot_not_offered'; alternatives: Alternative[] }
     | { kind: 'contact_master'; contacts: MasterContacts | null }
     | { kind: 'consent_outdated' };
 
@@ -97,8 +97,9 @@ export function ContactsStep({ boot, service, staff, slot, src, form, onForm, on
 
         switch (outcome.kind) {
             case 'slot_taken':
+            case 'slot_not_offered':
                 onSlotTaken();
-                setNotice({ kind: 'slot_taken', alternatives: outcome.alternatives });
+                setNotice({ kind: outcome.kind, alternatives: outcome.alternatives });
                 break;
             case 'contact_master':
                 setNotice({ kind: 'contact_master', contacts: outcome.contacts });
@@ -329,9 +330,9 @@ function NoticeBox({ notice, onAlternative, onBack }: { notice: Notice; onAltern
         <div role="alert" class="flex flex-col gap-3 rounded-2xl border-2 border-danger bg-surface p-4 text-sm">
             {notice.kind === 'text' && <p>{notice.text}</p>}
 
-            {notice.kind === 'slot_taken' && (
+            {(notice.kind === 'slot_taken' || notice.kind === 'slot_not_offered') && (
                 <>
-                    <p>{notice.alternatives.length > 0 ? uk.notices.slotTaken : uk.notices.slotTakenNoAlternatives}</p>
+                    <p>{slotNoticeText(notice.kind, notice.alternatives.length > 0)}</p>
                     {notice.alternatives.map((alternative) => (
                         <button
                             key={alternative.start}
@@ -365,6 +366,14 @@ function NoticeBox({ notice, onAlternative, onBack }: { notice: Notice; onAltern
             )}
         </div>
     );
+}
+
+function slotNoticeText(kind: 'slot_taken' | 'slot_not_offered', hasAlternatives: boolean): string {
+    if (kind === 'slot_taken') {
+        return hasAlternatives ? uk.notices.slotTaken : uk.notices.slotTakenNoAlternatives;
+    }
+
+    return hasAlternatives ? uk.notices.slotNotOffered : uk.notices.slotNotOfferedNoAlternatives;
 }
 
 function ContactLinks({ contacts }: { contacts: MasterContacts | null }) {

@@ -107,10 +107,10 @@ describe('create and read', function () {
             ->and(exceptionSlotTimes($this, PublicApi::TUESDAY))->toBe([])
             ->and((int) Seed::db()->table('tenants')->where('id', $this->fixture['tenant'])->value('calendar_version'))->toBe(1);
 
-        // Запис клієнта на закритий день — 409 з альтернативами на інші дні.
+        // Запис клієнта на закритий день — 409 з альтернативами на інші дні: час ніхто не займав, він не пропонується.
         $this->postJson("/api/public/v1/{$this->fixture['slug']}/bookings", PublicApi::booking($this->fixture, PublicApi::TUESDAY.' 10:00'), ['Idempotency-Key' => PublicApi::key()])
             ->assertConflict()
-            ->assertJsonPath('code', 'slot_taken');
+            ->assertJsonPath('code', 'slot_not_offered');
 
         $row = Seed::db()->table('schedule_exceptions')->sole();
         expect($row)->created_by_type->toBe('staff')->created_by_user_id->toBe($this->owner['user']);

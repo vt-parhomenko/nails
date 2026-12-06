@@ -125,15 +125,36 @@ it('shows the master every window and marks those the clients see (case 7 of arc
     expect($marked)->toBe(['12:00' => true, '13:00' => false, '14:00' => true, '16:00' => true, '17:00' => false]);
 });
 
-it('checks compaction on the server: a window the client is not offered is refused with 409', function () {
-    // Порожній день: клієнт бачить 9, 10, 11; 15:00 вільне, але не пропонується (інакше графік розірветься).
-    $response = clientBooks($this, '15:00')->assertConflict()->assertJsonPath('code', 'slot_taken');
+it('checks compaction on the server: a free time the client is not offered is refused with 409 slot_not_offered', function () {
+    // Порожній день: клієнт бачить 9, 10, 11; 15:00 вільне, але не пропонується (інакше графік розірветься). Його ніхто
+    // не займав, тож це не slot_taken («щойно зайняли»), а окремий код із тими самими альтернативами.
+    $response = clientBooks($this, '15:00')->assertConflict()
+        ->assertJsonPath('code', 'slot_not_offered')
+        ->assertJsonPath('detail', 'На цей час онлайн-запис недоступний. Оберіть одне з доступних вікон.');
 
     expect(array_column($response->json('alternatives'), 'start'))->toBe([
         '2026-12-08T09:00:00+02:00', '2026-12-08T10:00:00+02:00', '2026-12-08T11:00:00+02:00',
     ])->and(Seed::db()->table('appointments')->where('tenant_id', $this->a['tenant'])->count())->toBe(0);
 
     clientBooks($this, '11:00')->assertCreated();
+});
+
+it('keeps slot_taken for a time that overlaps another appointment, and slot_not_offered for the minimum lead time', function () {
+    clientBooks($this, '10:00')->assertCreated();
+
+    // 10:00 і 10:30 перетинають щойно створений запис — їх справді зайняли.
+    foreach (['10:00', '10:30'] as $time) {
+        $taken = clientBooks($this, $time)->assertConflict()->assertJsonPath('code', 'slot_taken');
+        expect(array_column($taken->json('alternatives'), 'start'))
+            ->toBe(['2026-12-08T09:00:00+02:00', '2026-12-08T11:00:00+02:00', '2026-12-08T12:00:00+02:00']);
+    }
+
+    // Мінімальний час до запису: 09:00 вільне, але вже надто близько — не пропонується.
+    Seed::db()->table('booking_rules')->where('tenant_id', $this->a['tenant'])->update(['min_lead_minutes' => 120]);
+    Seed::db()->table('tenants')->where('id', $this->a['tenant'])->increment('calendar_version');
+    CarbonImmutable::setTestNow(CarbonImmutable::parse(PublicApi::TUESDAY.' 07:30', PublicApi::TZ));
+
+    clientBooks($this, '09:00')->assertConflict()->assertJsonPath('code', 'slot_not_offered');
 });
 
 it('takes the compaction settings from the general rules and from date periods set through the master API', function () {

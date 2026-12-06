@@ -5,7 +5,9 @@ namespace App\Modules\Booking\Http\Controllers;
 use App\Modules\Booking\Actions\CreatePublicBooking;
 use App\Modules\Booking\Exceptions\ClientBlocked;
 use App\Modules\Booking\Exceptions\SlotUnavailable;
+use App\Modules\Booking\Exceptions\TimeNotOffered;
 use App\Modules\Booking\Http\Problems\ContactMaster;
+use App\Modules\Booking\Http\Problems\SlotNotOffered;
 use App\Modules\Booking\Http\Problems\SlotTaken;
 use App\Modules\Booking\Http\Requests\CreatePublicBookingRequest;
 use App\Modules\Booking\Http\Resources\PublicBookingResource;
@@ -36,13 +38,16 @@ final class PublicBookingController
      * Створює запис на обране вікно. Заголовок `Idempotency-Key` (UUID) обов'язковий: повтор із тим самим ключем і тим
      * самим тілом повертає збережену відповідь (заголовок `Idempotent-Replayed: true`), з іншим тілом — 422
      * `idempotency_key_reuse`. Невдалий запит (409, 422) ключ не займає. Перед записом сервер ще раз перевіряє вікно
-     * під блокуванням: якщо його щойно зайняли — 409 `slot_taken` з `alternatives` (до трьох найближчих вікон).
-     * `contact_master` — запис онлайн неможливий, у `contacts` — публічні контакти майстра. 503 — не вдалося
-     * перевірити Turnstile. Обмеження: 5 запитів за 10 хв з однієї IP-адреси.
+     * під блокуванням: якщо його щойно зайняли — 409 `slot_taken` з `alternatives` (до трьох найближчих вікон); якщо
+     * час вільний, але серед вікон, які пропонуються клієнту, його немає (ущільнення, мінімальний час, горизонт,
+     * графік) — 409 `slot_not_offered` з тими самими `alternatives`. `contact_master` — запис онлайн неможливий, у
+     * `contacts` — публічні контакти майстра. 503 — не вдалося перевірити Turnstile. Обмеження: 5 запитів за 10 хв з
+     * однієї IP-адреси.
      *
      * @unauthenticated
      *
      * @throws SlotTaken
+     * @throws SlotNotOffered
      * @throws ContactMaster
      * @throws ServiceUnavailableHttpException
      */
@@ -78,6 +83,8 @@ final class PublicBookingController
             $booked = $book->handle($db->connection(TenantDb::CONNECTION), $tenantId, $request->booking());
         } catch (SlotUnavailable $e) {
             throw new SlotTaken($e->alternatives, $tenants->timezone($tenantId) ?? 'UTC');
+        } catch (TimeNotOffered $e) {
+            throw new SlotNotOffered($e->alternatives, $tenants->timezone($tenantId) ?? 'UTC');
         } catch (ClientBlocked $e) {
             throw new ContactMaster($e->contacts);
         }

@@ -9,10 +9,12 @@ use App\Modules\Booking\Enums\AppointmentEventType;
 use App\Modules\Booking\Enums\AppointmentStatus;
 use App\Modules\Booking\Exceptions\OutsideWorkingHours;
 use App\Modules\Booking\Exceptions\SlotUnavailable;
+use App\Modules\Booking\Exceptions\TimeNotOffered;
 use App\Modules\Booking\Support\AppointmentRows;
 use App\Modules\Booking\Support\AppointmentSideEffects;
 use App\Modules\Booking\Support\ManageCode;
 use App\Modules\Booking\Support\SlotAlternatives;
+use App\Modules\Booking\Support\SlotRejection;
 use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Scheduling\Contracts\Availability;
 use App\Modules\Scheduling\Contracts\BookingRules;
@@ -39,7 +41,9 @@ use LogicException;
  *    schedule і ексклюзивний майстер-день. Паралельні записи на тих самих майстрів і дату серіалізуються тут, до
  *    перевірок. Lock-и — в окремій точці збереження: дедлок (40P01) на них дає 409, а не 500.
  * 3. Повторна перевірка під lock: обраний момент має бути серед вікон того самого рушія (Availability), що показує
- *    вікна сторінці, обмеженого захопленими кандидатами; рахується з БД без кешу, з ущільненням. Немає — 409.
+ *    вікна сторінці, обмеженого захопленими кандидатами; рахується з БД без кешу, з ущільненням. Немає — 409:
+ *    SlotUnavailable (slot_taken), якщо час перетинає чужий запис у кожного кандидата, інакше TimeNotOffered
+ *    (slot_not_offered: час вільний, але клієнту не пропонується — ущільнення, мінімальний час тощо; SlotRejection).
  * 4. Цикл за майстрами вікна в порядку призначення (арх. 6.4: gap → навантаження → position): INSERT appointments +
  *    appointment_items у SAVEPOINT; EXCLUDE (23P01) чи дедлок (40P01) — відкат до точки збереження й наступний
  *    майстер. Ніхто не підійшов — SlotUnavailable з альтернативами. Транзакція лишається робочою, тож альтернативи
@@ -73,11 +77,13 @@ final readonly class CreateAppointment
         private BookingRules $rules,
         private TenantDirectory $tenants,
         private SlotAlternatives $alternatives,
+        private SlotRejection $rejection,
         private AppointmentSideEffects $effects,
     ) {}
 
     /**
      * @throws SlotUnavailable
+     * @throws TimeNotOffered
      * @throws OutsideWorkingHours
      * @throws ValidationException
      */
@@ -156,13 +162,19 @@ final readonly class CreateAppointment
      * @return array{array{string, string, string, string, ServiceSpec}, AppointmentStatus, bool}
      *
      * @throws SlotUnavailable
+     * @throws TimeNotOffered
      */
     private function createForClient(Connection $db, string $tenantId, NewAppointment $data, AvailabilityQuery $query, CarbonImmutable $start, string $timezone): array
     {
         $date = $query->from;
         $candidates = $data->staffId === null ? $this->availability->candidates($query) : [$data->staffId];
 
-        if ($candidates === [] || ! $this->lock($db, $candidates, $date)) {
+        // Вибір більше ніхто не виконує (майстра чи послугу щойно вимкнули): час не пропонується.
+        if ($candidates === []) {
+            throw new TimeNotOffered($this->alternatives->nearest($query, $start, $timezone));
+        }
+
+        if (! $this->lock($db, $candidates, $date)) {
             throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
         }
 
@@ -171,7 +183,8 @@ final readonly class CreateAppointment
         $slot = $day?->slotAt($start);
 
         if ($day === null || $slot === null) {
-            throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
+            // Дня немає (минуле, за горизонтом, немає правил) — час не пропонується; є — зайнято чи не пропонується.
+            throw $this->rejection->forClient($query, $day->specs ?? [], $start, $timezone);
         }
 
         $status = $this->rules->confirmationMode($date) === ConfirmationMode::Auto

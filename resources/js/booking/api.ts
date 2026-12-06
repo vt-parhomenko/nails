@@ -57,6 +57,7 @@ export type BookingRequest = {
 export type BookingOutcome =
     | { kind: 'created'; booking: Booking }
     | { kind: 'slot_taken'; alternatives: Alternative[] }
+    | { kind: 'slot_not_offered'; alternatives: Alternative[] }
     | { kind: 'contact_master'; contacts: MasterContacts | null }
     | { kind: 'invalid'; errors: Record<string, string[]> }
     | { kind: 'rate_limited' }
@@ -166,6 +167,11 @@ export async function createBooking(apiUrl: string, body: BookingRequest, idempo
 
     if (response.status === 409 && code === 'slot_taken') {
         return { kind: 'slot_taken', alternatives: (problem.success && problem.data.alternatives) || [] };
+    }
+
+    // Час вільний, але онлайн-запису на нього немає (ущільнення, мінімальний час тощо): його ніхто не займав.
+    if (response.status === 409 && code === 'slot_not_offered') {
+        return { kind: 'slot_not_offered', alternatives: (problem.success && problem.data.alternatives) || [] };
     }
 
     if (response.status === 422 && code === 'contact_master') {

@@ -59,6 +59,9 @@ describe('createBooking', () => {
         respond(409, { code: 'slot_taken', status: 409, alternatives });
         expect(await createBooking(API, BODY, 'k')).toEqual({ kind: 'slot_taken', alternatives });
 
+        respond(409, { code: 'slot_not_offered', status: 409, alternatives });
+        expect(await createBooking(API, BODY, 'k')).toEqual({ kind: 'slot_not_offered', alternatives });
+
         const contacts = { phone: '+380671234567', instagram: null, viber: { url: 'viber://chat?number=%2B380671234567' } };
         respond(422, { code: 'contact_master', status: 422, contacts });
         expect(await createBooking(API, BODY, 'k')).toEqual({ kind: 'contact_master', contacts });

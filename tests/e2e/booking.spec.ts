@@ -194,6 +194,26 @@ test('409: the page offers the alternatives and retries with a new key and a new
     expect(bodies[1]?.turnstile_token).not.toBe(bodies[0]?.turnstile_token);
 });
 
+test('409 slot_not_offered says the time is not available for booking (nobody took it) and offers the windows', async ({ page }) => {
+    await stubTurnstile(page);
+    await page.route('**/bookings', async (route) => {
+        const body = route.request().postDataJSON() as Body;
+        const start = body.start.replace(/T\d\d:\d\d/, 'T18:00');
+
+        return route.fulfill(problem(409, { code: 'slot_not_offered', alternatives: [{ start, end: start.replace('T18:00', 'T19:00'), staff_id: body.staff_id }] }));
+    });
+
+    await openBooking(page);
+    await pickFirstSlot(page);
+    await page.getByRole('button', { name: uk.summary.next }).click();
+    await fillContacts(page, 'Ірина', '0671234567');
+    await submitButton(page).click();
+
+    await expect(page.getByText(uk.notices.slotNotOffered)).toBeVisible();
+    await expect(page.getByText(uk.notices.slotTaken)).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /18:00–19:00/ })).toBeVisible();
+});
+
 test('422 contact_master shows the master contacts; a dropped connection retries with the same key', async ({ page }) => {
     await stubTurnstile(page);
     const keys: string[] = [];

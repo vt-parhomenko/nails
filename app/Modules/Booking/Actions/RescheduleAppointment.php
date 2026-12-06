@@ -11,11 +11,13 @@ use App\Modules\Booking\Exceptions\ConcurrentAppointmentChange;
 use App\Modules\Booking\Exceptions\InvalidStatusTransition;
 use App\Modules\Booking\Exceptions\OutsideWorkingHours;
 use App\Modules\Booking\Exceptions\SlotUnavailable;
+use App\Modules\Booking\Exceptions\TimeNotOffered;
 use App\Modules\Booking\Support\AppointmentRow;
 use App\Modules\Booking\Support\AppointmentRows;
 use App\Modules\Booking\Support\AppointmentSideEffects;
 use App\Modules\Booking\Support\ManageCode;
 use App\Modules\Booking\Support\SlotAlternatives;
+use App\Modules\Booking\Support\SlotRejection;
 use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Scheduling\Contracts\Availability;
 use App\Modules\Scheduling\Contracts\BookingRules;
@@ -47,7 +49,8 @@ use LogicException;
  *    Статус не змінюється.
  *    CLIENT: той самий майстер і вибір; новий час має бути серед вікон клієнта, порахованих рушієм без цього запису
  *    (exclude_appointment_id: свій запис не займає вікон і не тягне до себе ущільнення, арх. 6.2) — інакше 409 з
- *    альтернативами. Статус — за правилами нової дати: manual → pending (знову чекає підтвердження), auto → confirmed.
+ *    альтернативами: slot_taken, якщо час перетинає інший запис, і slot_not_offered, якщо він вільний, але клієнту
+ *    не пропонується (SlotRejection). Статус — за правилами нової дати: manual → pending (знову чекає підтвердження), auto → confirmed.
  * 4. UPDATE у SAVEPOINT: EXCLUDE (23P01) відхиляє перетин з іншими записами — 409 з альтернативами (без цього запису).
  * 5. appointment_events (rescheduled: старий і новий час та майстер), action_log (стан до й після), calendar_version++,
  *    AppointmentChanged для обох дат і майстрів. Той самий час і майстер без зміни вибору — нічого не пишеться.
@@ -62,6 +65,7 @@ final readonly class RescheduleAppointment
         private Availability $availability,
         private BookingRules $rules,
         private SlotAlternatives $alternatives,
+        private SlotRejection $rejection,
         private AppointmentSideEffects $effects,
     ) {}
 
@@ -72,6 +76,7 @@ final readonly class RescheduleAppointment
      * @throws InvalidStatusTransition
      * @throws OutsideWorkingHours
      * @throws SlotUnavailable
+     * @throws TimeNotOffered
      * @throws ValidationException
      * @throws VersionConflict
      */
@@ -140,7 +145,10 @@ final readonly class RescheduleAppointment
             $slot = ($this->availability->slots($query)[0] ?? null)?->slotAt($start);
 
             if ($slot === null || ! in_array($row->staffId, $slot->staffIds(), true)) {
-                throw new SlotUnavailable($this->alternatives->nearest($query, $start, $timezone));
+                // Займатиме те саме, що й зараз: тривалість і буфери запису не змінюються.
+                $own = new ServiceSpec($row->totalDurationMin, $row->bufferBeforeMin, $row->bufferAfterMin, $row->totalPriceAmount);
+
+                throw $this->rejection->forClient($query, [$row->staffId => $own], $start, $timezone);
             }
 
             $outsideHours = false;

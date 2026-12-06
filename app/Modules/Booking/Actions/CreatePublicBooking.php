@@ -8,6 +8,7 @@ use App\Modules\Booking\Data\PublicBooking;
 use App\Modules\Booking\Enums\AppointmentSource;
 use App\Modules\Booking\Exceptions\ClientBlocked;
 use App\Modules\Booking\Exceptions\SlotUnavailable;
+use App\Modules\Booking\Exceptions\TimeNotOffered;
 use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Clients\Actions\FindOrCreateClientByPhone;
 use App\Modules\Clients\Actions\RecordClientConsent;
@@ -56,6 +57,7 @@ final readonly class CreatePublicBooking
 
     /**
      * @throws SlotUnavailable
+     * @throws TimeNotOffered
      * @throws ClientBlocked
      * @throws ValidationException
      */
