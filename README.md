@@ -260,7 +260,14 @@ curl -s -X POST -H 'Accept: application/json' -H "Authorization: Bearer $T" http
 dc run --rm --no-deps app npm run build     # зібрати фронтенд у public/build (або --profile frontend: Vite dev server з HMR)
 dc restart app                              # Octane тримає manifest Vite у пам'яті воркера: після нової збірки — перезапуск
 dc run --rm --no-deps app npm test          # Vitest: телефон, ім'я, дати, розбір відповідей API
-dc run --rm --no-deps app npm run size      # розмір JS острівця (бюджет 30 КБ gzip)
+dc run --rm --no-deps app npm run size      # розмір JS острівців запису й керування (бюджет 30 КБ gzip кожен; CI — --strict)
+```
+
+Якість публічних сторінок (арх. 11.13): бюджет JS — `npm run size -- --strict` (CI), доступність — Playwright
+`tests/e2e/accessibility.spec.ts` (axe-core, WCAG 2.1 A/AA, видимий фокус), LCP — з хоста проти запущеного стенда:
+
+```sh
+E2E_BASE_URL=http://localhost:8080 npm run lcp -- /demo /demo/book /b/<код>   # медіана 5 холодних завантажень, ціль < 2 с
 ```
 
 npm-залежності ставляться лише в контейнері (`dc run --rm --no-deps app npm install …`): `node_modules` спільна з хостом,
@@ -326,7 +333,7 @@ docker run --rm "$CI_IMAGE" composer audit --locked
 docker run --rm "$CI_IMAGE" npm run lint
 docker run --rm "$CI_IMAGE" npm run typecheck
 docker run --rm "$CI_IMAGE" npm test
-docker run --rm "$CI_IMAGE" sh -c 'npm run build && npm run size'
+docker run --rm "$CI_IMAGE" sh -c 'npm run build && npm run size -- --strict'
 
 # tests (PostgreSQL 19.0 і обидва Redis — deploy/compose.ci.yaml)
 docker compose -f deploy/compose.ci.yaml run --rm ci \
@@ -392,7 +399,8 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Platform/Media/` | Варіанти фото (`ImageProcessor`, Intervention Image 4 з GD): WebP без метаданих, OG 1200×630 |
 | `resources/js/booking/`, `resources/css/public.css` | Острівець запису (Preact, TSX; тексти — `lang/uk.ts`, unit-тести — `*.test.ts`) і тема Tailwind публічних сторінок |
 | `tests/e2e/`, `playwright.config.ts` | Playwright: потік запису в мобільному viewport (CI-джоб `e2e-public`) |
-| `scripts/island-size.mjs` | Розмір JS острівця після збірки (`npm run size`) |
+| `scripts/island-size.mjs` | Розмір JS острівців після збірки (`npm run size`, у CI — `--strict`) |
+| `scripts/measure-lcp.mjs` | LCP публічних сторінок у профілі «середній Android у 4G» (`npm run lcp -- /demo /demo/book`) |
 | `resources/lang/uk/{problems,validation,auth,booking}.php` | Заголовки помилок API, повідомлення валідації, тексти входу й публічного запису |
 | `database/seeders/data/catalog_uk.php` | Стандартний довідник послуг для `catalog:seed` (арх. 4.3.1) |
 | `database/seeders/data/name_variants_uk.php` | Розмовні й російські форми жіночих імен для `names:seed` (пошук клієнтів, арх. 8.5.5) |

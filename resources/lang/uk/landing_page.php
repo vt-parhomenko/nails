@@ -12,7 +12,7 @@ return [
     'description' => 'Онлайн-запис до :name: послуги й ціни, портфоліо, контакти.',
 
     'book' => 'Записатися',
-    'book_service' => 'Записатися на «:service»',
+    'book_service' => 'Записатися:',
 
     'about_solo' => 'Про мене',
     'about_studio' => 'Про нас',

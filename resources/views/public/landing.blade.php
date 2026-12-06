@@ -88,7 +88,9 @@
                     <ul class="flex flex-col gap-2">
                         @foreach ($services as $service)
                             <li>
-                                <a href="{{ $service['url'] }}" class="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3" aria-label="{{ __('landing_page.book_service', ['service' => $service['name']]) }}">
+                                {{-- Доступна назва посилання містить увесь видимий текст (WCAG 2.5.3, задача 1.3.5): лише префікс прихований. --}}
+                                <a href="{{ $service['url'] }}" class="flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3">
+                                    <span class="sr-only">{{ __('landing_page.book_service') }}</span>
                                     <span class="flex min-w-0 flex-col">
                                         <span class="text-base font-bold">{{ $service['name'] }}</span>
                                         <span class="text-sm text-muted">{{ $service['duration'] }}</span>

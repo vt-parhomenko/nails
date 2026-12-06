@@ -86,9 +86,9 @@ jobs:
       - name: Vitest
         run: docker run --rm "$CI_IMAGE" npm test
 
-      # Розмір JS острівця запису (арх. 11.2, задача 1.1.7): бюджет 30 КБ gzip поки лише попередження (::warning).
-      - name: Booking island size
-        run: docker run --rm "$CI_IMAGE" sh -c 'npm run build && npm run size'
+      # Розмір JS острівців публічних сторінок (арх. 11.2): бюджет 30 КБ gzip на сторінку — помилка CI (задача 1.3.5).
+      - name: Public islands size
+        run: docker run --rm "$CI_IMAGE" sh -c 'npm run build && npm run size -- --strict'
 
   tests:
     name: tests

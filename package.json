@@ -10,9 +10,11 @@
         "typecheck": "tsc --noEmit",
         "test": "vitest run",
         "size": "node scripts/island-size.mjs",
+        "lcp": "node scripts/measure-lcp.mjs",
         "e2e": "playwright test"
     },
     "devDependencies": {
+        "@axe-core/playwright": "4.14.1",
         "@babel/core": "7.29.17",
         "@eslint/js": "10.0.1",
         "@playwright/test": "1.65.2",
