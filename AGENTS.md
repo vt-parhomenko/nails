@@ -25,14 +25,15 @@
 - Після зміни маршрутів, запитів чи ресурсів API — `php artisan scramble:export` (на мігрованій БД) і коміт `openapi/openapi.json`:
   CI-джоб `openapi` падає на розбіжності. Класи Scramble (dev-залежність) у рантайм-коді — лише в `Platform\Http\OpenApi` і атрибутах
   `#[Group]`; у `config/scramble.php` — лише як рядки `::class`.
-- Публічні маршрути — `tenant.slug` (транзакція на весь запит, відповідь ≥ 400 відкочує все, зокрема ключ
+- Публічні API-маршрути — `no.store` (Cache-Control: no-store на будь-якій відповіді, найзовнішній) і `tenant.slug` (транзакція на весь запит, відповідь ≥ 400 відкочує все, зокрема ключ
   ідемпотентності); створення даних за запитом клієнта — з `idempotent:{scope}`. Advisory-lock запису, розкладу й правил — лише через
   `Platform\Tenancy\TenantLocks` (єдиний порядок ключів, арх. 6.5). Точка збереження всередині транзакції запиту —
   сирим `SAVEPOINT`, не вкладеним `transaction()`: на дедлоку Laravel не відкочує точку збереження в PostgreSQL.
 - Тести з `Http::fake()`: заглушки додаються, а не замінюються — для іншої відповіді в тому самому тесті спершу
   `Http::swap(new Illuminate\Http\Client\Factory)`. Час БД (`now()` у SQL) не підкоряється `CarbonImmutable::setTestNow()`.
   Гонки — `Tests\Support\Concurrency\ParallelRequests` (окремі процеси PHP; лише закомічені дані, реальний час).
-- Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена.
+- Не логуйте ПД і секрети; `SecretRedactor` маскує телефони, токени й коди, але не імена. SQL у журнал іде лише з плейсхолдерами
+  (`mask_bindings_in_exception_messages`, `QueryException` у `SecretRedactor`), PostgreSQL не пише значень параметрів.
 - Публічні сторінки — `routes/public.php` (група `public`: без сесії, cookies і CSRF; HTML кешується на edge, тож нічого персонального).
   Дані іншого модуля для сторінки — через контракти (`BookingPageQuery`). Bootstrap-JSON острівця і `resources/js/booking/bootstrap.ts`
   змінюються разом.
