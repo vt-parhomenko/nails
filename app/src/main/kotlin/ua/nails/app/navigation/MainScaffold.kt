@@ -28,6 +28,7 @@ import ua.nails.feature.rules.rulesEntries
 import ua.nails.feature.schedule.scheduleEntries
 import ua.nails.feature.services.servicesEntries
 import ua.nails.feature.settings.settingsEntries
+import ua.nails.feature.stats.statsEntries
 
 /**
  * Signed-in part of the app: bottom bar and the screens of the current tab (architecture 10.3). The microphone
@@ -79,6 +80,7 @@ private fun AppNavDisplay(navigation: AppNavigationState, modifier: Modifier = M
             clientsEntries()
             servicesEntries()
             rulesEntries()
+            statsEntries()
             settingsEntries()
         }
     }

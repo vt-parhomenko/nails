@@ -6,7 +6,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 
 /**
  * Icons the Material core set lacks, drawn on the same 24 × 24 grid as the Material icons (QR code, today, download,
- * as in Material Icons, Apache 2.0). Screens take icons from `Icons.*` or from here, never their own drawings.
+ * bar chart, image — as in Material Icons, Apache 2.0). Screens take icons from `Icons.*` or from here, never their own drawings.
  */
 object NailsIcons {
     val QrCode: ImageVector by lazy {
@@ -78,6 +78,46 @@ object NailsIcons {
                 verticalLineToRelative(6f)
                 horizontalLineTo(5f)
                 lineToRelative(7f, 7f)
+                close()
+            }
+        }
+    }
+
+    /** «Статистика»: bars of a chart (Material "bar_chart"). */
+    val BarChart: ImageVector by lazy {
+        materialIcon(name = "Nails.BarChart") {
+            materialPath {
+                for ((x, top, width) in listOf(Triple(5f, 9.2f, 3f), Triple(10.6f, 5f, 2.8f), Triple(16.2f, 13f, 2.8f))) {
+                    moveTo(x, top)
+                    horizontalLineToRelative(width)
+                    verticalLineTo(19f)
+                    horizontalLineTo(x)
+                    close()
+                }
+            }
+        }
+    }
+
+    /** A photo: the portfolio and the photos of the landing (Material "image"). */
+    val Image: ImageVector by lazy {
+        materialIcon(name = "Nails.Image") {
+            materialPath {
+                moveTo(21f, 19f)
+                verticalLineTo(5f)
+                curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
+                horizontalLineTo(5f)
+                curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
+                verticalLineToRelative(14f)
+                curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
+                horizontalLineToRelative(14f)
+                curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
+                close()
+                moveTo(8.5f, 13.5f)
+                lineToRelative(2.5f, 3.01f)
+                lineTo(14.5f, 12f)
+                lineToRelative(4.5f, 6f)
+                horizontalLineTo(5f)
+                lineToRelative(3.5f, -4.5f)
                 close()
             }
         }

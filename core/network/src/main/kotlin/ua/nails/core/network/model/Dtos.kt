@@ -2,6 +2,7 @@ package ua.nails.core.network.model
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 // Wire format of master API v0 (architecture 7.1, 7.3, 7.4; contract notes in docs/api-contract-v0.md).
 
@@ -513,4 +514,149 @@ internal data class RealtimeTokenDto(
     val token: String,
     @SerialName("expires_at") val expiresAt: String? = null,
     @SerialName("subscribe_url") val subscribeUrl: String,
+)
+
+/** GET/PATCH /tenant `data` (architecture 7.15). */
+@Serializable
+internal data class TenantProfileDto(
+    val id: String,
+    val slug: String,
+    val name: String,
+    val mode: String? = null,
+    val city: String? = null,
+    val address: String? = null,
+    @SerialName("address_precision") val addressPrecision: String? = null,
+    val lat: Double? = null,
+    val lng: Double? = null,
+    val contacts: TenantContactsDto = TenantContactsDto(),
+    val version: Long,
+)
+
+@Serializable
+internal data class TenantContactsDto(
+    @SerialName("phone_public") val phonePublic: String? = null,
+    @SerialName("instagram_username") val instagramUsername: String? = null,
+    @SerialName("viber_url") val viberUrl: String? = null,
+)
+
+/** GET/PUT /tenant/landing `data` (architecture 7.23); `blocks` are read leniently (booleans by the resource). */
+@Serializable
+internal data class LandingDto(
+    val url: String,
+    @SerialName("accent_color") val accentColor: String,
+    @SerialName("accent_presets") val accentPresets: List<AccentPresetDto> = emptyList(),
+    val headline: String? = null,
+    val about: String? = null,
+    val hero: LandingPhotoDto? = null,
+    val avatar: LandingPhotoDto? = null,
+    val contacts: List<LandingContactDto> = emptyList(),
+    val services: List<LandingServiceDto> = emptyList(),
+    val blocks: JsonObject = JsonObject(emptyMap()),
+    val indexable: Boolean = true,
+    @SerialName("published_at") val publishedAt: String? = null,
+    @SerialName("has_unpublished_changes") val hasUnpublishedChanges: Boolean = false,
+    val version: Long = 0,
+)
+
+@Serializable
+internal data class AccentPresetDto(val key: String, val color: String)
+
+@Serializable
+internal data class LandingPhotoDto(
+    val status: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val url: String? = null,
+    @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
+)
+
+@Serializable
+internal data class LandingContactDto(val kind: String, val visible: Boolean = true, val filled: Boolean = true)
+
+@Serializable
+internal data class LandingServiceDto(
+    @SerialName("service_id") val serviceId: String,
+    val name: String = "",
+    val visible: Boolean = true,
+)
+
+/** An item of GET /portfolio and the answers of its changes (architecture 7.23). */
+@Serializable
+internal data class PortfolioItemDto(
+    val id: String,
+    val status: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val url: String? = null,
+    @SerialName("thumbnail_url") val thumbnailUrl: String? = null,
+    val caption: String? = null,
+    @SerialName("staff_id") val staffId: String? = null,
+    @SerialName("service_id") val serviceId: String? = null,
+    val position: Int = 0,
+    val version: Long = 0,
+)
+
+@Serializable
+internal data class PortfolioOrderDto(val ids: List<String>)
+
+/** GET /stats/summary `data` (architecture 7.22): money in kopiyky with the tenant currency. */
+@Serializable
+internal data class StatsSummaryDto(
+    val from: String,
+    val to: String,
+    @SerialName("staff_id") val staffId: String? = null,
+    val currency: String? = null,
+    val appointments: StatsAppointmentsDto = StatsAppointmentsDto(),
+    val cancellations: StatsCancellationsDto = StatsCancellationsDto(),
+    @SerialName("revenue_amount") val revenueAmount: Long = 0,
+    @SerialName("average_check_amount") val averageCheckAmount: Long? = null,
+    @SerialName("top_services") val topServices: List<StatsTopServiceDto> = emptyList(),
+    val sources: List<StatsSourceDto> = emptyList(),
+    val clients: StatsClientsDto = StatsClientsDto(),
+)
+
+@Serializable
+internal data class StatsAppointmentsDto(
+    val total: Int = 0,
+    val pending: Int = 0,
+    val confirmed: Int = 0,
+    val completed: Int = 0,
+    val cancelled: Int = 0,
+    val declined: Int = 0,
+    @SerialName("no_show") val noShow: Int = 0,
+)
+
+@Serializable
+internal data class StatsCancellationsDto(
+    val total: Int = 0,
+    @SerialName("by_client") val byClient: Int = 0,
+    @SerialName("by_staff") val byStaff: Int = 0,
+    @SerialName("by_other") val byOther: Int = 0,
+)
+
+@Serializable
+internal data class StatsTopServiceDto(
+    @SerialName("service_id") val serviceId: String,
+    val name: String = "",
+    val kind: String? = null,
+    val visits: Int = 0,
+)
+
+@Serializable
+internal data class StatsSourceDto(
+    val source: String? = null,
+    @SerialName("referral_src") val referralSrc: String? = null,
+    val appointments: Int = 0,
+)
+
+@Serializable
+internal data class StatsClientsDto(val total: Int = 0, val new: Int = 0, val returning: Int = 0)
+
+/** GET /usage `data` (plan 1.5.1, architecture 8.11): percent only. */
+@Serializable
+internal data class UsageDto(
+    @SerialName("remaining_percent") val remainingPercent: Int,
+    val state: String? = null,
+    @SerialName("period_ends_on") val periodEndsOn: String? = null,
+    @SerialName("ai_daily_limit_reached") val aiDailyLimitReached: Boolean = false,
 )

@@ -28,6 +28,15 @@ import ua.nails.core.model.ServiceChanges
 import ua.nails.core.model.StaffAvailability
 import ua.nails.core.model.StaffServiceSetting
 import ua.nails.core.model.WeeklyTemplate
+import ua.nails.core.model.CreditUsage
+import ua.nails.core.model.Landing
+import ua.nails.core.model.LandingDraft
+import ua.nails.core.model.LandingPhotoSlot
+import ua.nails.core.model.PhotoUpload
+import ua.nails.core.model.PortfolioItem
+import ua.nails.core.model.StatsSummary
+import ua.nails.core.model.TenantProfile
+import ua.nails.core.model.TenantProfileChanges
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.IssuedToken
 import ua.nails.core.network.MasterNetworkDataSource
@@ -162,4 +171,32 @@ internal abstract class UnusedNetwork : MasterNetworkDataSource {
     override suspend fun tenantShare(): ApiResult<TenantShare> = error("not used")
 
     override suspend fun realtimeToken(): ApiResult<RealtimeToken> = error("not used")
+
+    override suspend fun tenantProfile(): ApiResult<TenantProfile> = error("not used")
+
+    override suspend fun updateTenantProfile(version: Long, changes: TenantProfileChanges): ApiResult<TenantProfile> = error("not used")
+
+    override suspend fun landing(): ApiResult<Landing> = error("not used")
+
+    override suspend fun updateLanding(draft: LandingDraft): ApiResult<Landing> = error("not used")
+
+    override suspend fun publishLanding(): ApiResult<Landing> = error("not used")
+
+    override suspend fun setLandingPhoto(slot: LandingPhotoSlot, photo: PhotoUpload): ApiResult<Landing> = error("not used")
+
+    override suspend fun removeLandingPhoto(slot: LandingPhotoSlot): ApiResult<Landing> = error("not used")
+
+    override suspend fun portfolio(): ApiResult<List<PortfolioItem>> = error("not used")
+
+    override suspend fun addPortfolioItem(photo: PhotoUpload, caption: String?): ApiResult<PortfolioItem> = error("not used")
+
+    override suspend fun updatePortfolioCaption(id: String, version: Long, caption: String?): ApiResult<PortfolioItem> = error("not used")
+
+    override suspend fun deletePortfolioItem(id: String): ApiResult<Unit> = error("not used")
+
+    override suspend fun reorderPortfolio(ids: List<String>): ApiResult<List<PortfolioItem>> = error("not used")
+
+    override suspend fun statsSummary(from: LocalDate, to: LocalDate, staffId: String?): ApiResult<StatsSummary> = error("not used")
+
+    override suspend fun usage(): ApiResult<CreditUsage> = error("not used")
 }

@@ -23,32 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import ua.nails.core.designsystem.theme.NailsTheme
-import ua.nails.core.model.AppointmentSource
 import ua.nails.core.model.CancelReason
 import ua.nails.core.model.StaffMember
-
-@StringRes
-internal fun AppointmentSource.labelRes(): Int = when (this) {
-    AppointmentSource.Web -> R.string.source_web
-    AppointmentSource.TelegramMiniApp -> R.string.source_telegram_mini_app
-    AppointmentSource.TelegramChat -> R.string.source_telegram_chat
-    AppointmentSource.Viber -> R.string.source_viber
-    AppointmentSource.Instagram -> R.string.source_instagram
-    AppointmentSource.StaffApp -> R.string.source_staff_app
-    AppointmentSource.StaffVoice -> R.string.source_staff_voice
-    AppointmentSource.WebAdmin -> R.string.source_web_admin
-    AppointmentSource.Unknown -> R.string.source_unknown
-}
-
-/** `src` of the link the client came from (architecture 10.10). */
-@StringRes
-internal fun referralLabelRes(src: String): Int? = when (src) {
-    "qr" -> R.string.referral_qr
-    "link" -> R.string.referral_link
-    "ig" -> R.string.referral_ig
-    "tg" -> R.string.referral_tg
-    else -> null
-}
 
 @StringRes
 internal fun cancelledByLabelRes(actor: String): Int = when (actor) {

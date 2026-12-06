@@ -37,6 +37,9 @@ enum class LoginError {
 
     /** The code is right, but the user has no active membership in any tenant (403 `no_active_membership`). */
     NoActiveMembership,
+
+    /** The operator suspended the tenant (403 `tenant_suspended`, architecture 7.21). */
+    Suspended,
     TooManyAttempts,
     Network,
     UpdateRequired,
@@ -92,6 +95,7 @@ class LoginViewModel @Inject constructor(
                 is ApiError.Unauthorized -> LoginError.InvalidCredentials
                 is ApiError.Http -> when {
                     error.problem?.code == ProblemCode.NO_ACTIVE_MEMBERSHIP -> LoginError.NoActiveMembership
+                    error.problem?.code == ProblemCode.TENANT_SUSPENDED -> LoginError.Suspended
                     error.status in INVALID_CREDENTIALS_STATUSES -> LoginError.InvalidCredentials
                     else -> LoginError.Server
                 }

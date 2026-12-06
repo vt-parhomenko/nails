@@ -31,6 +31,9 @@ import ua.nails.core.datastore.ShareLinksStore
 import ua.nails.core.datastore.StoredAppearance
 import ua.nails.core.datastore.StoredShareState
 import ua.nails.core.datastore.StoredState
+import ua.nails.core.datastore.StoredVoicePreferences
+import ua.nails.core.datastore.DataStoreVoicePreferencesStore
+import ua.nails.core.datastore.VoicePreferencesStore
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -71,6 +74,17 @@ internal object DataStoreModule {
             produceFile = { context.dataStoreFile("share.json") },
         )
 
+    /** Voice settings of the device (plan 1.4.5): plain JSON, kept on sign-out like the appearance. */
+    @Provides
+    @Singleton
+    fun voiceDataStore(@ApplicationContext context: Context): DataStore<StoredVoicePreferences> =
+        DataStoreFactory.create(
+            serializer = JsonSerializer(StoredVoicePreferences.serializer(), StoredVoicePreferences()),
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredVoicePreferences() },
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            produceFile = { context.dataStoreFile("voice.json") },
+        )
+
     /** Tink AEAD whose keyset is wrapped by a key in Android Keystore (architecture 10.9). */
     private fun keystoreAead(context: Context): Aead {
         AeadConfig.register()
@@ -95,4 +109,7 @@ internal interface DataStoreBindings {
 
     @Binds
     fun shareLinksStore(impl: DataStoreShareLinksStore): ShareLinksStore
+
+    @Binds
+    fun voicePreferencesStore(impl: DataStoreVoicePreferencesStore): VoicePreferencesStore
 }

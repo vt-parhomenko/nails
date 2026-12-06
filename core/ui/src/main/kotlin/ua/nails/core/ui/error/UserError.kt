@@ -21,6 +21,9 @@ enum class UserError(@param:StringRes val message: Int) {
     /** 412 `version_mismatch`: someone changed the data; the screen reloads it and the user decides again. */
     Stale(R.string.error_stale),
     Forbidden(R.string.error_forbidden),
+
+    /** 403 `tenant_suspended`: the whole account is suspended by the operator, not this action (architecture 7.21). */
+    Suspended(R.string.error_tenant_suspended),
     NotFound(R.string.error_not_found),
 
     /** 401: the session is already cleared and the app goes back to sign-in; shown only for a moment. */
@@ -36,6 +39,7 @@ fun ApiError.toUserError(): UserError = when (this) {
     is ApiError.Unexpected -> UserError.Server
     is ApiError.Http -> when {
         problemCode == ProblemCode.VERSION_MISMATCH || status == 412 -> UserError.Stale
+        problemCode == ProblemCode.TENANT_SUSPENDED -> UserError.Suspended
         status == 403 -> UserError.Forbidden
         status == 404 -> UserError.NotFound
         // 428 precondition_required is a bug of this build (PATCH without If-Match), never the user's fault.

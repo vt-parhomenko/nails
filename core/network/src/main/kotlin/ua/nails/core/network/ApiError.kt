@@ -106,6 +106,9 @@ object ProblemCode {
     const val VALIDATION_FAILED = "validation_failed"
     const val UNAUTHENTICATED = "unauthenticated"
     const val FORBIDDEN = "forbidden"
+
+    /** 403: the operator suspended the tenant (`tenant:suspend`, architecture 7.21); data and tokens stay. */
+    const val TENANT_SUSPENDED = "tenant_suspended"
     const val NOT_FOUND = "not_found"
     const val TOO_MANY_REQUESTS = "too_many_requests"
     const val SERVER_ERROR = "server_error"

@@ -5,6 +5,20 @@ import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
+import ua.nails.core.model.CreditUsage
+import ua.nails.core.model.Landing
+import ua.nails.core.model.LandingDraft
+import ua.nails.core.model.LandingPhotoSlot
+import ua.nails.core.model.PhotoUpload
+import ua.nails.core.model.PortfolioItem
+import ua.nails.core.model.StatsSummary
+import ua.nails.core.model.TenantProfile
+import ua.nails.core.model.TenantProfileChanges
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.BookingRules
 import ua.nails.core.model.BookingRulesPeriod
@@ -38,6 +52,7 @@ import ua.nails.core.network.model.BlockClientDto
 import ua.nails.core.network.model.ComboItemsDto
 import ua.nails.core.network.model.StaffServicesDto
 import ua.nails.core.network.model.WeeklyTemplateBodyDto
+import ua.nails.core.network.model.PortfolioOrderDto
 import ua.nails.core.network.model.periodJson
 import ua.nails.core.network.model.toJson
 import ua.nails.core.network.model.CancelDto
@@ -202,6 +217,45 @@ interface MasterNetworkDataSource {
 
     /** A new subscriber token of the realtime hub; one per SSE connection (architecture 7.7, [RealtimeClient]). */
     suspend fun realtimeToken(): ApiResult<RealtimeToken>
+
+    /** The tenant profile (architecture 7.15): name, address, contacts — what the landing and «Поділитись» show. */
+    suspend fun tenantProfile(): ApiResult<TenantProfile>
+
+    /** Owner only; [version] goes to `If-Match`. A taken or reserved `slug` — 422 `errors.slug`. */
+    suspend fun updateTenantProfile(version: Long, changes: TenantProfileChanges): ApiResult<TenantProfile>
+
+    /** The landing draft with the state of publication (architecture 7.23). */
+    suspend fun landing(): ApiResult<Landing>
+
+    /** Owner only: the whole editable part of the draft; the page changes only on [publishLanding]. */
+    suspend fun updateLanding(draft: LandingDraft): ApiResult<Landing>
+
+    suspend fun publishLanding(): ApiResult<Landing>
+
+    /** Owner only; the photo stays `processing` for a few seconds. */
+    suspend fun setLandingPhoto(slot: LandingPhotoSlot, photo: PhotoUpload): ApiResult<Landing>
+
+    suspend fun removeLandingPhoto(slot: LandingPhotoSlot): ApiResult<Landing>
+
+    /** Every photo of the portfolio in the order of the page. */
+    suspend fun portfolio(): ApiResult<List<PortfolioItem>>
+
+    /** Owner only; the photo becomes the last one. More than [PortfolioItem.MAX_ITEMS] — 422 `photo`. */
+    suspend fun addPortfolioItem(photo: PhotoUpload, caption: String?): ApiResult<PortfolioItem>
+
+    /** Null or blank [caption] removes it; [version] goes to `If-Match`. */
+    suspend fun updatePortfolioCaption(id: String, version: Long, caption: String?): ApiResult<PortfolioItem>
+
+    suspend fun deletePortfolioItem(id: String): ApiResult<Unit>
+
+    /** [ids] — every photo exactly once, in the new order. */
+    suspend fun reorderPortfolio(ids: List<String>): ApiResult<List<PortfolioItem>>
+
+    /** Statistics of [from]..[to] (inclusive, at most [MAX_APPOINTMENT_DAYS] days); [staffId] — one master (owner). */
+    suspend fun statsSummary(from: LocalDate, to: LocalDate, staffId: String?): ApiResult<StatsSummary>
+
+    /** Credits for AI and SMS in percent (plan 1.5.1). */
+    suspend fun usage(): ApiResult<CreditUsage>
 
     companion object {
         /** Server limit of GET /calendar and GET /availability. */
@@ -453,6 +507,54 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
 
     override suspend fun tenantShare(): ApiResult<TenantShare> = apiCall(json) { api.tenantShare().toModel() }
 
+    override suspend fun tenantProfile(): ApiResult<TenantProfile> = apiCall(json) { api.tenantProfile().toModel() }
+
+    override suspend fun updateTenantProfile(version: Long, changes: TenantProfileChanges): ApiResult<TenantProfile> =
+        apiCall(json) { api.updateTenantProfile(version, changes.toJson()).toModel() }
+
+    override suspend fun landing(): ApiResult<Landing> = apiCall(json) { api.landing().toModel() }
+
+    override suspend fun updateLanding(draft: LandingDraft): ApiResult<Landing> = apiCall(json) { api.updateLanding(draft.toJson()).toModel() }
+
+    override suspend fun publishLanding(): ApiResult<Landing> = apiCall(json) { api.publishLanding().toModel() }
+
+    override suspend fun setLandingPhoto(slot: LandingPhotoSlot, photo: PhotoUpload): ApiResult<Landing> =
+        apiCall(json) { api.setLandingPhoto(slot.apiValue, photo.part()).toModel() }
+
+    override suspend fun removeLandingPhoto(slot: LandingPhotoSlot): ApiResult<Landing> =
+        apiCall(json) { api.removeLandingPhoto(slot.apiValue).toModel() }
+
+    override suspend fun portfolio(): ApiResult<List<PortfolioItem>> =
+        apiCall(json) { api.portfolio().data.map { it.toModel() }.sortedBy { it.position } }
+
+    override suspend fun addPortfolioItem(photo: PhotoUpload, caption: String?): ApiResult<PortfolioItem> = apiCall(json) {
+        val text = caption?.trim()?.takeIf(String::isNotEmpty)?.toRequestBody(TEXT_PLAIN)
+        api.addPortfolioItem(photo.part(), text).toModel()
+    }
+
+    override suspend fun updatePortfolioCaption(id: String, version: Long, caption: String?): ApiResult<PortfolioItem> = apiCall(json) {
+        api.updatePortfolioItem(id, version, buildJsonObject { put("caption", caption?.trim()?.takeIf(String::isNotEmpty)) }).toModel()
+    }
+
+    override suspend fun deletePortfolioItem(id: String): ApiResult<Unit> = apiCall(json) { api.deletePortfolioItem(id) }
+
+    override suspend fun reorderPortfolio(ids: List<String>): ApiResult<List<PortfolioItem>> =
+        apiCall(json) { api.reorderPortfolio(PortfolioOrderDto(ids)).data.map { it.toModel() }.sortedBy { it.position } }
+
+    override suspend fun statsSummary(from: LocalDate, to: LocalDate, staffId: String?): ApiResult<StatsSummary> {
+        require(!to.isBefore(from)) { "Empty range $from..$to" }
+        require(ChronoUnit.DAYS.between(from, to) < MasterNetworkDataSource.MAX_APPOINTMENT_DAYS) {
+            "GET /stats/summary allows at most ${MasterNetworkDataSource.MAX_APPOINTMENT_DAYS} days: $from..$to"
+        }
+        return apiCall(json) { api.statsSummary(from.toString(), to.toString(), staffId).toModel() }
+    }
+
+    override suspend fun usage(): ApiResult<CreditUsage> = apiCall(json) { api.usage().toModel() }
+
+    /** The multipart field `photo` of the landing and portfolio uploads. */
+    private fun PhotoUpload.part(): MultipartBody.Part =
+        MultipartBody.Part.createFormData("photo", fileName, bytes.toRequestBody(mimeType.toMediaType()))
+
     override suspend fun realtimeToken(): ApiResult<RealtimeToken> = apiCall(json) {
         val dto = api.realtimeToken()
         RealtimeToken(dto.token, dto.expiresAt?.let(OffsetDateTime::parse), dto.subscribeUrl)
@@ -463,5 +565,7 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
 
         /** Page size of GET /appointments: fewer round trips, the server allows up to 100. */
         const val PER_PAGE = 100
+
+        val TEXT_PLAIN = "text/plain; charset=utf-8".toMediaType()
     }
 }

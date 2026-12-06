@@ -6,6 +6,7 @@
     <string name="error_too_many_requests">Забагато запитів. Зачекайте хвилину й спробуйте знову.</string>
     <string name="error_stale">Дані вже змінилися. Оновіть екран і спробуйте ще раз.</string>
     <string name="error_forbidden">Недостатньо прав для цієї дії.</string>
+    <string name="error_tenant_suspended">Кабінет призупинено. Зверніться до адміністратора сервісу.</string>
     <string name="error_not_found">Не знайдено. Можливо, це вже видалено.</string>
     <string name="error_signed_out">Сесія завершилась. Увійдіть знову.</string>
     <string name="error_server">Сервер тимчасово недоступний. Спробуйте пізніше.</string>
@@ -31,6 +32,21 @@
     <string name="appointment_status_no_show">Неявка</string>
     <string name="appointment_status_confirmed">Підтверджено</string>
     <string name="appointment_status_unknown">Невідомий статус</string>
+
+    <!-- Where an appointment came from: the details and the statistics of sources (AppointmentSourceUi.kt). -->
+    <string name="source_web">Сторінка запису</string>
+    <string name="source_telegram_mini_app">Telegram (запис у боті)</string>
+    <string name="source_telegram_chat">Telegram</string>
+    <string name="source_viber">Viber</string>
+    <string name="source_instagram">Instagram</string>
+    <string name="source_staff_app">Записав майстер</string>
+    <string name="source_staff_voice">Голосовий помічник</string>
+    <string name="source_web_admin">Веб-кабінет</string>
+    <string name="source_unknown">Невідомо</string>
+    <string name="referral_qr">QR-код</string>
+    <string name="referral_link">посилання</string>
+    <string name="referral_ig">Instagram</string>
+    <string name="referral_tg">Telegram</string>
 
     <!-- Date and time pickers (picker/Pickers.kt). -->
     <string name="picker_ok">Готово</string>

@@ -20,6 +20,17 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import ua.nails.core.model.AccentPreset
+import ua.nails.core.model.AddressPrecision
+import ua.nails.core.model.CreditState
+import ua.nails.core.model.CreditUsage
+import ua.nails.core.model.LandingBlock
+import ua.nails.core.model.LandingContactKind
+import ua.nails.core.model.LandingPhotoSlot
+import ua.nails.core.model.PhotoStatus
+import ua.nails.core.model.PhotoUpload
+import ua.nails.core.model.TenantContacts
+import ua.nails.core.model.TenantProfileChanges
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentSource
 import ua.nails.core.model.AppointmentStatus
@@ -733,6 +744,189 @@ class ServerContractV0Test {
         assertEquals("/.well-known/mercure", hub.encodedPath)
         assertTrue("own user topic", hub.queryParameter("match")!!.contains("/rt/t/"))
         assertTrue("the owner's masters by URL pattern", hub.queryParameter("match_urlpattern")!!.endsWith("/s/:staff"))
+    }
+
+    // Profile, landing, portfolio, statistics and credits (plan 1.4.5), recorded from a local server: README.md of the fixtures.
+
+    @Test
+    fun profileIsReadAndAPatchSendsOnlyTheChangesWithExplicitNulls() = runTest {
+        tokens.token = "t"
+        reply(200, "tenant_200.json")
+        reply(200, "tenant_update_200.json")
+        reply(422, "problem_422_slug_taken.json", "application/problem+json")
+        reply(422, "problem_422_profile_fields.json", "application/problem+json")
+
+        val bare = (source.tenantProfile() as ApiResult.Success).value
+        val updated = (
+            source.updateTenantProfile(
+                bare.version,
+                TenantProfileChanges(
+                    city = Patch("Київ"),
+                    address = Patch("вул. Хрещатик, 1"),
+                    addressPrecision = AddressPrecision.District,
+                    phonePublic = Patch("0441234567"),
+                    instagramUsername = Patch("@Demo.Nails"),
+                    viberUrl = Patch(null),
+                ),
+            ) as ApiResult.Success
+            ).value
+        val slugTaken = (source.updateTenantProfile(2, TenantProfileChanges(slug = "Demo-Studio")) as ApiResult.Failure).error
+        val fields = (source.updateTenantProfile(2, TenantProfileChanges(name = " ")) as ApiResult.Failure).error
+
+        assertEquals("/api/v1/tenant", server.takeRequest().url.encodedPath)
+        assertEquals("demo", bare.slug)
+        assertEquals("Демо-майстер", bare.name)
+        assertNull(bare.city)
+        assertEquals(AddressPrecision.Exact, bare.addressPrecision)
+        assertEquals(TenantContacts(), bare.contacts)
+        val patch = server.takeRequest()
+        assertEquals("PATCH", patch.method)
+        assertEquals("1", patch.headers["If-Match"])
+        val body = NetworkJson.parseToJsonElement(patch.body!!.utf8()).jsonObject
+        assertEquals(setOf("city", "address", "address_precision", "contacts"), body.keys)
+        assertEquals("district", body["address_precision"]?.jsonPrimitive?.content)
+        val contacts = body["contacts"]!!.jsonObject
+        assertEquals("0441234567", contacts["phone_public"]?.jsonPrimitive?.content)
+        assertEquals("a cleared contact is an explicit null", JsonNull, contacts["viber_url"])
+        assertEquals("+380441234567", updated.contacts.phonePublic)
+        assertEquals("demo.nails", updated.contacts.instagramUsername)
+        assertEquals(AddressPrecision.District, updated.addressPrecision)
+        assertEquals(2L, updated.version)
+        val slugBody = NetworkJson.parseToJsonElement(server.takeRequest().body!!.utf8()).jsonObject
+        assertEquals("demo-studio", slugBody["slug"]?.jsonPrimitive?.content)
+        assertEquals(listOf("Ця адреса вже зайнята. Оберіть іншу."), slugTaken.problem?.fieldErrors?.get("slug"))
+        assertTrue(fields.problem!!.fieldErrors.keys.containsAll(listOf("name", "contacts.instagram_username", "contacts.viber_url")))
+    }
+
+    @Test
+    fun landingDraftPhotosAndPublicationAreRead() = runTest {
+        tokens.token = "t"
+        reply(200, "landing_200.json")
+        reply(200, "landing_update_200.json")
+        reply(201, "landing_photo_201.json")
+        reply(200, "landing_publish_200.json")
+        reply(422, "problem_422_landing.json", "application/problem+json")
+        reply(422, "problem_422_photo.json", "application/problem+json")
+
+        val fresh = (source.landing() as ApiResult.Success).value
+        val draft = fresh.draft.copy(
+            accentColor = "teal",
+            headline = "Манікюр і педикюр на Подолі",
+            about = null,
+            contacts = fresh.draft.contacts.reversed(),
+            blocks = fresh.draft.blocks + (LandingBlock.Portfolio to false),
+            indexable = false,
+        )
+        val saved = (source.updateLanding(draft) as ApiResult.Success).value
+        val withPhoto = (source.setLandingPhoto(LandingPhotoSlot.Hero, PhotoUpload(byteArrayOf(-1, -40, -1), "image/jpeg", "photo.jpg")) as ApiResult.Success).value
+        val published = (source.publishLanding() as ApiResult.Success).value
+        val refused = (source.updateLanding(draft.copy(accentColor = "#ffff00")) as ApiResult.Failure).error
+        val badPhoto = (source.setLandingPhoto(LandingPhotoSlot.Avatar, PhotoUpload(byteArrayOf(1), "image/jpeg", "photo.jpg")) as ApiResult.Failure).error
+
+        assertEquals("/api/v1/tenant/landing", server.takeRequest().url.encodedPath)
+        assertEquals("https://example.ua/demo", fresh.url)
+        assertEquals("violet", fresh.draft.accentColor)
+        assertEquals(8, fresh.accentPresets.size)
+        assertEquals(AccentPreset("teal", "#0e7c7b"), fresh.accentPresets.first { it.key == "teal" })
+        assertNull("never published", fresh.publishedAt)
+        assertEquals(LandingContactKind.entries, fresh.draft.contacts.map { it.kind })
+        assertTrue("nothing filled in the bare profile", fresh.draft.contacts.none { it.filled })
+        assertTrue(fresh.draft.services.isNotEmpty())
+        assertTrue(LandingBlock.entries.all { fresh.draft.isShown(it) })
+
+        val put = server.takeRequest()
+        assertEquals("PUT", put.method)
+        val body = NetworkJson.parseToJsonElement(put.body!!.utf8()).jsonObject
+        assertEquals("the whole editable part", setOf("accent_color", "headline", "about", "contacts", "services", "blocks", "indexable"), body.keys)
+        assertEquals("no text is an explicit null", JsonNull, body["about"])
+        assertEquals("viber", body["contacts"]!!.jsonArray.first().jsonObject["kind"]?.jsonPrimitive?.content)
+        assertEquals("false", body["blocks"]!!.jsonObject["portfolio"]?.jsonPrimitive?.content)
+        assertEquals("teal", saved.draft.accentColor)
+        assertEquals("Манікюр і педикюр на Подолі", saved.draft.headline)
+        assertTrue(saved.hasUnpublishedChanges)
+
+        val upload = server.takeRequest()
+        assertEquals("/api/v1/tenant/landing/photos/hero", upload.url.encodedPath)
+        assertTrue(upload.headers["Content-Type"]!!.startsWith("multipart/form-data"))
+        val multipart = upload.body!!.utf8()
+        assertTrue("the part is called photo", multipart.contains("name=\"photo\"; filename=\"photo.jpg\""))
+        assertTrue(multipart.contains("Content-Type: image/jpeg"))
+        assertEquals(PhotoStatus.Processing, withPhoto.hero?.status)
+        assertNull(withPhoto.hero?.url)
+
+        assertEquals("/api/v1/tenant/landing/publish", server.takeRequest().url.encodedPath)
+        assertEquals(OffsetDateTime.parse("2026-12-06T21:09:38+02:00"), published.publishedAt)
+        assertEquals(false, published.hasUnpublishedChanges)
+        assertEquals(PhotoStatus.Ready, published.hero?.status)
+        assertEquals("https://example.ua/media/l/269t6tsXK972Dillxb4ti6g4-320.webp", published.hero?.thumbnailUrl)
+        assertTrue(refused.problem!!.fieldErrors.containsKey("accent_color"))
+        assertTrue(badPhoto.problem!!.fieldErrors.containsKey("photo"))
+    }
+
+    @Test
+    fun portfolioPhotosCaptionsAndOrderAreRead() = runTest {
+        tokens.token = "t"
+        reply(201, "portfolio_create_201.json")
+        reply(200, "portfolio_200.json")
+        reply(200, "portfolio_update_200.json")
+        reply(200, "portfolio_order_200.json")
+        server.enqueue(MockResponse(code = 204))
+
+        val added = (source.addPortfolioItem(PhotoUpload(byteArrayOf(1, 2), "image/jpeg", "photo.jpg"), " Нюдовий манікюр ") as ApiResult.Success).value
+        val items = (source.portfolio() as ApiResult.Success).value
+        val captioned = (source.updatePortfolioCaption(items.first().id, 1, "Френч") as ApiResult.Success).value
+        val reordered = (source.reorderPortfolio(items.map { it.id }.reversed()) as ApiResult.Success).value
+        val deleted = source.deletePortfolioItem(items.last().id)
+
+        val create = server.takeRequest()
+        assertEquals("/api/v1/portfolio", create.url.encodedPath)
+        val multipart = create.body!!.utf8()
+        assertTrue(multipart.contains("name=\"photo\"; filename=\"photo.jpg\""))
+        assertTrue("the caption is a part of its own, trimmed", multipart.contains("name=\"caption\"") && multipart.contains("Нюдовий манікюр\r\n"))
+        assertEquals(PhotoStatus.Processing, added.status)
+        assertEquals("Нюдовий манікюр", added.caption)
+        server.takeRequest()
+        assertEquals(2, items.size)
+        assertEquals(listOf(0, 1), items.map { it.position })
+        assertEquals(PhotoStatus.Ready, items.first().status)
+        assertEquals("https://example.ua/media/l/YJ12eBm5HxqyFPaE1lI9Wjmz-320.webp", items.first().thumbnailUrl)
+        val patch = server.takeRequest()
+        assertEquals("1", patch.headers["If-Match"])
+        assertEquals("Френч", NetworkJson.parseToJsonElement(patch.body!!.utf8()).jsonObject["caption"]?.jsonPrimitive?.content)
+        assertEquals(2L, captioned.version)
+        val order = server.takeRequest()
+        assertEquals(items.map { it.id }.reversed(), NetworkJson.parseToJsonElement(order.body!!.utf8()).jsonObject["ids"]!!.jsonArray.map { it.jsonPrimitive.content })
+        assertEquals(items.map { it.id }.reversed(), reordered.map { it.id })
+        assertEquals("DELETE", server.takeRequest().method)
+        assertTrue(deleted is ApiResult.Success)
+    }
+
+    @Test
+    fun statisticsKeepQrLinkAndInstagramApartAndCreditsArePercentOnly() = runTest {
+        tokens.token = "t"
+        reply(200, "stats_summary_200.json")
+        reply(200, "usage_200.json")
+
+        val stats = (source.statsSummary(LocalDate.of(2026, 11, 6), LocalDate.of(2027, 1, 20), null) as ApiResult.Success).value
+        val usage = (source.usage() as ApiResult.Success).value
+
+        val request = server.takeRequest()
+        assertEquals("/api/v1/stats/summary", request.url.encodedPath)
+        assertEquals("2026-11-06", request.url.queryParameter("from"))
+        assertEquals("2027-01-20", request.url.queryParameter("to"))
+        assertNull("no staff for the whole studio", request.url.queryParameter("staff"))
+        assertEquals(22, stats.appointments.total)
+        assertEquals(1, stats.appointments.noShow)
+        assertEquals(3, stats.cancellations.byStaff)
+        assertEquals(Money(72_500, "UAH"), stats.revenue)
+        assertEquals(Money(72_500, "UAH"), stats.averageCheck)
+        assertEquals(ServiceKind.Main, stats.topServices.single().kind)
+        val web = stats.sources.filter { it.source == AppointmentSource.Web }
+        assertEquals("qr, link and ig are separate rows", setOf(null, "qr", "link", "ig"), web.map { it.referralSrc }.toSet())
+        assertEquals(stats.appointments.total, stats.sources.sumOf { it.appointments })
+        assertEquals(12, stats.clients.new)
+        assertEquals("/api/v1/usage", server.takeRequest().url.encodedPath)
+        assertEquals(CreditUsage(100, CreditState.Ok, LocalDate.of(2026, 12, 31), aiDailyLimitReached = false), usage)
     }
 
     private fun reschedule() = Reschedule(

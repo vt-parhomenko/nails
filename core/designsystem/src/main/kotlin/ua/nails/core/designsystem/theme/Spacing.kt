@@ -30,6 +30,8 @@ data class Spacing(
     val swatchSize: Dp = 24.dp,
     /** Largest side of the QR code on the screen (plan 1.4.10): big enough to scan from a phone, not wider on tablets. */
     val qrMaxSize: Dp = 360.dp,
+    /** A photo in a list row: the portfolio, the cover and avatar of the landing (plan 1.4.5). */
+    val thumbnailSize: Dp = 72.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }

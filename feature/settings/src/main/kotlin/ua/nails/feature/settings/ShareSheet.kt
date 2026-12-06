@@ -58,6 +58,7 @@ import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.TenantShare
 import ua.nails.core.ui.error.text
 import ua.nails.core.ui.navigation.LocalNavigator
+import ua.nails.core.ui.navigation.ProfileKey
 
 @Composable
 fun ShareRoute(viewModel: ShareViewModel = hiltViewModel()) {
@@ -76,8 +77,7 @@ fun ShareRoute(viewModel: ShareViewModel = hiltViewModel()) {
             onCopy = { label, text -> context.copy(label, text) },
             onOpen = { url -> context.open(url) },
             onRetry = viewModel::refresh,
-            // The profile screen comes with plan 1.4.5: then «Додати … у профілі» opens it.
-            onOpenProfile = null,
+            onOpenProfile = { navigator.navigate(ProfileKey) },
         ),
     )
 }

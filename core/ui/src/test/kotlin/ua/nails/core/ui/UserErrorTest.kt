@@ -23,6 +23,7 @@ class UserErrorTest {
             http(412, ProblemCode.VERSION_MISMATCH) to UserError.Stale,
             http(412) to UserError.Stale,
             http(403, ProblemCode.FORBIDDEN) to UserError.Forbidden,
+            http(403, ProblemCode.TENANT_SUSPENDED) to UserError.Suspended,
             http(404) to UserError.NotFound,
             http(428, ProblemCode.PRECONDITION_REQUIRED) to UserError.Server,
             http(500, ProblemCode.SERVER_ERROR) to UserError.Server,

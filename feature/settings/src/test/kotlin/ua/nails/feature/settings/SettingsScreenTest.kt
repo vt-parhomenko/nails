@@ -22,6 +22,8 @@ import ua.nails.core.model.Appearance
 import ua.nails.core.model.ColorSchemeName
 import ua.nails.core.model.ThemeMode
 import ua.nails.core.testing.FakeAppearanceRepository
+import ua.nails.core.testing.FakeStatsRepository
+import ua.nails.core.testing.FakeVoicePreferencesRepository
 import ua.nails.core.testing.MainDispatcherRule
 
 /** «Налаштування» → «Оформлення» (plan 1.4.12) on Robolectric SDK 36. */
@@ -35,7 +37,7 @@ class SettingsScreenTest {
 
     @Test
     fun newUserSeesVioletAsTheSystemSays() = runTest {
-        val viewModel = SettingsViewModel(FakeAppearanceRepository())
+        val viewModel = SettingsViewModel(FakeAppearanceRepository(), FakeVoicePreferencesRepository(), FakeStatsRepository())
         compose.setContent {
             val state by viewModel.state.collectAsState()
             NailsTheme { SettingsScreen(state = state, onColorScheme = viewModel::selectColorScheme, onThemeMode = viewModel::selectThemeMode) }
@@ -55,7 +57,7 @@ class SettingsScreenTest {
     @Test
     fun choiceIsStoredAndShownAtOnce() = runTest {
         val repository = FakeAppearanceRepository()
-        val viewModel = SettingsViewModel(repository)
+        val viewModel = SettingsViewModel(repository, FakeVoicePreferencesRepository(), FakeStatsRepository())
         compose.setContent {
             val state by viewModel.state.collectAsState()
             // The screen sits in the theme it changes, as in the app.

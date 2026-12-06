@@ -9,6 +9,30 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import ua.nails.core.model.AccentPreset
+import ua.nails.core.model.AddressPrecision
+import ua.nails.core.model.AppointmentCounts
+import ua.nails.core.model.CancellationCounts
+import ua.nails.core.model.ClientCounts
+import ua.nails.core.model.CreditState
+import ua.nails.core.model.CreditUsage
+import ua.nails.core.model.Landing
+import ua.nails.core.model.LandingBlock
+import ua.nails.core.model.LandingContact
+import ua.nails.core.model.LandingContactKind
+import ua.nails.core.model.LandingDraft
+import ua.nails.core.model.LandingPhoto
+import ua.nails.core.model.LandingService
+import ua.nails.core.model.PhotoStatus
+import ua.nails.core.model.PortfolioItem
+import ua.nails.core.model.SourceCount
+import ua.nails.core.model.StatsSummary
+import ua.nails.core.model.TenantContacts
+import ua.nails.core.model.TenantProfile
+import ua.nails.core.model.TenantProfileChanges
+import ua.nails.core.model.TopService
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentItem
 import ua.nails.core.model.AppointmentSource
@@ -464,3 +488,121 @@ internal fun TenantShareDto.toModel() = TenantShare(
     instagram = instagram?.let { InstagramShare(it.url, it.username) },
     viber = viber?.let { ViberShare(it.url) },
 )
+
+internal fun TenantProfileDto.toModel() = TenantProfile(
+    id = id,
+    slug = slug,
+    name = name,
+    mode = TenantMode.fromApi(mode),
+    city = city?.takeIf(String::isNotBlank),
+    address = address?.takeIf(String::isNotBlank),
+    addressPrecision = AddressPrecision.fromApi(addressPrecision),
+    lat = lat,
+    lng = lng,
+    contacts = TenantContacts(
+        phonePublic = contacts.phonePublic?.takeIf(String::isNotBlank),
+        instagramUsername = contacts.instagramUsername?.takeIf(String::isNotBlank),
+        viberUrl = contacts.viberUrl?.takeIf(String::isNotBlank),
+    ),
+    version = version,
+)
+
+/**
+ * PATCH /tenant body (architecture 7.15): only the changed fields; an explicit `null` clears an optional field, and in
+ * `contacts` removes a contact (contacts are merged by key on the server). Built by hand: the API's JSON drops nulls.
+ */
+internal fun TenantProfileChanges.toJson(): JsonObject = buildJsonObject {
+    name?.let { put("name", it.trim()) }
+    slug?.let { put("slug", it.trim().lowercase()) }
+    city?.let { put("city", it.value.cleaned()) }
+    address?.let { put("address", it.value.cleaned()) }
+    addressPrecision?.let { put("address_precision", it.apiValue) }
+    if (phonePublic != null || instagramUsername != null || viberUrl != null) {
+        put(
+            "contacts",
+            buildJsonObject {
+                phonePublic?.let { put("phone_public", it.value.cleaned()) }
+                instagramUsername?.let { put("instagram_username", it.value.cleaned()) }
+                viberUrl?.let { put("viber_url", it.value.cleaned()) }
+            },
+        )
+    }
+}
+
+private fun String?.cleaned(): String? = this?.trim()?.takeIf(String::isNotEmpty)
+
+internal fun LandingDto.toModel() = Landing(
+    url = url,
+    draft = LandingDraft(
+        accentColor = accentColor,
+        headline = headline?.takeIf(String::isNotBlank),
+        about = about?.takeIf(String::isNotBlank),
+        contacts = contacts.mapNotNull { dto ->
+            LandingContactKind.fromApi(dto.kind)?.let { LandingContact(it, dto.visible, dto.filled) }
+        },
+        services = services.map { LandingService(it.serviceId, it.name, it.visible) },
+        blocks = LandingBlock.entries.associateWith { block -> (blocks[block.apiValue] as? JsonPrimitive)?.booleanOrNull ?: true },
+        indexable = indexable,
+    ),
+    accentPresets = accentPresets.map { AccentPreset(it.key, it.color) },
+    hero = hero?.toModel(),
+    avatar = avatar?.toModel(),
+    publishedAt = publishedAt?.let(OffsetDateTime::parse),
+    hasUnpublishedChanges = hasUnpublishedChanges,
+    version = version,
+)
+
+private fun LandingPhotoDto.toModel() = LandingPhoto(PhotoStatus.fromApi(status), width, height, url, thumbnailUrl)
+
+/**
+ * PUT /tenant/landing body: the whole editable part (architecture 7.23) — every key, texts as an explicit `null`.
+ * Contacts this build does not know are not in the draft and the page shows them at the end.
+ */
+internal fun LandingDraft.toJson(): JsonObject = buildJsonObject {
+    put("accent_color", accentColor)
+    put("headline", headline.cleaned())
+    put("about", about?.trim()?.takeIf(String::isNotEmpty))
+    put("contacts", JsonArray(contacts.map { buildJsonObject { put("kind", it.kind.apiValue); put("visible", it.visible) } }))
+    put("services", JsonArray(services.map { buildJsonObject { put("service_id", it.serviceId); put("visible", it.visible) } }))
+    put("blocks", buildJsonObject { LandingBlock.entries.forEach { put(it.apiValue, isShown(it)) } })
+    put("indexable", indexable)
+}
+
+internal fun PortfolioItemDto.toModel() = PortfolioItem(
+    id = id,
+    status = PhotoStatus.fromApi(status),
+    width = width,
+    height = height,
+    url = url,
+    thumbnailUrl = thumbnailUrl,
+    caption = caption?.takeIf(String::isNotBlank),
+    staffId = staffId,
+    serviceId = serviceId,
+    position = position,
+    version = version,
+)
+
+internal fun StatsSummaryDto.toModel(): StatsSummary {
+    val currency = currency ?: DEFAULT_CURRENCY
+    return StatsSummary(
+        from = LocalDate.parse(from),
+        to = LocalDate.parse(to),
+        staffId = staffId,
+        appointments = with(appointments) { AppointmentCounts(total, pending, confirmed, completed, cancelled, declined, noShow) },
+        cancellations = with(cancellations) { CancellationCounts(total, byClient, byStaff, byOther) },
+        revenue = Money(revenueAmount, currency),
+        averageCheck = averageCheckAmount?.let { Money(it, currency) },
+        topServices = topServices.map { TopService(it.serviceId, it.name, ServiceKind.fromApi(it.kind), it.visits) },
+        sources = sources.map { SourceCount(AppointmentSource.fromApi(it.source), it.referralSrc?.takeIf(String::isNotBlank), it.appointments) },
+        clients = ClientCounts(clients.total, clients.new, clients.returning),
+    )
+}
+
+internal fun UsageDto.toModel() = CreditUsage(
+    remainingPercent = remainingPercent.coerceIn(0, MAX_PERCENT),
+    state = CreditState.fromApi(state),
+    periodEndsOn = periodEndsOn?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+    aiDailyLimitReached = aiDailyLimitReached,
+)
+
+private const val MAX_PERCENT = 100

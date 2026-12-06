@@ -220,9 +220,25 @@ Bearer. Відповідь `204` без тіла. Помилка мережі н
 
 Хаб закриває потік на 80–100 % залишку строку токена: тоді застосунок одразу бере новий токен. 401 хаба — новий токен одразу (удруге поспіль — з паузою); обрив чи інша відмова — паузи 1, 2, 4… до 60 с (±20 %). Історії в хаба немає, тож потік, відкритий знову після обриву, перечитує відкритий екран повністю.
 
+### Профіль, лендінг, статистика (задача 1.4.5)
+
+| Запит | Що надсилає застосунок | Що читає |
+|---|---|---|
+| `GET /tenant` | — | `slug`, `name`, `city`, `address`, `address_precision`, `contacts {phone_public, instagram_username, viber_url}`, `version` (`lat`/`lng` читає, але не змінює) |
+| `PATCH /tenant` | Лише змінені поля з `If-Match`; явний `null` очищає поле, у `contacts` — прибирає контакт; `slug` — з екрана «Лендінг» | Профіль після зміни; 422 `errors.<поле>` (`contacts.instagram_username` тощо) — під полем; 412 — перечитати, введене лишається; майстру студії — 403 (екран лише читає) |
+| `GET /tenant/landing` | — | Чернетку: `accent_color`, `accent_presets`, `headline`, `about`, `hero`/`avatar` (`status`, `thumbnail_url`), `contacts [{kind, visible, filled}]`, `services`, `blocks`, `indexable`, `published_at`, `has_unpublished_changes`, `url` |
+| `PUT /tenant/landing` | Уся редагована частина: кожен ключ, тексти — явний `null`; контакти й послуги — у порядку показу | Чернетку; 422 `errors.accent_color` / `headline` / `about` — під полем, решта — текстом |
+| `POST /tenant/landing/publish` | — (незбережене спершу зберігається `PUT`) | Чернетку з новим `published_at` |
+| `POST`, `DELETE /tenant/landing/photos/{hero\|avatar}` | Multipart `photo`: JPEG, зроблений на телефоні (до 2560 пікселів, без EXIF; HEIC стає JPEG) | Чернетку; фото `processing` — перечитати кожні 3 с, поки екран видно |
+| `GET /portfolio`, `POST /portfolio` (multipart `photo`, `caption?`), `PATCH /portfolio/{id}` (`If-Match`, `caption`), `DELETE /portfolio/{id}`, `PUT /portfolio/order {ids}` | Фото по одному; новий порядок — усі `id` | Фото в порядку показу; 31-ше — 422 `photo`; 404 на видалення — уже видалено |
+| `GET /stats/summary?from&to[&staff]` | Тиждень, місяць чи рік (≤ 366 днів); `staff` — лише власник студії | Записи за статусами, `cancellations.by_client/by_staff/by_other`, `revenue_amount`, `average_check_amount`, `top_services`, `sources [{source, referral_src}]` (`qr`, `link`, `ig` — окремі рядки), `clients.new/returning` |
+| `GET /usage` (1.5.1) | — | `remaining_percent`, `state`, `period_ends_on`, `ai_daily_limit_reached`; немає відповіді (офлайн, старий сервер) — рядок кредитів не показується |
+
+`403 tenant_suspended` будь-якого запиту — «Кабінет призупинено. Зверніться до адміністратора сервісу.» (`UserError.Suspended`), на вході — окремий текст.
+
 ### Чого застосунок ще не використовує
 
 `GET /availability` з `exclude_appointment_id` сервер не приймає (лише клієнтські `/b/{code}/slots`, 1.3.3), тож у формі перенесення власний час запису виглядає зайнятим — майстер може обрати його через «Інший час».
 
 
-`GET/PATCH /api/v1/tenant` (1.2.12) — екран «Профіль» (1.4.5). Відповіді загорнуто в `{"data": …}` (арх. 7.15); PATCH — з `If-Match`, зміна профілю доступна лише власнику (майстру студії — 403 `forbidden`).
+`GET /staff`, `PATCH /staff/{id}` (1.2.9) — екрана «Майстри» для власника студії ще немає.

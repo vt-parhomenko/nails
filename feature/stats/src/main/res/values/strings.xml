@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <!-- «Статистика» (plan 1.4.5, architecture 10.4, 7.22). -->
+    <string name="stats_title">Статистика</string>
+    <string name="stats_back">Назад</string>
+    <string name="stats_retry">Повторити</string>
+    <string name="stats_period_week">Тиждень</string>
+    <string name="stats_period_month">Місяць</string>
+    <string name="stats_period_year">Рік</string>
+    <string name="stats_previous">Попередній період</string>
+    <string name="stats_next">Наступний період</string>
+    <string name="stats_all_staff">Усі</string>
+    <string name="stats_appointments">Записи</string>
+    <string name="stats_total">Усього</string>
+    <string name="stats_completed">Виконано</string>
+    <string name="stats_confirmed">Заплановано</string>
+    <string name="stats_pending">Очікують підтвердження</string>
+    <string name="stats_cancelled">Скасовано</string>
+    <string name="stats_cancelled_by">клієнтом %1$d · майстром %2$d · інше %3$d</string>
+    <string name="stats_declined">Відхилено</string>
+    <string name="stats_no_show">Не прийшли</string>
+    <string name="stats_money">Гроші</string>
+    <string name="stats_revenue">Виручка</string>
+    <string name="stats_average_check">Середній чек</string>
+    <string name="stats_none">—</string>
+    <string name="stats_money_hint">За виконаними записами, за фактично сплаченою сумою.</string>
+    <string name="stats_clients">Клієнти</string>
+    <string name="stats_clients_new">Нові</string>
+    <string name="stats_clients_returning">Повторні</string>
+    <string name="stats_top_services">Популярні послуги</string>
+    <string name="stats_top_services_empty">Виконаних записів у цьому періоді ще немає.</string>
+    <string name="stats_sources">Звідки записи</string>
+    <string name="stats_sources_empty">Записів у цьому періоді немає.</string>
+    <string name="stats_sources_hint">QR-код, посилання й Instagram — за посиланнями з «Поділитись».</string>
+    <string name="stats_source_with_referral">%1$s · %2$s</string>
+    <string name="stats_source_count">%1$d · %2$d%%</string>
+    <string name="stats_credits">Кредити AI і SMS</string>
+    <string name="stats_credits_left">Залишилось %1$d%%</string>
+    <string name="stats_credits_ok">Їх витрачають голосовий помічник і SMS.</string>
+    <string name="stats_credits_low">Залишилось мало: коли кредити скінчаться, голосовий помічник і SMS зупиняться до нового місяця.</string>
+    <string name="stats_credits_exhausted">Вичерпано: голосовий помічник і SMS зупинено до нового місяця. Записи вручну працюють.</string>
+    <string name="stats_credits_daily_limit">Денний ліміт голосового помічника вичерпано до півночі.</string>
+    <plurals name="stats_visits">
+        <item quantity="one">%1$d візит</item>
+        <item quantity="few">%1$d візити</item>
+        <item quantity="many">%1$d візитів</item>
+        <item quantity="other">%1$d візиту</item>
+    </plurals>
+</resources>

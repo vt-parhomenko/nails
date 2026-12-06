@@ -34,7 +34,10 @@ import ua.nails.app.navigation.tabTag
 import ua.nails.core.datastore.SessionStore
 import ua.nails.core.datastore.StoredSession
 import ua.nails.feature.settings.TAG_MORE_LIST
+import ua.nails.feature.settings.TAG_MORE_LANDING
+import ua.nails.feature.settings.TAG_MORE_PROFILE
 import ua.nails.feature.settings.TAG_MORE_RULES
+import ua.nails.feature.settings.TAG_MORE_STATS
 import ua.nails.feature.settings.TAG_MORE_SCHEDULE
 import ua.nails.feature.settings.TAG_MORE_SERVICES
 import ua.nails.feature.settings.TAG_SIGN_OUT
@@ -153,13 +156,37 @@ class AppLaunchTest {
 
         // Online-only screens: the server is unreachable here, so each opens with its title and a retry.
         listOf(TAG_MORE_SERVICES to "Послуги", TAG_MORE_SCHEDULE to "Графік роботи", TAG_MORE_RULES to "Правила запису").forEach { (tag, title) ->
-            compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(TAG_MORE_LIST).fetchSemanticsNodes().isNotEmpty() }
+            // «Ще» grew in plan 1.4.5: on a small screen the row may be below the fold.
+            compose.onNodeWithTag(TAG_MORE_LIST).performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performClick()
             compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().size == 1 && compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
             compose.onNodeWithTag(tabTag(TopLevelDestination.More)).assertIsSelected()
             scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         }
-        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(TAG_MORE_SERVICES).fetchSemanticsNodes().isNotEmpty() }
+        // Back on «Ще», scrolled as it was left.
+        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(TAG_MORE_RULES).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun statsLandingAndProfileOpenFromMoreAndBackReturnsThere() {
+        runBlocking { sessions.save(StoredSession(token = "1|test", tenantName = "Майстер Альфа", timeZone = "Europe/Kyiv")) }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag(tabTag(TopLevelDestination.More)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag(tabTag(TopLevelDestination.More)).performClick()
+
+        // Plan 1.4.5; online-only screens with the server unreachable: each opens with its title.
+        listOf(TAG_MORE_STATS to "Статистика", TAG_MORE_LANDING to "Лендінг", TAG_MORE_PROFILE to "Профіль").forEach { (tag, title) ->
+            compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(TAG_MORE_LIST).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithTag(TAG_MORE_LIST).performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performClick()
+            compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithText(title).fetchSemanticsNodes().size == 1 && compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isEmpty() }
+            compose.onNodeWithTag(tabTag(TopLevelDestination.More)).assertIsSelected()
+            scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+        }
+        compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(TAG_MORE_LIST).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test

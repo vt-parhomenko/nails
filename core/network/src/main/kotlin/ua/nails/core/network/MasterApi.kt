@@ -1,12 +1,16 @@
 package ua.nails.core.network
 
 import kotlinx.serialization.json.JsonObject
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
+import retrofit2.http.Multipart
 import retrofit2.http.PATCH
 import retrofit2.http.POST
+import retrofit2.http.Part
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
@@ -38,6 +42,12 @@ import ua.nails.core.network.model.ListDto
 import ua.nails.core.network.model.MeDto
 import ua.nails.core.network.model.PageDto
 import ua.nails.core.network.model.RealtimeTokenDto
+import ua.nails.core.network.model.LandingDto
+import ua.nails.core.network.model.PortfolioItemDto
+import ua.nails.core.network.model.PortfolioOrderDto
+import ua.nails.core.network.model.StatsSummaryDto
+import ua.nails.core.network.model.TenantProfileDto
+import ua.nails.core.network.model.UsageDto
 import ua.nails.core.network.model.RescheduleDto
 import ua.nails.core.network.model.ServiceDto
 import ua.nails.core.network.model.StaffAvailabilityDto
@@ -297,4 +307,63 @@ internal interface MasterApi {
      */
     @POST("api/v1/realtime/token")
     suspend fun realtimeToken(): RealtimeTokenDto
+
+    // Profile, landing and portfolio (architecture 7.15, 7.23): any member reads, only the owner changes (403 for a
+    // studio master).
+
+    @GET("api/v1/tenant")
+    suspend fun tenantProfile(): TenantProfileDto
+
+    /** Only the given fields change; the body is built by hand to send explicit nulls (`TenantProfileChanges.toJson`). */
+    @PATCH("api/v1/tenant")
+    suspend fun updateTenantProfile(@Header(HEADER_IF_MATCH) version: Long, @Body body: JsonObject): TenantProfileDto
+
+    @GET("api/v1/tenant/landing")
+    suspend fun landing(): LandingDto
+
+    /** The whole editable part of the draft (every key, texts as null); no `If-Match` — a whole replacement. */
+    @PUT("api/v1/tenant/landing")
+    suspend fun updateLanding(@Body body: JsonObject): LandingDto
+
+    @POST("api/v1/tenant/landing/publish")
+    suspend fun publishLanding(): LandingDto
+
+    /** [slot] — `hero` or `avatar`; 201 with the draft, the photo `processing` for a few seconds. */
+    @Multipart
+    @POST("api/v1/tenant/landing/photos/{slot}")
+    suspend fun setLandingPhoto(@Path("slot") slot: String, @Part photo: MultipartBody.Part): LandingDto
+
+    @DELETE("api/v1/tenant/landing/photos/{slot}")
+    suspend fun removeLandingPhoto(@Path("slot") slot: String): LandingDto
+
+    /** All photos in the order of the page (at most 30, no pages). */
+    @GET("api/v1/portfolio")
+    suspend fun portfolio(): ListDto<PortfolioItemDto>
+
+    /** The photo becomes the last one, `processing`; the 31st — 422 `photo`. */
+    @Multipart
+    @POST("api/v1/portfolio")
+    suspend fun addPortfolioItem(@Part photo: MultipartBody.Part, @Part("caption") caption: RequestBody?): PortfolioItemDto
+
+    @PATCH("api/v1/portfolio/{id}")
+    suspend fun updatePortfolioItem(@Path("id") id: String, @Header(HEADER_IF_MATCH) version: Long, @Body body: JsonObject): PortfolioItemDto
+
+    /** 204. */
+    @DELETE("api/v1/portfolio/{id}")
+    suspend fun deletePortfolioItem(@Path("id") id: String)
+
+    /** Exactly every photo once, in the new order (otherwise 422 `ids`). */
+    @PUT("api/v1/portfolio/order")
+    suspend fun reorderPortfolio(@Body body: PortfolioOrderDto): ListDto<PortfolioItemDto>
+
+    /**
+     * Inclusive dates in the tenant time zone, at most 366 days (architecture 7.22). [staff] — one master (owner);
+     * a studio master always gets their own statistics.
+     */
+    @GET("api/v1/stats/summary")
+    suspend fun statsSummary(@Query("from") from: String, @Query("to") to: String, @Query("staff") staff: String?): StatsSummaryDto
+
+    /** Credits for AI and SMS in percent (plan 1.5.1); the same for every member of the studio. */
+    @GET("api/v1/usage")
+    suspend fun usage(): UsageDto
 }

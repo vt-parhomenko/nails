@@ -71,6 +71,8 @@ import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CancelReason
 import ua.nails.core.model.Money
 import ua.nails.core.model.UaPhone
+import ua.nails.core.ui.appointment.labelRes
+import ua.nails.core.ui.appointment.referralLabelRes
 import ua.nails.core.ui.appointment.fullLabelRes
 import ua.nails.core.ui.appointment.labelColor
 import ua.nails.core.ui.error.UserError

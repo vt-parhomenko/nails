@@ -10,6 +10,7 @@
     <string name="login_submit">Увійти</string>
     <string name="login_error_invalid">Неправильний номер або код. Перевірте й спробуйте ще раз.</string>
     <string name="login_error_no_membership">У цього номера немає доступу до жодного кабінету. Зверніться до власника студії або в підтримку.</string>
+    <string name="login_error_suspended">Кабінет призупинено. Зверніться до адміністратора сервісу.</string>
     <string name="login_error_too_many">Забагато спроб. Зачекайте кілька хвилин і спробуйте знову.</string>
     <string name="login_error_network">Немає зв’язку із сервером. Перевірте інтернет.</string>
     <string name="login_error_update">Ця версія застосунку застаріла. Оновіть її, щоб увійти.</string>

@@ -10,6 +10,16 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import ua.nails.core.data.AccountDataCleaner
+import ua.nails.core.data.AndroidPhotoPreparer
+import ua.nails.core.data.DeviceVoicePreferencesRepository
+import ua.nails.core.data.LandingRepository
+import ua.nails.core.data.OnlineLandingRepository
+import ua.nails.core.data.OnlineProfileRepository
+import ua.nails.core.data.OnlineStatsRepository
+import ua.nails.core.data.PhotoPreparer
+import ua.nails.core.data.ProfileRepository
+import ua.nails.core.data.StatsRepository
+import ua.nails.core.data.VoicePreferencesRepository
 import ua.nails.core.data.AppearanceRepository
 import ua.nails.core.data.CachedShareRepository
 import ua.nails.core.data.ShareRepository
@@ -75,6 +85,21 @@ internal interface DataBindings {
 
     @Binds
     fun shareRepository(impl: CachedShareRepository): ShareRepository
+
+    @Binds
+    fun profileRepository(impl: OnlineProfileRepository): ProfileRepository
+
+    @Binds
+    fun landingRepository(impl: OnlineLandingRepository): LandingRepository
+
+    @Binds
+    fun statsRepository(impl: OnlineStatsRepository): StatsRepository
+
+    @Binds
+    fun voicePreferencesRepository(impl: DeviceVoicePreferencesRepository): VoicePreferencesRepository
+
+    @Binds
+    fun photoPreparer(impl: AndroidPhotoPreparer): PhotoPreparer
 
     @Binds
     fun authTokenProvider(impl: SessionTokenProvider): AuthTokenProvider

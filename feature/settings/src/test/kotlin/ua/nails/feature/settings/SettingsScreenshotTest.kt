@@ -9,9 +9,13 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import ua.nails.core.model.Appearance
 import ua.nails.core.model.MembershipRole
+import ua.nails.core.testing.TestLanding
 import ua.nails.core.testing.assertDrawnInEveryScheme
 
-/** Screenshot tests of plan 1.4.12: «Ще» and «Налаштування» in every color scheme, light and dark. */
+/**
+ * Screenshot tests of plan 1.4.12: «Ще» and «Налаштування» in every color scheme, light and dark; «Лендінг» and
+ * «Профіль» of plan 1.4.5.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = SCREENSHOT_QUALIFIERS)
@@ -37,6 +41,27 @@ class SettingsScreenshotTest {
     @Test
     fun settings() = compose.assertDrawnInEveryScheme(name = "settings", accent = { primary }) {
         SettingsScreen(state = SettingsUiState(Appearance()))
+    }
+
+    @Test
+    fun landing() = compose.assertDrawnInEveryScheme(name = "landing", accent = { primary }) {
+        val landing = TestLanding.landing(unpublished = true)
+        LandingScreen(state = LandingUiState(landing = landing, profile = TestLanding.profile(), draft = landing.draft, isLoading = false, slug = "demo"))
+    }
+
+    @Test
+    fun profile() = compose.assertDrawnInEveryScheme(name = "profile", accent = { primary }) {
+        ProfileScreen(
+            state = ProfileUiState(
+                base = TestLanding.profile(),
+                isLoading = false,
+                name = "Демо-майстер",
+                city = "Київ",
+                address = "вул. Хрещатик, 1",
+                phone = "+380441234567",
+                instagram = "olena.nails",
+            ),
+        )
     }
 }
 

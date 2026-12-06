@@ -109,6 +109,20 @@ class LoginViewModelTest {
     }
 
     @Test
+    fun suspendedTenantIsToldApartFromWrongCode() = runTest {
+        // Server 1.2.9: the operator suspended the tenant (`tenant:suspend`), the code itself was right.
+        sessions.next = CompletableDeferred(
+            ApiResult.Failure(ApiError.Http(403, Problem(403, "tenant_suspended", "Кабінет призупинено.", null))),
+        )
+        viewModel.onPhoneChange("671234567")
+        viewModel.onCodeChange("123456")
+        viewModel.submit()
+
+        assertEquals(LoginError.Suspended, viewModel.state.value.error)
+        assertFalse(viewModel.state.value.codeInvalid)
+    }
+
+    @Test
     fun forbiddenWithoutKnownCodeIsAServerProblem() = runTest {
         // E.g. an HTML 403 from Cloudflare: it says nothing about the phone or the code.
         sessions.next = CompletableDeferred(ApiResult.Failure(ApiError.Http(403, null)))

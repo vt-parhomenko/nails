@@ -30,11 +30,18 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
 import org.junit.Test
+import ua.nails.core.model.AddressPrecision
+import ua.nails.core.model.Patch
+import ua.nails.core.model.PhotoStatus
+import ua.nails.core.model.PhotoUpload
+import ua.nails.core.model.PortfolioItem
+import ua.nails.core.model.TenantProfileChanges
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.AppointmentStatus
@@ -390,6 +397,117 @@ class LiveServerCheckTest {
             assertEquals("statistics count it as $label", before + 1, counted(label))
         }
         api.logout()
+    }
+
+    /**
+     * Plan 1.4.5: «зміна адреси чи контактів у профілі видна на лендінгу після purge». The app's network layer changes
+     * the profile (`PATCH /tenant`) and the landing (`PUT`, publish, a portfolio photo), and the public page
+     * `/{slug}` shows it. A local stack has no edge cache (`NullEdgeCache` only logs the purge), so the page is read
+     * right after the change; on the server Cloudflare's copy is purged by the same event. Everything is put back.
+     */
+    @Test
+    fun profileAndLandingChangesShowOnThePublicPage() = runBlocking<Unit> {
+        assumeTrue("NAILS_LIVE_API is not set", baseUrl != null)
+        val config = NetworkConfig(baseUrl!!, appVersionCode = 1)
+        api = RetrofitMasterNetworkDataSource(createMasterApi(config, createOkHttpClient(config, tokens, extraInterceptors = emptyList())), json)
+        tokens.token = api.issueToken(phone, code, "live-check-${UUID.randomUUID()}", "LiveServerCheckTest").ok("sign-in").token
+        val original = api.tenantProfile().ok("profile")
+        val originalDraft = api.landing().ok("landing").draft
+        fun page(): String {
+            val (status, html) = callRaw(Request.Builder().url("${baseUrl}${original.slug}").header("Accept", "text/html").build())
+            assertEquals("landing page", 200, status)
+            return html
+        }
+
+        try {
+            // Address and contacts: shown on the page at once.
+            val exact = api.updateTenantProfile(
+                original.version,
+                TenantProfileChanges(
+                    city = Patch("Київ"),
+                    address = Patch("вул. Перевірочна, 145"),
+                    addressPrecision = AddressPrecision.Exact,
+                    phonePublic = Patch("0441450145"),
+                    instagramUsername = Patch("@Live.Check.Nails"),
+                ),
+            ).ok("profile with address and contacts")
+            assertEquals("live.check.nails", exact.contacts.instagramUsername)
+            assertEquals("+380441450145", exact.contacts.phonePublic)
+            page().let { html ->
+                assertTrue("the street is on the page", html.contains("вул. Перевірочна, 145"))
+                assertTrue("Instagram is on the page", html.contains("live.check.nails"))
+                assertTrue("the phone is on the page", html.contains("+380441450145") || html.contains("044 145 01 45"))
+            }
+
+            // «Лише місто»: the street disappears from the page.
+            val district = api.updateTenantProfile(exact.version, TenantProfileChanges(addressPrecision = AddressPrecision.District)).ok("district")
+            page().let { html ->
+                assertFalse("no street with «лише місто»", html.contains("вул. Перевірочна, 145"))
+                assertTrue(html.contains("Точну адресу майстер повідомить після запису"))
+            }
+            // A stale version is refused.
+            assertEquals(ProblemCode.VERSION_MISMATCH, api.updateTenantProfile(exact.version, TenantProfileChanges(city = Patch("Львів"))).failure("stale").problemCode)
+
+            // The landing: a saved draft is not on the page until published.
+            val headline = "Перевірка лендінгу 145"
+            val saved = api.updateLanding(originalDraft.copy(headline = headline, accentColor = "teal")).ok("draft")
+            assertTrue(saved.hasUnpublishedChanges)
+            assertFalse("a draft is not the page", page().contains(headline))
+            val published = api.publishLanding().ok("publish")
+            assertFalse(published.hasUnpublishedChanges)
+            assertTrue("published — on the page", page().contains(headline))
+
+            // A portfolio photo (what the app sends: JPEG) is processed and appears on the page without publishing.
+            val photo = api.addPortfolioItem(PhotoUpload(jpeg(800, 600), "image/jpeg", "photo.jpg"), "Перевірка портфоліо").ok("portfolio photo")
+            assertEquals(PhotoStatus.Processing, photo.status)
+            var ready: PortfolioItem? = null
+            repeat(30) {
+                if (ready == null) {
+                    ready = api.portfolio().ok("portfolio").firstOrNull { it.id == photo.id && it.status == PhotoStatus.Ready }
+                    if (ready == null) kotlinx.coroutines.delay(1_000)
+                }
+            }
+            assertNotNull("processed within 30 s", ready)
+            val variant = ready!!.url!!.substringAfterLast('/').substringBefore('-')
+            assertTrue("the photo is on the page", page().contains(variant))
+            assertTrue(api.deletePortfolioItem(photo.id) is ApiResult.Success)
+            assertFalse("deleted — gone from the page", page().contains(variant))
+
+            // Credits for the statistics and the settings: percent only.
+            val usage = api.usage().ok("usage")
+            assertTrue(usage.remainingPercent in 0..100)
+            val today = LocalDate.now(ZoneId.of("Europe/Kyiv"))
+            val stats = api.statsSummary(today.withDayOfMonth(1), today.plusDays(45), null).ok("stats")
+            assertEquals("sources add up to all appointments", stats.appointments.total, stats.sources.sumOf { it.appointments })
+            println("profile→landing: page ok; stats sources ${stats.sources.map { "${it.source.apiValue}/${it.referralSrc}=${it.appointments}" }}; usage ${usage.remainingPercent}%")
+
+            api.updateTenantProfile(
+                district.version,
+                TenantProfileChanges(
+                    city = Patch(original.city),
+                    address = Patch(original.address),
+                    addressPrecision = original.addressPrecision,
+                    phonePublic = Patch(original.contacts.phonePublic),
+                    instagramUsername = Patch(original.contacts.instagramUsername),
+                    viberUrl = Patch(original.contacts.viberUrl),
+                ),
+            ).ok("profile back")
+        } finally {
+            api.updateLanding(originalDraft)
+            api.publishLanding()
+            api.logout()
+        }
+    }
+
+    /** A real JPEG as the app sends after preparing a photo. */
+    private fun jpeg(width: Int, height: Int): ByteArray {
+        System.setProperty("java.awt.headless", "true")
+        val image = java.awt.image.BufferedImage(width, height, java.awt.image.BufferedImage.TYPE_INT_RGB)
+        for (x in 0 until width) for (y in 0 until height) image.setRGB(x, y, (x * 255 / width shl 16) or (y * 255 / height shl 8) or 160)
+        return java.io.ByteArrayOutputStream().use { out ->
+            check(javax.imageio.ImageIO.write(image, "jpg", out))
+            out.toByteArray()
+        }
     }
 
     /**
