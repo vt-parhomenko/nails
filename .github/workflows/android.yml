@@ -1,0 +1,71 @@
+name: android
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Same JDK as gradle/gradle-daemon-jvm.properties (Temurin 21.0.13.1+2). It is installed up front and
+  # its SHA-256 checked, because Gradle does not verify JDKs it downloads from toolchainUrl.
+  JDK_URL: https://github.com/adoptium/temurin21-binaries/releases/download/jdk-21.0.13.1%2B2/OpenJDK21U-jdk_x64_linux_hotspot_21.0.13.1_2.tar.gz
+  JDK_SHA256: bb8a93f9ae6e7a693b2b721e85dbeff26ae1a77447985a8d7afcdd9c7cf6222e
+
+jobs:
+  build:
+    # lint, unit tests and the debug APK (plan 1.1.9; architecture 14.6)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Download pinned JDK
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jdk.tar.gz" "$JDK_URL"
+          echo "$JDK_SHA256  $RUNNER_TEMP/jdk.tar.gz" | sha256sum --check
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: jdkfile
+          jdk-file: ${{ runner.temp }}/jdk.tar.gz
+          java-version: 21.0.13
+
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+
+      - name: Install Android SDK packages
+        # compileSdk 37.1 and the default build-tools of AGP 9.5.3
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.1" "build-tools;36.0.0" > /dev/null
+
+      - name: Design tokens only from the theme
+        run: ./scripts/check-design-tokens.sh
+
+      - name: Lint, unit tests, debug APK
+        run: ./gradlew lint test assembleDebug --stacktrace
+
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          retention-days: 7
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app-debug
+          path: app/build/outputs/apk/debug/*.apk
+          retention-days: 7

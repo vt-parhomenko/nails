@@ -1,0 +1,40 @@
+package ua.nails.core.data.di
+
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import ua.nails.core.data.AppointmentsRepository
+import ua.nails.core.data.ApplicationScope
+import ua.nails.core.data.DefaultSessionRepository
+import ua.nails.core.data.OnlineAppointmentsRepository
+import ua.nails.core.data.SessionRepository
+import ua.nails.core.data.SessionTokenProvider
+import ua.nails.core.network.AuthTokenProvider
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface DataBindings {
+    @Binds
+    fun sessionRepository(impl: DefaultSessionRepository): SessionRepository
+
+    @Binds
+    fun appointmentsRepository(impl: OnlineAppointmentsRepository): AppointmentsRepository
+
+    @Binds
+    fun authTokenProvider(impl: SessionTokenProvider): AuthTokenProvider
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object DataModule {
+    @Provides
+    @Singleton
+    @ApplicationScope
+    fun applicationScope(): CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+}

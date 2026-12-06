@@ -1,0 +1,63 @@
+package ua.nails.core.datastore.di
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.dataStoreFile
+import com.google.crypto.tink.Aead
+import com.google.crypto.tink.KeyTemplates
+import com.google.crypto.tink.RegistryConfiguration
+import com.google.crypto.tink.aead.AeadConfig
+import com.google.crypto.tink.integration.android.AndroidKeysetManager
+import dagger.Binds
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import javax.inject.Singleton
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import ua.nails.core.datastore.EncryptedSessionStore
+import ua.nails.core.datastore.EncryptedStateSerializer
+import ua.nails.core.datastore.SessionStore
+import ua.nails.core.datastore.StoredState
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal object DataStoreModule {
+    private const val KEYSET_NAME = "nails_session_keyset"
+    private const val KEYSET_PREFS = "nails_crypto"
+    private const val MASTER_KEY_URI = "android-keystore://nails_session_master_key"
+
+    @Provides
+    @Singleton
+    fun sessionDataStore(@ApplicationContext context: Context): DataStore<StoredState> =
+        DataStoreFactory.create(
+            serializer = EncryptedStateSerializer { keystoreAead(context) },
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredState() },
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            produceFile = { context.dataStoreFile("session.bin") },
+        )
+
+    /** Tink AEAD whose keyset is wrapped by a key in Android Keystore (architecture 10.9). */
+    private fun keystoreAead(context: Context): Aead {
+        AeadConfig.register()
+        return AndroidKeysetManager.Builder()
+            .withSharedPref(context, KEYSET_NAME, KEYSET_PREFS)
+            .withKeyTemplate(KeyTemplates.get("AES256_GCM"))
+            .withMasterKeyUri(MASTER_KEY_URI)
+            .build()
+            .keysetHandle
+            .getPrimitive(RegistryConfiguration.get(), Aead::class.java)
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+internal interface DataStoreBindings {
+    @Binds
+    fun sessionStore(impl: EncryptedSessionStore): SessionStore
+}

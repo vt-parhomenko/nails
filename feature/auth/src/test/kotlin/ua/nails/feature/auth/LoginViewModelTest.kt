@@ -1,0 +1,113 @@
+package ua.nails.feature.auth
+
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import ua.nails.core.data.SessionRepository
+import ua.nails.core.model.Session
+import ua.nails.core.network.ApiError
+import ua.nails.core.network.ApiResult
+import ua.nails.core.network.Problem
+
+class LoginViewModelTest {
+    @get:Rule
+    val main = MainDispatcherRule()
+
+    private val sessions = FakeSessionRepository()
+    private val viewModel = LoginViewModel(sessions)
+
+    @Test
+    fun inputIsSanitized() {
+        viewModel.onPhoneChange("+380 (67) 123-45-67")
+        viewModel.onCodeChange("12a34-5678")
+        assertEquals("671234567", viewModel.state.value.phoneDigits)
+        assertEquals("123456", viewModel.state.value.code)
+    }
+
+    @Test
+    fun invalidInputIsReportedWithoutCallingServer() {
+        viewModel.onPhoneChange("67123")
+        viewModel.onCodeChange("12")
+        viewModel.submit()
+        val state = viewModel.state.value
+        assertTrue(state.phoneInvalid)
+        assertTrue(state.codeInvalid)
+        assertTrue(sessions.calls.isEmpty())
+    }
+
+    @Test
+    fun successfulLoginSendsE164AndStopsProgress() = runTest {
+        val pending = CompletableDeferred<ApiResult<Session>>()
+        sessions.next = pending
+        viewModel.onPhoneChange("671234567")
+        viewModel.onCodeChange("123456")
+
+        viewModel.submit()
+        assertTrue(viewModel.state.value.isSubmitting)
+        viewModel.submit() // double tap is ignored
+        pending.complete(ApiResult.Success(Session(null, null, Session.DEFAULT_TIME_ZONE)))
+
+        assertEquals(listOf("+380671234567" to "123456"), sessions.calls)
+        assertFalse(viewModel.state.value.isSubmitting)
+        assertNull(viewModel.state.value.error)
+    }
+
+    @Test
+    fun serverErrorsAreMappedToMessages() = runTest {
+        viewModel.onPhoneChange("671234567")
+        viewModel.onCodeChange("123456")
+        val cases = listOf(
+            ApiError.Http(422, Problem(422, "validation_failed", null, null, mapOf("code" to listOf("bad")))) to
+                LoginError.InvalidCredentials,
+            ApiError.Unauthorized(null) to LoginError.InvalidCredentials,
+            ApiError.RateLimited(60, null) to LoginError.TooManyAttempts,
+            ApiError.Network(IOException()) to LoginError.Network,
+            ApiError.UpdateRequired(null) to LoginError.UpdateRequired,
+            ApiError.Http(503, null) to LoginError.Server,
+            ApiError.Http(404, null) to LoginError.Server,
+        )
+        for ((error, expected) in cases) {
+            sessions.next = CompletableDeferred(ApiResult.Failure(error))
+            viewModel.submit()
+            assertEquals(error.toString(), expected, viewModel.state.value.error)
+            assertFalse(viewModel.state.value.isSubmitting)
+        }
+        // The 422 case marked the code field.
+        sessions.next = CompletableDeferred(ApiResult.Failure(cases.first().first))
+        viewModel.submit()
+        assertTrue(viewModel.state.value.codeInvalid)
+        assertFalse(viewModel.state.value.phoneInvalid)
+    }
+
+    @Test
+    fun editingClearsTheError() = runTest {
+        sessions.next = CompletableDeferred(ApiResult.Failure(ApiError.Unauthorized(null)))
+        viewModel.onPhoneChange("671234567")
+        viewModel.onCodeChange("123456")
+        viewModel.submit()
+        viewModel.onCodeChange("654321")
+        assertNull(viewModel.state.value.error)
+    }
+
+    private class FakeSessionRepository : SessionRepository {
+        val calls = mutableListOf<Pair<String, String>>()
+        var next = CompletableDeferred<ApiResult<Session>>(ApiResult.Success(Session(null, null, Session.DEFAULT_TIME_ZONE)))
+
+        override val session: Flow<Session?> = emptyFlow()
+
+        override suspend fun login(phone: String, code: String): ApiResult<Session> {
+            calls += phone to code
+            return next.await()
+        }
+
+        override suspend fun logout() = Unit
+    }
+}

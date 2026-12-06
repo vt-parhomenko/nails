@@ -1,0 +1,23 @@
+package ua.nails.core.designsystem.theme
+
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+
+/** Spacing tokens: screens use these instead of literal dp values. */
+@Immutable
+data class Spacing(
+    val extraSmall: Dp = 4.dp,
+    val small: Dp = 8.dp,
+    val medium: Dp = 16.dp,
+    val large: Dp = 24.dp,
+    val extraLarge: Dp = 32.dp,
+    /** Max width of forms on tablets and in landscape (targetSdk 37 ignores orientation locks). */
+    val formMaxWidth: Dp = 480.dp,
+    /** Progress indicator inside a button, sized like the button label. */
+    val buttonProgressSize: Dp = 20.dp,
+    val buttonProgressStroke: Dp = 2.dp,
+)
+
+val LocalSpacing = staticCompositionLocalOf { Spacing() }
