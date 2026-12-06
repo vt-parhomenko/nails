@@ -25,7 +25,16 @@ data class LoginUiState(
 )
 
 /** Form-level errors; texts live in string resources (`login_error_*`). */
-enum class LoginError { InvalidCredentials, TooManyAttempts, Network, UpdateRequired, Server }
+enum class LoginError {
+    InvalidCredentials,
+
+    /** The code is right, but the user has no active membership in any tenant (403 `no_active_membership`). */
+    NoActiveMembership,
+    TooManyAttempts,
+    Network,
+    UpdateRequired,
+    Server,
+}
 
 @HiltViewModel
 class LoginViewModel @Inject constructor(
@@ -70,7 +79,11 @@ class LoginViewModel @Inject constructor(
             codeInvalid = "code" in fields,
             error = when (error) {
                 is ApiError.Unauthorized -> LoginError.InvalidCredentials
-                is ApiError.Http -> if (error.status in INVALID_CREDENTIALS_STATUSES) LoginError.InvalidCredentials else LoginError.Server
+                is ApiError.Http -> when {
+                    error.problem?.code == NO_ACTIVE_MEMBERSHIP -> LoginError.NoActiveMembership
+                    error.status in INVALID_CREDENTIALS_STATUSES -> LoginError.InvalidCredentials
+                    else -> LoginError.Server
+                }
                 is ApiError.RateLimited -> LoginError.TooManyAttempts
                 is ApiError.Network -> LoginError.Network
                 is ApiError.UpdateRequired -> LoginError.UpdateRequired
@@ -83,7 +96,13 @@ class LoginViewModel @Inject constructor(
         /** One-time code length (architecture 7.3), the same for SMS and `auth:login-code`. */
         const val CODE_LENGTH = 6
 
-        /** Statuses that mean "wrong phone or code"; anything else (404, 5xx…) is a server problem. */
-        private val INVALID_CREDENTIALS_STATUSES = setOf(400, 403, 422)
+        /**
+         * Statuses that mean "wrong phone or code" (server 1.1.8: 422 `login_code_invalid` / `validation_failed`);
+         * anything else (403 without a known code, 404, 5xx…) is a server problem.
+         */
+        private val INVALID_CREDENTIALS_STATUSES = setOf(400, 422)
+
+        /** 403 `code` of a correct code without an active membership (architecture 7.12). */
+        private const val NO_ACTIVE_MEMBERSHIP = "no_active_membership"
     }
 }

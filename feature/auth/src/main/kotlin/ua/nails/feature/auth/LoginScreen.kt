@@ -142,6 +142,7 @@ fun LoginScreen(
 
 private fun LoginError.messageRes(): Int = when (this) {
     LoginError.InvalidCredentials -> R.string.login_error_invalid
+    LoginError.NoActiveMembership -> R.string.login_error_no_membership
     LoginError.TooManyAttempts -> R.string.login_error_too_many
     LoginError.Network -> R.string.login_error_network
     LoginError.UpdateRequired -> R.string.login_error_update

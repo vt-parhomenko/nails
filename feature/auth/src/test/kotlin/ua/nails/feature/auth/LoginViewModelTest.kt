@@ -65,7 +65,7 @@ class LoginViewModelTest {
         viewModel.onPhoneChange("671234567")
         viewModel.onCodeChange("123456")
         val cases = listOf(
-            ApiError.Http(422, Problem(422, "validation_failed", null, null, mapOf("code" to listOf("bad")))) to
+            ApiError.Http(422, Problem(422, "login_code_invalid", null, null, mapOf("code" to listOf("bad")))) to
                 LoginError.InvalidCredentials,
             ApiError.Unauthorized(null) to LoginError.InvalidCredentials,
             ApiError.RateLimited(60, null) to LoginError.TooManyAttempts,
@@ -85,6 +85,33 @@ class LoginViewModelTest {
         viewModel.submit()
         assertTrue(viewModel.state.value.codeInvalid)
         assertFalse(viewModel.state.value.phoneInvalid)
+    }
+
+    @Test
+    fun correctCodeWithoutActiveMembershipIsNotReportedAsWrongCode() = runTest {
+        // Server 1.1.8: the code is right, but the user has no active membership in any tenant (architecture 7.12).
+        sessions.next = CompletableDeferred(
+            ApiResult.Failure(ApiError.Http(403, Problem(403, "no_active_membership", "Немає доступу до жодного кабінету.", null))),
+        )
+        viewModel.onPhoneChange("671234567")
+        viewModel.onCodeChange("123456")
+        viewModel.submit()
+
+        val state = viewModel.state.value
+        assertEquals(LoginError.NoActiveMembership, state.error)
+        assertFalse(state.phoneInvalid)
+        assertFalse(state.codeInvalid)
+    }
+
+    @Test
+    fun forbiddenWithoutKnownCodeIsAServerProblem() = runTest {
+        // E.g. an HTML 403 from Cloudflare: it says nothing about the phone or the code.
+        sessions.next = CompletableDeferred(ApiResult.Failure(ApiError.Http(403, null)))
+        viewModel.onPhoneChange("671234567")
+        viewModel.onCodeChange("123456")
+        viewModel.submit()
+
+        assertEquals(LoginError.Server, viewModel.state.value.error)
     }
 
     @Test
