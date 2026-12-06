@@ -134,6 +134,7 @@ class AppointmentFormViewModelTest {
         vm.selectDate(today.plusDays(1))
         assertEquals(listOf("design"), availability.calls.last().addonIds)
         assertEquals(today.plusDays(1), availability.calls.last().from)
+        assertNull("a new appointment excludes nothing", availability.calls.last().excludeAppointmentId)
     }
 
     @Test
@@ -291,6 +292,9 @@ class AppointmentFormViewModelTest {
         assertEquals(LocalTime.of(10, 0), vm.state.value.time)
         assertEquals("manicure", vm.state.value.serviceId)
         assertEquals(listOf("design"), vm.state.value.addonIds)
+        // The windows leave the appointment itself out, so its own time is offered as free (acceptance of 1.4).
+        assertTrue(availability.calls.isNotEmpty())
+        assertTrue(availability.calls.all { it.excludeAppointmentId == "a1" })
 
         vm.effects.test {
             vm.selectTime(LocalTime.of(14, 0))

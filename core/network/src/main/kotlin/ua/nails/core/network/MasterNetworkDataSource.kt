@@ -199,7 +199,8 @@ interface MasterNetworkDataSource {
 
     /**
      * Free windows for the master (audience STAFF), at most [MAX_CALENDAR_DAYS] days. [staff] — a `staff_id`,
-     * [STAFF_ANY] (owner only) or null for the user themselves.
+     * [STAFF_ANY] (owner only) or null for the user themselves. [excludeAppointmentId] — the appointment being
+     * rescheduled: its own time counts as free (an appointment the user cannot see — 422).
      */
     suspend fun staffAvailability(
         serviceId: String,
@@ -207,6 +208,7 @@ interface MasterNetworkDataSource {
         staff: String?,
         from: LocalDate,
         to: LocalDate,
+        excludeAppointmentId: String? = null,
     ): ApiResult<StaffAvailability>
 
     /** Calendar of the inclusive date range, at most [MAX_CALENDAR_DAYS] days (architecture 7.12). */
@@ -489,12 +491,13 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
         staff: String?,
         from: LocalDate,
         to: LocalDate,
+        excludeAppointmentId: String?,
     ): ApiResult<StaffAvailability> {
         require(!to.isBefore(from)) { "Empty range $from..$to" }
         require(ChronoUnit.DAYS.between(from, to) < MasterNetworkDataSource.MAX_CALENDAR_DAYS) {
             "GET /availability allows at most ${MasterNetworkDataSource.MAX_CALENDAR_DAYS} days: $from..$to"
         }
-        return apiCall(json) { api.availability(serviceId, addonIds, staff, from.toString(), to.toString()).toModel() }
+        return apiCall(json) { api.availability(serviceId, addonIds, staff, from.toString(), to.toString(), excludeAppointmentId).toModel() }
     }
 
     override suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar> {

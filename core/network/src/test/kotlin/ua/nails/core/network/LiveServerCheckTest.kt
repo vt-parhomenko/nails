@@ -144,6 +144,12 @@ class LiveServerCheckTest {
         // Details, reschedule, stale version, note.
         val details = api.appointment(booked.id).ok("details")
         assertEquals("Перевірка 1.4.2", details.staffNote)
+        // The reschedule form asks for the windows without the appointment itself: its own time is free for it.
+        val withIt = api.staffAvailability(service.id, emptyList(), null, day, day).ok("windows").days.single().slots.map { it.start.toInstant() }
+        val withoutIt = api.staffAvailability(service.id, emptyList(), null, day, day, excludeAppointmentId = booked.id).ok("windows without it")
+            .days.single().slots.map { it.start.toInstant() }
+        assertFalse("its own time is busy for another appointment", first.toInstant() in withIt)
+        assertTrue("its own time is free when it is rescheduled", first.toInstant() in withoutIt)
         val moved = api.reschedule(booked.id, Reschedule(second, null, null, emptyList(), false, true), details.version).ok("reschedule")
         assertEquals(second.toInstant(), moved.startsAt.toInstant())
         assertEquals(

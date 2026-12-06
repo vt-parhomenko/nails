@@ -48,13 +48,17 @@ interface ServicesRepository {
 
 /** Free windows for the master online (GET /availability, audience STAFF, architecture 6.8). */
 interface AvailabilityRepository {
-    /** [staff] — a `staff_id`, [MasterNetworkDataSource.STAFF_ANY] or null for the user themselves. */
+    /**
+     * [staff] — a `staff_id`, [MasterNetworkDataSource.STAFF_ANY] or null for the user themselves; [excludeAppointmentId]
+     * — the appointment being rescheduled, whose own time is then free.
+     */
     suspend fun staffSlots(
         serviceId: String,
         addonIds: List<String>,
         staff: String?,
         from: LocalDate,
         to: LocalDate,
+        excludeAppointmentId: String? = null,
     ): ApiResult<StaffAvailability>
 }
 
@@ -95,5 +99,6 @@ internal class OnlineAvailabilityRepository @Inject constructor(
         staff: String?,
         from: LocalDate,
         to: LocalDate,
-    ): ApiResult<StaffAvailability> = network.staffAvailability(serviceId, addonIds, staff, from, to)
+        excludeAppointmentId: String?,
+    ): ApiResult<StaffAvailability> = network.staffAvailability(serviceId, addonIds, staff, from, to, excludeAppointmentId)
 }

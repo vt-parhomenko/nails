@@ -493,6 +493,18 @@ class MasterNetworkDataSourceTest {
         assertEquals(listOf("a1", "a2"), url.queryParameterValues("addons[]"))
         assertEquals("any", url.queryParameter("staff"))
         assertEquals("svc", url.queryParameter("service"))
+        assertNull("no exclusion for a new appointment", url.queryParameter("exclude_appointment_id"))
+    }
+
+    @Test
+    fun availabilityForARescheduleLeavesTheAppointmentOutOfTheBusyTime() = runTest {
+        tokens.token = "1|abc"
+        server.enqueue(json(200, """{"data":{"service_id":"svc","staff_id":null,"timezone":"Europe/Kyiv","currency":"UAH","staff":[],"days":[]}}"""))
+        val date = LocalDate.of(2026, 12, 8)
+
+        source.staffAvailability("svc", emptyList(), null, date, date, excludeAppointmentId = "01a24bee-66ae-72d0-a6d7-227417f06353")
+
+        assertEquals("01a24bee-66ae-72d0-a6d7-227417f06353", server.takeRequest().url.queryParameter("exclude_appointment_id"))
     }
 
     @Test

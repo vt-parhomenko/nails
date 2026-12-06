@@ -101,6 +101,7 @@ internal abstract class UnusedNetwork : MasterNetworkDataSource {
         staff: String?,
         from: LocalDate,
         to: LocalDate,
+        excludeAppointmentId: String?,
     ): ApiResult<StaffAvailability> = error("not used")
 
     override suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar> = error("not used")

@@ -136,7 +136,14 @@ class FakeAppointmentsRepository : AppointmentsRepository {
 
 /** [answer] gives the windows for a request; [calls] records them. */
 class FakeAvailabilityRepository(var answer: (Request) -> ApiResult<StaffAvailability>) : AvailabilityRepository {
-    data class Request(val serviceId: String, val addonIds: List<String>, val staff: String?, val from: LocalDate, val to: LocalDate)
+    data class Request(
+        val serviceId: String,
+        val addonIds: List<String>,
+        val staff: String?,
+        val from: LocalDate,
+        val to: LocalDate,
+        val excludeAppointmentId: String? = null,
+    )
 
     val calls = mutableListOf<Request>()
 
@@ -146,8 +153,9 @@ class FakeAvailabilityRepository(var answer: (Request) -> ApiResult<StaffAvailab
         staff: String?,
         from: LocalDate,
         to: LocalDate,
+        excludeAppointmentId: String?,
     ): ApiResult<StaffAvailability> {
-        val request = Request(serviceId, addonIds, staff, from, to)
+        val request = Request(serviceId, addonIds, staff, from, to, excludeAppointmentId)
         calls += request
         return answer(request)
     }

@@ -150,7 +150,7 @@ Bearer. Відповідь `204` без тіла. Помилка мережі н
 | `POST /appointments/{id}/complete` | `If-Match`; `{final_price_amount}` (за замовчуванням — сума запису) | те саме |
 | `POST /appointments/{id}/no-show` | `If-Match`, без тіла | те саме |
 | `POST /appointments/{id}/reschedule` | `If-Match`; `start`, `staff_id` (лише якщо власник обрав іншого), `service_id` + `addon_ids` (лише якщо вибір змінено; `addon_ids: []` прибирає додаткові), `outside_hours?`, `notify_client` | Запис; 409 з альтернативами; 422 поза графіком |
-| `GET /availability?service&addons[]&staff&from&to` | Один день; `staff` — лише власник студії (майстер чи `any`), інакше параметра немає | `staff[]` (тривалість і ціна майстра), `days[].slots[]` (`start`, `end`, `recommended` — зірка, `staff_ids`) |
+| `GET /availability?service&addons[]&staff&from&to[&exclude_appointment_id]` | Один день; `staff` — лише власник студії (майстер чи `any`), інакше параметра немає; у формі перенесення — `exclude_appointment_id` = цей запис (сервер з 2026-12-07): його власний час теж вільний | `staff[]` (тривалість і ціна майстра), `days[].slots[]` (`start`, `end`, `recommended` — зірка, `staff_ids`); невидимий учаснику запис — 422 `errors.exclude_appointment_id` |
 | `GET /services` | — | `id`, `kind`, `name`, `duration_min`, `price_amount`, `price_is_from`, `is_active`, `position`, `addon_ids` |
 | `GET /clients?q=…&per_page=10` | Від двох символів, через 300 мс після введення | `id`, `display_name`, `phone`, `is_blocked`, `visits_count` |
 
@@ -237,8 +237,5 @@ Bearer. Відповідь `204` без тіла. Помилка мережі н
 `403 tenant_suspended` будь-якого запиту — «Кабінет призупинено. Зверніться до адміністратора сервісу.» (`UserError.Suspended`), на вході — окремий текст.
 
 ### Чого застосунок ще не використовує
-
-`GET /availability` з `exclude_appointment_id` сервер не приймає (лише клієнтські `/b/{code}/slots`, 1.3.3), тож у формі перенесення власний час запису виглядає зайнятим — майстер може обрати його через «Інший час».
-
 
 `GET /staff`, `PATCH /staff/{id}` (1.2.9) — екрана «Майстри» для власника студії ще немає.

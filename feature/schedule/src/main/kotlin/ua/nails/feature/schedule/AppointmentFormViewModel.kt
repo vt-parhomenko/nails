@@ -452,7 +452,8 @@ class AppointmentFormViewModel @AssistedInject constructor(
         _state.update { it.copy(slots = SlotsState.Loading, now = clock.instant()) }
         slotsJob = viewModelScope.launch {
             val staff = state.staffId.takeIf { state.tenantUi.showsStudioControls }
-            val result = availability.staffSlots(serviceId, state.addonIds, staff, date, date)
+            // A reschedule: the appointment's own time is free for itself (the server leaves it out of the busy time).
+            val result = availability.staffSlots(serviceId, state.addonIds, staff, date, date, excludeAppointmentId = key.appointmentId)
             _state.update {
                 it.copy(
                     slots = when (result) {

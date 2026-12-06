@@ -276,7 +276,8 @@ internal interface MasterApi {
 
     /**
      * Free windows for the master (audience STAFF, architecture 6.8), at most 42 days. [staff] — a `staff_id`, `any`
-     * (owner only) or null for the user themselves.
+     * (owner only) or null for the user themselves; [excludeAppointment] — a reschedule: that appointment does not take
+     * its time, so its own window is free too (server since 2026-12-06).
      */
     @GET("api/v1/availability")
     suspend fun availability(
@@ -285,6 +286,7 @@ internal interface MasterApi {
         @Query("staff") staff: String?,
         @Query("from") from: String,
         @Query("to") to: String,
+        @Query("exclude_appointment_id") excludeAppointment: String? = null,
     ): StaffAvailabilityDto
 
     /**
