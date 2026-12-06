@@ -11,6 +11,7 @@ use App\Modules\Scheduling\Enums\Audience;
 use App\Modules\Scheduling\Exceptions\InvalidSelection;
 use App\Modules\Scheduling\Http\Requests\StaffAvailabilityRequest;
 use App\Modules\Scheduling\Http\Resources\StaffAvailabilityResource;
+use App\Modules\Scheduling\Policies\SchedulePolicy;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use Carbon\CarbonImmutable;
 use Dedoc\Scramble\Attributes\Group;
@@ -45,8 +46,8 @@ final class StaffAvailabilityController
         [$from, $to] = [$range->from->toDateString(), $range->to->toDateString()];
 
         $staffId = match (true) {
-            $request->wantsAnyStaff() => $member->isOwner() ? null : throw new AccessDeniedHttpException,
-            $request->staffId() !== null => $member->canSeeStaff((string) $request->staffId()) ? $request->staffId() : throw new AccessDeniedHttpException,
+            $request->wantsAnyStaff() => (new SchedulePolicy)->viewAllStaff($member) ? null : throw new AccessDeniedHttpException,
+            $request->staffId() !== null => (new SchedulePolicy)->view($member, (string) $request->staffId()) ? $request->staffId() : throw new AccessDeniedHttpException,
             default => $member->staffId,
         };
 

@@ -9,6 +9,9 @@ use App\Modules\Ops\Console\Commands\DemoSeedCommand;
 use App\Modules\Ops\Console\Commands\LoginCodeCommand;
 use App\Modules\Ops\Console\Commands\NamesSeedCommand;
 use App\Modules\Ops\Console\Commands\TenantCreateCommand;
+use App\Modules\Ops\Console\Commands\TenantResumeCommand;
+use App\Modules\Ops\Console\Commands\TenantStaffAddCommand;
+use App\Modules\Ops\Console\Commands\TenantSuspendCommand;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -28,6 +31,9 @@ final class OpsServiceProvider extends ServiceProvider
                 DemoSeedCommand::class,
                 NamesSeedCommand::class,
                 ClientEraseCommand::class,
+                TenantStaffAddCommand::class,
+                TenantSuspendCommand::class,
+                TenantResumeCommand::class,
             ]);
         }
     }

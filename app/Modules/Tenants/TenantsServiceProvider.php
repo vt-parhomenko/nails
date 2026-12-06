@@ -5,7 +5,9 @@ namespace App\Modules\Tenants;
 use App\Modules\Catalog\Events\ServicesChanged;
 use App\Modules\Scheduling\Events\BookingRulesChanged;
 use App\Modules\Tenants\Contracts\TenantDirectory;
+use App\Modules\Tenants\Events\StaffChanged;
 use App\Modules\Tenants\Events\TenantProfileChanged;
+use App\Modules\Tenants\Events\TenantStatusChanged;
 use App\Modules\Tenants\Listeners\PurgeTenantPages;
 use App\Modules\Tenants\Support\DatabaseTenantSlugResolver;
 use App\Modules\Tenants\Support\EloquentTenantDirectory;
@@ -36,5 +38,7 @@ final class TenantsServiceProvider extends ServiceProvider
         Event::listen(TenantProfileChanged::class, PurgeTenantPages::class);
         Event::listen(ServicesChanged::class, PurgeTenantPages::class);
         Event::listen(BookingRulesChanged::class, PurgeTenantPages::class);
+        Event::listen(StaffChanged::class, PurgeTenantPages::class);
+        Event::listen(TenantStatusChanged::class, PurgeTenantPages::class);
     }
 }

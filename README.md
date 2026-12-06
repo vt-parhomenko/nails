@@ -63,6 +63,9 @@ docker compose run --rm ops catalog:seed                        # довідни
 docker compose run --rm ops consent:publish 2026-12-06          # текст згоди resources/legal/uk/pd_consent/2026-12-06.md
 docker compose run --rm ops tenant:create --name="Олена Манікюр" --slug=olena-nails --owner-phone=+380671234567
 docker compose run --rm ops auth:login-code +380671234567       # одноразовий код входу на 15 хв
+docker compose run --rm ops tenant:staff:add olena-nails --phone=+380501234567 --name="Марія"   # майстер студії (соло стає студією)
+docker compose run --rm ops tenant:suspend olena-nails          # призупинити: сторінки 404, вхід і API майстра — 403 tenant_suspended
+docker compose run --rm ops tenant:resume olena-nails           # відновити
 docker compose run --rm ops names:seed                          # розмовні форми імен для пошуку клієнтів (ідемпотентно)
 docker compose run --rm ops client:erase olena-nails <client_id>   # стерти ПД клієнта на його запит (арх. 15.2)
 docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише не в production: усе вище одним викликом + послуги
@@ -80,7 +83,8 @@ docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише �
 `GET|PUT booking-rules` (загальні правила запису), `GET|POST booking-rules/periods`, `PATCH|DELETE booking-rules/periods/{id}`
 (періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
-`POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+`POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `GET staff`, `PATCH staff/{id}` (майстри студії:
+ім'я, порядок, онлайн-запис, активність). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
 ```sh
@@ -140,6 +144,10 @@ curl -s -X POST -H 'Accept: application/json' -H 'Content-Type: application/json
 `confirmed` через 12 год після кінця стає `completed`, а про `pending` понад 2 год майстру ставиться одне нагадування
 (подія `AppointmentPendingOverdue`; push — із задачею 1.4.6). Вручну: `dc exec app php artisan appointments:autocomplete`
 (задачі йдуть у чергу `default`, виконує Horizon).
+
+Студія (арх. 5.6, 7.21): власник бачить і змінює все; майстер студії — лише свої записи, графік, вікна й послуги та клієнтів
+зі своїми записами (чужий запис чи клієнт — 404, чужий майстер у запиті — 403). Правила — Policies модулів (`<Модуль>/Policies`)
+і скоупи `VisibleToActor`. Вимкнений власником майстер (`is_active: false`) і призупинений тенант у застосунок не входять.
 
 Клієнти (арх. 7.20): пошук спирається на довідник `name_variants` — у dev його наповнює `demo:seed` (або `names:seed`).
 Майстер студії бачить лише клієнтів зі своїми записами й створених ним; чорний список і склейку змінює лише власник.
@@ -254,7 +262,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
-| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `auth:login-code`, `consent:publish`, `catalog:seed`, `names:seed`, `client:erase`, `demo:seed` |
+| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `tenant:staff:add`, `tenant:suspend`, `tenant:resume`, `auth:login-code`, `consent:publish`, `catalog:seed`, `names:seed`, `client:erase`, `demo:seed` |
 | `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` (арх. 6.7, 6.8): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт, ущільнення (`Compaction`), комбо й додаткові (`SelectionCatalog`), «будь-який майстер», `recommended`; перевірка вибору — `BookingTargetResolver`; кеш для показу — `AvailabilityCache` (`AVAILABILITY_CACHE_TTL`); `StaffCalendar` для `GET calendar` |
 | `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation`. Правила запису (арх. 7.18): `UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod` — lock правил, журнал, `calendar_version++`, подія `BookingRulesChanged` → purge; правила на дату — `Support/EffectiveRules` |
 | `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingTargets`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |

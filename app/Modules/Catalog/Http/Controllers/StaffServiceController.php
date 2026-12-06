@@ -6,6 +6,7 @@ use App\Modules\Catalog\Actions\SetStaffServices;
 use App\Modules\Catalog\Data\StaffServiceOverride;
 use App\Modules\Catalog\Http\Requests\StaffServicesRequest;
 use App\Modules\Catalog\Http\Resources\StaffServiceResource;
+use App\Modules\Catalog\Policies\ServicePolicy;
 use App\Modules\Catalog\Support\ServiceViews;
 use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Identity\Data\Member;
@@ -38,7 +39,7 @@ final class StaffServiceController
     {
         $member = self::member($members);
 
-        if (! $member->canSeeStaff($staff)) {
+        if (! (new ServicePolicy)->viewStaffServices($member, $staff)) {
             throw new AccessDeniedHttpException;
         }
 
@@ -68,7 +69,7 @@ final class StaffServiceController
     ): AnonymousResourceCollection {
         $member = self::member($members);
 
-        if (! $member->isOwner()) {
+        if (! (new ServicePolicy)->updateStaffServices($member)) {
             throw new AccessDeniedHttpException;
         }
 

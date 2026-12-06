@@ -6,6 +6,7 @@ use App\Modules\Identity\Actions\IssueStaffToken;
 use App\Modules\Identity\Exceptions\LoginRejected;
 use App\Modules\Identity\Http\Problems\LoginCodeInvalid;
 use App\Modules\Identity\Http\Problems\NoActiveMembership;
+use App\Modules\Identity\Http\Problems\TenantSuspended;
 use App\Modules\Identity\Http\Requests\IssueTokenRequest;
 use App\Modules\Identity\Http\Resources\IssuedTokenResource;
 use App\Modules\Identity\Models\PersonalAccessToken;
@@ -30,12 +31,14 @@ final class AuthController
      *
      * Обмінює одноразовий код (SMS або `auth:login-code` оператора) на Bearer-токен майстра для одного тенанта.
      * Неправильний код, невідомий номер і вимкнений користувач дають ту саму відповідь `login_code_invalid`.
+     * Кабінет призупинено — 403 `tenant_suspended`.
      * Обмеження: 5 спроб на код, 10 запитів за 15 хв з однієї IP-адреси.
      *
      * @unauthenticated
      *
      * @throws LoginCodeInvalid
      * @throws NoActiveMembership
+     * @throws TenantSuspended
      */
     public function token(IssueTokenRequest $request, IssueStaffToken $issue, TenantDb $tenantDb, TenantDirectory $tenants): JsonResponse
     {
@@ -45,6 +48,7 @@ final class AuthController
             throw match ($e->reason) {
                 LoginRejected::TENANT_NOT_ALLOWED => ValidationException::withMessages(['tenant_id' => __('auth.tenant_not_allowed')]),
                 LoginRejected::NO_MEMBERSHIP => new NoActiveMembership,
+                LoginRejected::TENANT_SUSPENDED => new TenantSuspended,
                 default => new LoginCodeInvalid,
             };
         }

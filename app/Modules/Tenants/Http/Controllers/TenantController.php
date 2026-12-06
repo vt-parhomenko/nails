@@ -12,6 +12,7 @@ use App\Modules\Tenants\Data\TenantProfile;
 use App\Modules\Tenants\Http\Requests\UpdateTenantProfileRequest;
 use App\Modules\Tenants\Http\Resources\TenantProfileResource;
 use App\Modules\Tenants\Http\Resources\TenantShareResource;
+use App\Modules\Tenants\Policies\TenantPolicy;
 use App\Modules\Tenants\Support\TenantLinks;
 use App\Platform\Audit\ActorKind;
 use App\Platform\Http\Middleware\RequireIfMatch;
@@ -60,7 +61,7 @@ final class TenantController
     ): TenantProfileResource {
         $member = self::member($members);
 
-        if (! $member->isOwner()) {
+        if (! (new TenantPolicy)->updateProfile($member)) {
             throw new AccessDeniedHttpException;
         }
 

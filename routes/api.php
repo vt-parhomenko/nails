@@ -20,6 +20,7 @@ use App\Modules\Scheduling\Http\Controllers\PublicAvailabilityController;
 use App\Modules\Scheduling\Http\Controllers\ScheduleExceptionController;
 use App\Modules\Scheduling\Http\Controllers\ScheduleTemplateController;
 use App\Modules\Scheduling\Http\Controllers\StaffAvailabilityController;
+use App\Modules\Tenants\Http\Controllers\StaffController;
 use App\Modules\Tenants\Http\Controllers\TenantController;
 use App\Platform\Http\Middleware\RequireIfMatch;
 use App\Platform\Http\RateLimits;
@@ -117,7 +118,9 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
                 Route::put('aliases', [ServiceController::class, 'aliases'])->name('aliases');
             });
 
+            Route::get('staff', [StaffController::class, 'index'])->name('staff.index');
             Route::prefix('staff/{staff}')->where(['staff' => RoutePatterns::UUID])->name('staff.')->group(function () {
+                Route::patch('/', [StaffController::class, 'update'])->middleware('if.match')->name('update');
                 Route::get('services', [StaffServiceController::class, 'index'])->name('services.index');
                 Route::put('services', [StaffServiceController::class, 'update'])->name('services.update');
 

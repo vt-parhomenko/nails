@@ -34,8 +34,10 @@ final class MeController
 
         $tenant = $tenants->profile($member->tenantId) ?? throw new NotFoundHttpException;
 
-        $own = $member->isOwner() ? null : $tenants->staffMember($member->staffId);
-        $staff = $member->isOwner() ? $tenants->activeStaff() : ($own === null ? [] : [$own]);
+        // Власник — усі активні майстри, майстер студії — лише він сам (Member::staffScope(), арх. 5.6).
+        $scope = $member->staffScope();
+        $own = $scope === null ? null : $tenants->staffMember($scope);
+        $staff = $scope === null ? $tenants->activeStaff() : ($own === null ? [] : [$own]);
 
         return new MeResource(new Me(
             userId: $user->id,

@@ -13,6 +13,7 @@ use App\Modules\Scheduling\Http\Requests\CreateScheduleExceptionRequest;
 use App\Modules\Scheduling\Http\Requests\ScheduleExceptionsRequest;
 use App\Modules\Scheduling\Http\Requests\UpdateScheduleExceptionRequest;
 use App\Modules\Scheduling\Http\Resources\ScheduleExceptionResource;
+use App\Modules\Scheduling\Policies\SchedulePolicy;
 use App\Modules\Scheduling\Support\ScheduleViews;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Platform\Audit\ActorKind;
@@ -140,7 +141,7 @@ final class ScheduleExceptionController
     {
         $member = $members->current() ?? throw new AccessDeniedHttpException;
 
-        return $member->canSeeStaff($staffId) ? $member : throw new AccessDeniedHttpException;
+        return (new SchedulePolicy)->update($member, $staffId) ? $member : throw new AccessDeniedHttpException;
     }
 
     /**

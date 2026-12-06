@@ -18,6 +18,7 @@ use App\Modules\Catalog\Http\Requests\ServiceAddonsRequest;
 use App\Modules\Catalog\Http\Requests\ServiceAliasesRequest;
 use App\Modules\Catalog\Http\Requests\UpdateServiceRequest;
 use App\Modules\Catalog\Http\Resources\ServiceResource;
+use App\Modules\Catalog\Policies\ServicePolicy;
 use App\Modules\Catalog\Support\ServiceViews;
 use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Identity\Data\Member;
@@ -237,7 +238,7 @@ final class ServiceController
     {
         $member = self::member($members);
 
-        return $member->isOwner() ? $member : throw new AccessDeniedHttpException;
+        return (new ServicePolicy)->manage($member) ? $member : throw new AccessDeniedHttpException;
     }
 
     private static function currency(TenantDirectory $tenants, Member $member): string

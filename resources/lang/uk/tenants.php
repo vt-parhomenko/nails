@@ -13,6 +13,9 @@ return [
     'instagram_invalid' => 'Вкажіть ім\'я в Instagram (латинські літери, цифри, крапка, підкреслення — до 30 символів) або посилання на профіль instagram.com/….',
     'viber_invalid' => 'Вставте посилання з Viber (viber://… або https://…) або номер мобільного, прив\'язаний до Viber.',
     'solo_with_several_staff' => 'У студії кілька активних майстрів. Щоб перейти в режим «Соло», залиште одного.',
+    'staff_deactivate_self' => 'Себе вимкнути не можна.',
+    'staff_deactivate_last' => 'Це останній активний майстер — його вимкнути не можна.',
+    'staff_color_invalid' => 'Колір — у форматі #rrggbb, наприклад #e91e63.',
 
     // Підпис під QR-кодом: без відмінювання назви, щоб не було граматичних помилок (арх. 7.4).
     'qr_caption' => 'Онлайн-запис · :name',
@@ -30,6 +33,12 @@ return [
         'phone_public' => 'публічний телефон',
         'instagram_username' => 'Instagram',
         'viber_url' => 'Viber',
+        'staff_display_name' => 'ім\'я',
+        'staff_bio' => 'опис',
+        'staff_color' => 'колір',
+        'staff_position' => 'порядок',
+        'staff_is_bookable' => 'онлайн-запис',
+        'staff_is_active' => 'активність',
     ],
 
 ];

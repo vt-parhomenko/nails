@@ -65,6 +65,12 @@
   `Support\AppointmentSideEffects`. Транзакція з кількома змінами записів (пакет планувальника, план агента) бере всі advisory-lock
   одразу, до першої зміни: `calendar_version++` блокує рядок `tenants` до коміту, і пізніший lock майстер-дня дав би дедлок зі
   звичайним записом. Дії із записом — `if.match:optional` (`RequireIfMatch::optionalVersion()`), PATCH — `if.match`.
+- Права в студії (арх. 5.6, 7.21) — Policies модулів (`<Модуль>/Policies`, звичайні класи з методами на `Identity\Data\Member`)
+  і скоупи `VisibleToActor` (записи — `Booking\Support`, клієнти — `Clients\Support`); `Member::canSeeStaff()` — лише їхня
+  основа, контролери перевіряють Policies. Чужий запис чи клієнт — 404, чужий майстер у параметрах — 403. Майстра, названого
+  вільно (агент, `master_ref`), — `Member::staffFor()`: майстер студії завжди діє за себе. Доступ дає лише активне членство
+  з активним майстром у неприпиненому тенанті (`ActiveMembershipResolver`, `IssueStaffToken`); зміни складу майстрів
+  (`is_active`, `is_bookable`, `position`, `tenant:staff:add`) збільшують `calendar_version`.
 - Клієнти змінюються лише через Actions модуля Clients (арх. 7.20): журнал без ПД (лише які поля змінено, чи є причина),
   подія `ClientsChanged`. Читання для API — `Clients\Support\ClientViews` зі скоупом `VisibleToActor` (майстер студії бачить
   клієнтів зі своїми записами й створених ним); дані клієнтів для інших модулів — `ClientDirectory`. Нормалізація імен для

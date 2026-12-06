@@ -12,6 +12,7 @@ use App\Modules\Scheduling\Exceptions\BookingRulesPeriodNotFound;
 use App\Modules\Scheduling\Http\Requests\CreateBookingRulesPeriodRequest;
 use App\Modules\Scheduling\Http\Requests\UpdateBookingRulesPeriodRequest;
 use App\Modules\Scheduling\Http\Resources\BookingRulesPeriodResource;
+use App\Modules\Scheduling\Policies\SchedulePolicy;
 use App\Modules\Scheduling\Support\BookingRulesViews;
 use App\Modules\Scheduling\Support\ScheduleValidation;
 use App\Modules\Tenants\Contracts\TenantDirectory;
@@ -128,7 +129,7 @@ final class BookingRulesPeriodController
     {
         $member = self::member($members);
 
-        return $member->isOwner() ? $member : throw new AccessDeniedHttpException;
+        return (new SchedulePolicy)->updateBookingRules($member) ? $member : throw new AccessDeniedHttpException;
     }
 
     private static function view(BookingRulesViews $views, string $periodId): BookingRulesPeriodView

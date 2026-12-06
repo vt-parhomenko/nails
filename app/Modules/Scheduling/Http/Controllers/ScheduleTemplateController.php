@@ -8,6 +8,7 @@ use App\Modules\Scheduling\Actions\SetWeeklyTemplate;
 use App\Modules\Scheduling\Data\WeeklyTemplateView;
 use App\Modules\Scheduling\Http\Requests\WeeklyTemplateRequest;
 use App\Modules\Scheduling\Http\Resources\WeeklyTemplateResource;
+use App\Modules\Scheduling\Policies\SchedulePolicy;
 use App\Modules\Scheduling\Support\ScheduleValidation;
 use App\Modules\Scheduling\Support\ScheduleViews;
 use App\Modules\Tenants\Contracts\TenantDirectory;
@@ -75,7 +76,7 @@ final class ScheduleTemplateController
     {
         $member = $members->current() ?? throw new AccessDeniedHttpException;
 
-        return $member->canSeeStaff($staffId) ? $member : throw new AccessDeniedHttpException;
+        return (new SchedulePolicy)->update($member, $staffId) ? $member : throw new AccessDeniedHttpException;
     }
 
     /**

@@ -21,6 +21,7 @@ use App\Modules\Booking\Http\Requests\CancelAppointmentRequest;
 use App\Modules\Booking\Http\Requests\CompleteAppointmentRequest;
 use App\Modules\Booking\Http\Requests\RescheduleAppointmentRequest;
 use App\Modules\Booking\Http\Resources\AppointmentResource;
+use App\Modules\Booking\Policies\AppointmentPolicy;
 use App\Modules\Clients\Contracts\ClientDirectory;
 use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Identity\Data\Member;
@@ -159,7 +160,7 @@ final class AppointmentActionController
 
         return $this->run($appointment, $request, $members, $tenants, $clients, $db,
             function (Connection $c, Member $m) use ($request, $reschedule, $appointment, $staffId): void {
-                if ($staffId !== null && ! $m->canSeeStaff($staffId)) {
+                if ($staffId !== null && ! (new AppointmentPolicy)->bookFor($m, $staffId)) {
                     throw new AccessDeniedHttpException;
                 }
 

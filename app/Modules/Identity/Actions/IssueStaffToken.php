@@ -9,6 +9,9 @@ use App\Modules\Identity\Exceptions\LoginRejected;
 use App\Modules\Identity\Models\TenantMembership;
 use App\Modules\Identity\Models\User;
 use App\Modules\Identity\Support\LoginCodes;
+use App\Modules\Tenants\Contracts\TenantDirectory;
+use App\Modules\Tenants\Enums\TenantStatus;
+use App\Platform\Tenancy\TenantDb;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Database\DatabaseManager;
@@ -18,7 +21,8 @@ use Illuminate\Database\DatabaseManager;
  *
  * - Код перевіряється першим, і для невідомого номера теж: спроба рахується (до 5 на код), а відповідь однакова,
  *   тож вхід не розкриває, чи зареєстровано номер.
- * - Тенант — з tenant_id запиту (якщо членств кілька) або найстаріше активне членство. Вибір тенанта в застосунку
+ * - Тенант — з tenant_id запиту (якщо членств кілька) або найстаріше активне членство в кабінеті, який не призупинено,
+ *   з активним майстром (1.2.9). Лише призупинені кабінети — tenant_suspended. Вибір тенанта в застосунку
  *   й POST /auth/switch-tenant — задача 1.4.8.
  * - Повторний вхід з того самого пристрою (device_id) відкликає попередні токени цього пристрою: на пристрій —
  *   один токен.
@@ -35,6 +39,8 @@ final class IssueStaffToken
         private readonly LoginCodes $codes,
         private readonly DatabaseManager $db,
         private readonly Config $config,
+        private readonly TenantDb $tenantDb,
+        private readonly TenantDirectory $tenants,
     ) {}
 
     /**
@@ -73,16 +79,42 @@ final class IssueStaffToken
         });
     }
 
+    /**
+     * Активне членство з активним майстром у кабінеті, який не призупинено: вказаний кабінет або найстаріше таке
+     * членство. Членства лише в призупинених кабінетах — tenant_suspended; кабінет і майстра перевіряє його ж
+     * транзакція (RLS), бо до входу контексту тенанта немає.
+     *
+     * @throws LoginRejected
+     */
     private function membership(User $user, ?string $tenantId): TenantMembership
     {
-        $query = TenantMembership::query()
+        $memberships = TenantMembership::query()
             ->where('user_id', $user->id)
-            ->where('status', MembershipStatus::Active);
+            ->where('status', MembershipStatus::Active)
+            ->when($tenantId !== null, fn ($query) => $query->where('tenant_id', $tenantId))
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
 
-        if ($tenantId !== null) {
-            return $query->where('tenant_id', $tenantId)->first() ?? throw LoginRejected::tenantNotAllowed();
+        $suspended = false;
+
+        foreach ($memberships as $membership) {
+            [$status, $staffActive] = $this->tenantDb->run($membership->tenant_id, fn (): array => [
+                $this->tenants->status($membership->tenant_id),
+                $this->tenants->staffMember($membership->staff_id)?->isActive === true,
+            ]);
+
+            if ($status === TenantStatus::Suspended) {
+                $suspended = true;
+            } elseif ($status !== null && $staffActive) {
+                return $membership;
+            }
         }
 
-        return $query->orderBy('created_at')->orderBy('id')->first() ?? throw LoginRejected::noMembership();
+        throw match (true) {
+            $suspended => LoginRejected::tenantSuspended(),
+            $tenantId !== null => LoginRejected::tenantNotAllowed(),
+            default => LoginRejected::noMembership(),
+        };
     }
 }

@@ -6,6 +6,7 @@ use App\Modules\Booking\Http\Requests\ClientHistoryRequest;
 use App\Modules\Booking\Http\Resources\AppointmentPresentation;
 use App\Modules\Booking\Http\Resources\AppointmentResource;
 use App\Modules\Booking\Models\Appointment;
+use App\Modules\Booking\Support\VisibleToActor;
 use App\Modules\Clients\Contracts\ClientDirectory;
 use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Tenants\Contracts\TenantDirectory;
@@ -41,9 +42,9 @@ final class ClientHistoryController
         $tenant = $tenants->profile($member->tenantId) ?? throw new NotFoundHttpException;
 
         $page = Appointment::query()
+            ->withGlobalScope(VisibleToActor::class, new VisibleToActor($member))
             ->with('items')
             ->where('client_id', $summary->id)
-            ->when(! $member->isOwner(), fn ($query) => $query->where('staff_id', $member->staffId))
             ->orderByDesc('starts_at')
             ->orderByDesc('id')
             ->cursorPaginate($request->perPage());

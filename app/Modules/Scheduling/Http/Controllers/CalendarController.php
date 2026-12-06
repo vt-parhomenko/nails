@@ -6,6 +6,7 @@ use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Scheduling\Availability\StaffCalendar;
 use App\Modules\Scheduling\Http\Requests\CalendarRequest;
 use App\Modules\Scheduling\Http\Resources\CalendarResource;
+use App\Modules\Scheduling\Policies\SchedulePolicy;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Modules\Tenants\Data\StaffMember;
 use Dedoc\Scramble\Attributes\Group;
@@ -35,13 +36,13 @@ final class CalendarController
         $tenant = $tenants->profile($member->tenantId) ?? throw new NotFoundHttpException;
         $requested = $request->staffId();
 
-        if ($requested !== null && ! $member->canSeeStaff($requested)) {
+        if ($requested !== null && ! (new SchedulePolicy)->view($member, $requested)) {
             throw new AccessDeniedHttpException;
         }
 
         $staffIds = match (true) {
             $requested !== null => $tenants->staffMember($requested) === null ? [] : [$requested],
-            $member->isOwner() => array_map(static fn (StaffMember $s): string => $s->id, $tenants->activeStaff()),
+            (new SchedulePolicy)->viewAllStaff($member) => array_map(static fn (StaffMember $s): string => $s->id, $tenants->activeStaff()),
             default => [$member->staffId],
         };
 

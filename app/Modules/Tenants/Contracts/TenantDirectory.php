@@ -4,6 +4,7 @@ namespace App\Modules\Tenants\Contracts;
 
 use App\Modules\Tenants\Data\StaffMember;
 use App\Modules\Tenants\Data\TenantProfile;
+use App\Modules\Tenants\Enums\TenantStatus;
 
 /**
  * Тенант і його персонал для інших модулів (арх. 3.2, правило 2). Викликається в транзакції тенанта:
@@ -20,6 +21,11 @@ interface TenantDirectory
      * Профіль тенанта або null, якщо його не видно.
      */
     public function profile(string $tenantId): ?TenantProfile;
+
+    /**
+     * Статус тенанта (active / suspended, tenant:suspend|resume) або null, якщо тенанта не видно (задача 1.2.9).
+     */
+    public function status(string $tenantId): ?TenantStatus;
 
     /**
      * Версія календаря тенанта (tenants.calendar_version, арх. 6.5): зростає в тій самій транзакції, що й будь-яка

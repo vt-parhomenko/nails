@@ -17,6 +17,8 @@ use App\Modules\Booking\Http\Requests\UpdateAppointmentRequest;
 use App\Modules\Booking\Http\Resources\AppointmentPresentation;
 use App\Modules\Booking\Http\Resources\AppointmentResource;
 use App\Modules\Booking\Models\Appointment;
+use App\Modules\Booking\Policies\AppointmentPolicy;
+use App\Modules\Booking\Support\VisibleToActor;
 use App\Modules\Clients\Contracts\ClientDirectory;
 use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Identity\Data\Member;
@@ -41,7 +43,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * Записи в API майстра (арх. 7.4). Маршрути працюють у транзакції тенанта токена (tenant.token): RLS показує
  * лише записи цього тенанта. Майстер студії бачить і змінює лише свої записи (чужий — 404), власник — усі
- * (правило v0, 7.12; Policies — 1.2.9). Дії зі статусом і перенесення — AppointmentActionController.
+ * (AppointmentPolicy і скоуп VisibleToActor, 1.2.9). Дії зі статусом і перенесення — AppointmentActionController.
  */
 #[Group('Appointments')]
 final class AppointmentController
@@ -63,18 +65,15 @@ final class AppointmentController
         $tenant = $tenants->profile($member->tenantId) ?? throw new NotFoundHttpException;
         $staffId = $request->staffId();
 
-        if ($staffId !== null && ! $member->canSeeStaff($staffId)) {
+        if ($staffId !== null && ! (new AppointmentPolicy)->list($member, $staffId)) {
             throw new AccessDeniedHttpException;
-        }
-
-        if (! $member->isOwner()) {
-            $staffId = $member->staffId;
         }
 
         $range = $request->dateRange();
         $statuses = $request->statuses();
 
         $page = Appointment::query()
+            ->withGlobalScope(VisibleToActor::class, new VisibleToActor($member))
             ->with('items')
             // Межі — з явним зсувом: значення не залежить від часового поясу сесії PostgreSQL.
             ->where('starts_at', '>=', $range->startsAt($tenant->timezone)->format('Y-m-d H:i:sP'))
@@ -136,7 +135,7 @@ final class AppointmentController
         $staffId = $request->staffId() ?? $member->staffId;
 
         // Майстер студії записує лише до себе (як і бачить лише свої вікна, GET /availability).
-        if (! $member->canSeeStaff($staffId)) {
+        if (! (new AppointmentPolicy)->bookFor($member, $staffId)) {
             throw new AccessDeniedHttpException;
         }
 
@@ -197,17 +196,14 @@ final class AppointmentController
     }
 
     /**
-     * Запис, який учасник може бачити: свій тенант (RLS) і, для майстра студії, лише свій. Інакше 404.
+     * Запис, який учасник може бачити: свій тенант (RLS) і, для майстра студії, лише свій (VisibleToActor). Інакше 404.
      */
     public static function visible(Member $member, string $appointmentId): Appointment
     {
-        $appointment = Appointment::query()->with('items')->find($appointmentId);
-
-        if ($appointment === null || ! $member->canSeeStaff($appointment->staff_id)) {
-            throw new NotFoundHttpException;
-        }
-
-        return $appointment;
+        return Appointment::query()
+            ->withGlobalScope(VisibleToActor::class, new VisibleToActor($member))
+            ->with('items')
+            ->find($appointmentId) ?? throw new NotFoundHttpException;
     }
 
     public static function tenant(TenantDirectory $tenants, Member $member): TenantProfile

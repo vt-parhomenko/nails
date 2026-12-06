@@ -7,6 +7,7 @@ use App\Modules\Identity\Data\Member;
 use App\Modules\Scheduling\Actions\UpdateBookingRules;
 use App\Modules\Scheduling\Http\Requests\BookingRulesRequest;
 use App\Modules\Scheduling\Http\Resources\BookingRulesResource;
+use App\Modules\Scheduling\Policies\SchedulePolicy;
 use App\Modules\Scheduling\Support\BookingRulesViews;
 use App\Platform\Audit\ActorKind;
 use App\Platform\Tenancy\TenantDb;
@@ -49,7 +50,7 @@ final class BookingRulesController
     {
         $member = self::member($members);
 
-        if (! $member->isOwner()) {
+        if (! (new SchedulePolicy)->updateBookingRules($member)) {
             throw new AccessDeniedHttpException;
         }
 

@@ -6,6 +6,7 @@ use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Modules\Tenants\Data\PublicContacts;
 use App\Modules\Tenants\Data\StaffMember;
 use App\Modules\Tenants\Data\TenantProfile;
+use App\Modules\Tenants\Enums\TenantStatus;
 use App\Modules\Tenants\Models\Staff;
 use App\Modules\Tenants\Models\Tenant;
 
@@ -39,6 +40,13 @@ final class EloquentTenantDirectory implements TenantDirectory
             lng: $tenant->lng,
             version: $tenant->version,
         );
+    }
+
+    public function status(string $tenantId): ?TenantStatus
+    {
+        $status = Tenant::query()->whereKey($tenantId)->value('status');
+
+        return $status instanceof TenantStatus ? $status : (is_string($status) ? TenantStatus::tryFrom($status) : null);
     }
 
     public function calendarVersion(string $tenantId): ?int
