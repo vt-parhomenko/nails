@@ -92,7 +92,13 @@ internal fun DayPage(
                 val tenantUi = LocalTenantUi.current
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(spacing.medium),
+                    // The last rows stay reachable above the "Новий запис" button.
+                    contentPadding = PaddingValues(
+                        start = spacing.medium,
+                        top = spacing.medium,
+                        end = spacing.medium,
+                        bottom = spacing.medium + spacing.fabClearance,
+                    ),
                     verticalArrangement = Arrangement.spacedBy(spacing.small),
                 ) {
                     timeline.workingHours?.takeIf { it.isNotEmpty() }?.let { hours ->
@@ -243,7 +249,11 @@ private fun FreeRow(item: TimelineItem.Free, zone: ZoneId, enabled: Boolean, onC
     val text = stringResource(R.string.today_free, UkFormats.time(item.start, zone), UkFormats.time(item.end, zone))
     ListItem(
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { if (enabled) Icon(Icons.Filled.Add, contentDescription = null) },
+        leadingContent = if (enabled) {
+            { Icon(Icons.Filled.Add, contentDescription = null) }
+        } else {
+            null
+        },
         supportingContent = if (enabled) {
             { Text(stringResource(R.string.today_free_book)) }
         } else {
