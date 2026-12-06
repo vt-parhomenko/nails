@@ -9,6 +9,18 @@ plugins {
 fun prop(name: String): String = providers.gradleProperty(name).get()
 fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
+/**
+ * Release signing (plan 1.4.9, architecture 10.22): the upload key never lives in the repository. CI decodes it from
+ * secrets into a temporary file; locally any keystore outside the repository works the same way. Each value is a
+ * Gradle property (`-Pnails.release.storeFile=…`) or an environment variable (`NAILS_RELEASE_STORE_FILE`…). Without
+ * them the release build is unsigned: `bundleRelease` still checks R8 and resource shrinking.
+ */
+fun releaseSigning(name: String): String? =
+    providers.gradleProperty("nails.release.$name")
+        .orElse(providers.environmentVariable("NAILS_RELEASE_" + name.replace(Regex("([A-Z])"), "_$1").uppercase()))
+        .orNull
+        ?.takeIf { it.isNotBlank() }
+
 android {
     namespace = "ua.nails.app"
 
@@ -19,6 +31,18 @@ android {
         resValue("string", "app_name", prop("nails.appName"))
         // Google Play page for "Оновіть застосунок" (426): the release id, without the debug suffix.
         buildConfigField("String", "STORE_PACKAGE", quoted(prop("nails.applicationId")))
+    }
+
+    val releaseStoreFile = releaseSigning("storeFile")
+    if (releaseStoreFile != null) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(releaseStoreFile)
+                storePassword = requireNotNull(releaseSigning("storePassword")) { "nails.release.storePassword is not set" }
+                keyAlias = requireNotNull(releaseSigning("keyAlias")) { "nails.release.keyAlias is not set" }
+                keyPassword = releaseSigning("keyPassword") ?: storePassword
+            }
+        }
     }
 
     buildTypes {
@@ -32,6 +56,7 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             buildConfigField("String", "API_BASE_URL", quoted(prop("nails.apiBaseUrl.release")))
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 
@@ -74,6 +99,7 @@ dependencies {
 
     // App wiring tests on Robolectric with the real Hilt graph (network pointed at a closed local port).
     testImplementation(project(":core:testing"))
+    testImplementation(libs.turbine)
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.hilt.android.testing)
