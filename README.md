@@ -1,0 +1,92 @@
+# nails-server
+
+Серверна частина SaaS для майстрів манікюру: API майстра й публічний API, публічні сторінки запису,
+черги та планувальник, згодом веб-адмінка. Модульний моноліт на Laravel 13.45.0 + Octane 2.26.0
+на FrankenPHP 1.14.1 (PHP 8.5.13), PostgreSQL 19.0, два Redis 8.12.1, Horizon 5.52.0.
+
+Документи проєкту лежать поза репозиторієм: архітектура (`docs/architecture.md`), план
+(`docs/implementation-plan.md`), ТЗ (`specification.md`). Посилання «арх. N» у коментарях
+ведуть на розділи архітектури.
+
+## Вимоги
+
+Потрібні лише Docker Engine і Docker Compose v2.24+ (теги `!override`/`!reset`). PHP, Composer і Node
+локально не потрібні: усе працює в контейнерах.
+
+## Локальна розробка
+
+```sh
+cd deploy
+docker compose -f compose.yaml -f compose.dev.yaml up
+```
+
+- Перший старт збирає образ `nails-server-dev:local` (stage `dev`) і образ PostgreSQL з pgBackRest.
+  Одноразовий сервіс `setup` ставить залежності Composer і npm у робочу копію, створює `.env`
+  з `APP_KEY`, проганяє міграції в робочу БД `nails` і тестову `nails_test`.
+- Застосунок: <http://localhost:8080>, liveness: <http://localhost:8080/up>,
+  Horizon: <http://localhost:8080/horizon> (лише в `APP_ENV=local`).
+- PostgreSQL для IDE: `127.0.0.1:5432`, користувач і пароль `nails` (`DB_FORWARD_PORT` змінює порт хоста).
+- Код підхоплюється на льоту (`octane:frankenphp --watch`). Horizon і scheduler після змін коду
+  перезапускаються вручну: `docker compose -f compose.yaml -f compose.dev.yaml restart horizon scheduler`.
+- Додаткові профілі: `--profile frontend` (Vite dev server на :5173), `--profile tunnel`
+  (quick-тунель cloudflared для вебхуків; адресу видно в логах сервісу `tunnel`).
+- Ліміти пам'яті dev-стеку в сумі ≈ 2,6 ГБ (фактично ≈ 0,6 ГБ у спокої).
+
+Команди в контейнері (з каталогу `deploy/`, з аліасом `dc='docker compose -f compose.yaml -f compose.dev.yaml'`):
+
+```sh
+dc exec app php artisan <команда>
+dc exec app composer <команда>
+dc exec app vendor/bin/pest            # тести на БД nails_test
+dc exec app composer lint              # Pint --test (composer format — виправити)
+dc exec app composer analyse           # Larastan
+dc down                                # зупинити (додати -v, щоб стерти БД і Redis)
+```
+
+## CI локально
+
+GitHub Actions (`.github/workflows/ci.yml`) виконують ті самі команди. З кореня репозиторію:
+
+```sh
+# build-ci-image
+docker build -f docker/Dockerfile --target ci -t nails-server-ci:local .
+export CI_IMAGE=nails-server-ci:local
+
+# quality
+docker run --rm "$CI_IMAGE" composer lint
+docker run --rm "$CI_IMAGE" composer analyse
+docker run --rm "$CI_IMAGE" composer audit --locked
+docker run --rm "$CI_IMAGE" npm run lint
+docker run --rm "$CI_IMAGE" npm run typecheck
+
+# tests (PostgreSQL 19.0 і обидва Redis — deploy/compose.ci.yaml)
+docker compose -f deploy/compose.ci.yaml run --rm ci \
+  sh -c 'php artisan migrate --force --database=pgsql_migrator && vendor/bin/pest --parallel --testsuite=Unit,Feature'
+docker compose -f deploy/compose.ci.yaml down -v
+
+# arch
+docker run --rm "$CI_IMAGE" vendor/bin/pest --testsuite=Arch
+
+# build-push (у CI — лише з main, у ghcr.io/<owner>/nails-server:<sha>)
+docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
+```
+
+## Структура
+
+| Шлях | Що там |
+|---|---|
+| `docker/Dockerfile` | Образ застосунку, stages `base`, `dev`, `ci`, `prod` (+ `frontend`, `vendor`) |
+| `docker/entrypoint.sh` | `php artisan optimize && exec "$@"` (у dev `optimize` пропускається) |
+| `docker/postgres/` | Образ PostgreSQL 19.0 + pgBackRest 2.60.1 |
+| `deploy/compose.yaml` | Базовий стек: `app`, `horizon`, `scheduler`, `migrate` (profile `tools`), `postgres`, `redis-queue`, `redis-cache` |
+| `deploy/compose.dev.yaml` | Dev-оверлей: bind mount, `setup`, знижені ліміти, `vite`, `tunnel` |
+| `deploy/compose.ci.yaml` | Сервіси для джобу `tests` |
+| `deploy/Caddyfile` | FrankenPHP/Caddy: роутинг за хостом, `/media/*`, адмінка |
+| `deploy/env/*.env.example` | Зразки env-файлів сервера (самі файли — права 600, поза git) |
+| `config/horizon.php` | Supervisor-и й черги (арх. 9.4) |
+| `renovate.json` | Оновлення залежностей з ручним рев'ю |
+
+## Версії
+
+Усі версії точні: `composer.json`/`composer.lock`, `package.json`/`package-lock.json`, базові образи
+за digest, дії GitHub Actions за SHA. Оновлення пропонує Renovate; плаваючих тегів немає.

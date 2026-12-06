@@ -1,0 +1,177 @@
+# Локальна розробка (арх. 14.2): bind mount коду, Octane --watch, знижені ліміти пам'яті
+# (увесь стек — у межах ~3 ГБ). Запуск із каталогу deploy/:
+#
+#   docker compose -f compose.yaml -f compose.dev.yaml up
+#
+# Перший старт: сервіс setup ставить залежності Composer і npm у робочу копію,
+# створює .env з APP_KEY і проганяє міграції (робоча БД nails і тестова nails_test).
+# Застосунок: http://localhost:8080 (APP_PORT), PostgreSQL: 127.0.0.1:5432 (DB_FORWARD_PORT).
+# Додатково: --profile frontend (Vite dev server), --profile tunnel (quick-тунель cloudflared).
+
+x-dev-app: &dev-app
+  image: nails-server-dev:local
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile
+    target: dev
+  env_file: !override
+    - env/dev.env
+  volumes: !override
+    - ..:/app
+
+services:
+
+  # Одноразова підготовка робочої копії; app, horizon і scheduler чекають на її успіх.
+  setup:
+    <<: *dev-app
+    volumes:
+      - ..:/app
+      - composer-cache:/tmp/composer/cache
+      - npm-cache:/root/.npm
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        set -e
+        composer install --no-progress
+        [ -d node_modules ] || npm ci --no-audit --no-fund
+        if [ ! -f .env ]; then cp .env.example .env && php artisan key:generate --no-interaction; fi
+        php artisan optimize:clear
+        php artisan migrate --force --database=pgsql_migrator
+        DB_DATABASE=nails_test php artisan migrate --force --database=pgsql_migrator
+    restart: "no"
+    networks:
+      - backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+    mem_limit: 1g
+
+  app:
+    <<: *dev-app
+    command:
+      - php
+      - artisan
+      - octane:frankenphp
+      - --host=0.0.0.0
+      - --port=8080
+      - --workers=2
+      - --max-requests=250
+      - --caddyfile=/app/deploy/Caddyfile
+      - --log-level=info
+      - --watch
+    ports:
+      - "127.0.0.1:${APP_PORT:-8080}:8080"
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    mem_limit: 768m
+
+  # Horizon не перезавантажується при зміні коду: docker compose ... restart horizon
+  horizon:
+    <<: *dev-app
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    mem_limit: 768m
+
+  scheduler:
+    <<: *dev-app
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    mem_limit: 256m
+
+  migrate:
+    <<: *dev-app
+
+  postgres:
+    env_file: !reset []
+    environment:
+      POSTGRES_USER: nails
+      POSTGRES_PASSWORD: nails
+      POSTGRES_DB: nails
+    command:
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - effective_cache_size=384MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - wal_compression=zstd
+      - -c
+      - max_wal_size=1GB
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500ms
+    shm_size: 128m
+    volumes:
+      - ./dev/postgres-initdb/10-test-db.sql:/docker-entrypoint-initdb.d/10-test-db.sql:ro
+    ports:
+      - "127.0.0.1:${DB_FORWARD_PORT:-5432}:5432"
+    mem_limit: 512m
+
+  redis-queue:
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - noeviction
+    mem_limit: 192m
+
+  redis-cache:
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - allkeys-lru
+    mem_limit: 128m
+
+  vite:
+    <<: *dev-app
+    profiles: ["frontend"]
+    entrypoint: ["npm"]
+    command: ["run", "dev"]
+    ports:
+      - "127.0.0.1:5173:5173"
+    restart: unless-stopped
+    networks:
+      - backend
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    mem_limit: 384m
+
+  # Quick-тунель для вебхуків (Telegram тощо): адресу *.trycloudflare.com видно в логах.
+  tunnel:
+    image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "--url", "http://app:8080"]
+    networks:
+      - backend
+    depends_on:
+      app:
+        condition: service_healthy
+    mem_limit: 128m
+
+volumes:
+  composer-cache:
+  npm-cache:

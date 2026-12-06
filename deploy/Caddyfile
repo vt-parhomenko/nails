@@ -1,0 +1,109 @@
+# Caddyfile для Octane + FrankenPHP (арх. 7.2, 14.2).
+# Запуск: php artisan octane:frankenphp --caddyfile=/app/deploy/Caddyfile ...
+# Змінні {$CADDY_SERVER_*}, {$APP_PUBLIC_PATH} тощо підставляє Octane під час старту
+# (vendor/laravel/octane/src/Commands/StartFrankenPhpCommand.php); решту — оточення контейнера.
+#
+# TLS завершується на Cloudflare, тож тут лише HTTP на :8080.
+{
+	{$CADDY_GLOBAL_OPTIONS}
+
+	admin {$CADDY_SERVER_ADMIN_HOST}:{$CADDY_SERVER_ADMIN_PORT}
+
+	servers {
+		# Запити приходять лише від cloudflared із внутрішньої мережі backend.
+		# На сервері CADDY_TRUSTED_PROXIES звужується до CIDR мережі backend.
+		trusted_proxies static {$CADDY_TRUSTED_PROXIES:private_ranges}
+		client_ip_headers Cf-Connecting-Ip
+	}
+
+	frankenphp {
+		# Ліміт пам'яті HTTP-воркера (арх. 14.2). Час запиту (30 с) обмежує Octane:
+		# config/octane.php -> max_execution_time.
+		php_ini memory_limit 256M
+
+		worker {
+			file "{$APP_PUBLIC_PATH}/frankenphp-worker.php"
+			{$CADDY_SERVER_WORKER_DIRECTIVE}
+			{$CADDY_SERVER_WATCH_DIRECTIVES}
+		}
+	}
+}
+
+{$CADDY_EXTRA_CONFIG}
+
+# Обробка запитів у PHP (Octane worker), як у стабі Octane.
+(php) {
+	route {
+		root * "{$APP_PUBLIC_PATH}"
+
+		# IP клієнта визначає Caddy (trusted_proxies + Cf-Connecting-Ip) і передає в PHP одним
+		# значенням X-Forwarded-For; Laravel довіряє йому (bootstrap/app.php, trustProxies).
+		request_header X-Forwarded-For {client_ip}
+
+		# Конфігурацію Mercure підставляє Octane (config/octane.php -> mercure).
+		# Точні директиви хаба визначає спайк 1.1.S1.
+		{$CADDY_SERVER_EXTRA_DIRECTIVES}
+
+		php_server {
+			index frankenphp-worker.php
+			try_files {path} frankenphp-worker.php
+			# Потрібно для public/storage.
+			resolve_root_symlink
+		}
+	}
+}
+
+{$CADDY_SERVER_SERVER_NAME} {
+	log {
+		level {$CADDY_SERVER_LOG_LEVEL}
+
+		# Mercure може передавати токен у query-параметрі authorization.
+		format filter {
+			wrap {$CADDY_SERVER_LOGGER}
+			fields {
+				request>uri query {
+					replace authorization REDACTED
+				}
+			}
+		}
+	}
+
+	# Healthcheck-и Docker і deploy.sh не засмічують журнал.
+	@health path /up /health/ready
+	log_skip @health
+
+	# Стиснення SSE-потоку Mercure коштує пам'яті на кожного підписника і відкриває BREACH.
+	@compressible not path /.well-known/mercure
+	encode @compressible zstd br gzip
+
+	# Медіа (портфоліо, OG-зображення) — лише публічна частина сховища:
+	# /media/<шлях> -> storage/app/public/media/<шлях>. Оригінали й аудіо лежать
+	# у storage/app/private і назовні не віддаються.
+	handle /media/* {
+		root * "{$APP_BASE_PATH}/storage/app/public"
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	# Хост веб-адмінки (етап 3): SPA з public/admin з фолбеком на index.html,
+	# API, прев'ю лендінгу й Mercure — у PHP.
+	@admin host {$ADMIN_HOST:app.example.ua}
+	handle @admin {
+		@adminPhp path /api/* /preview/* /.well-known/mercure /up
+		handle @adminPhp {
+			import php
+		}
+
+		handle {
+			root * "{$APP_PUBLIC_PATH}/admin"
+			try_files {path} /index.html
+			file_server
+		}
+	}
+
+	# example.ua (сторінки й публічний API) і api.example.ua (API майстра, вебхуки, Horizon).
+	# Розмежування маршрутів за хостом робить Laravel (Route::domain).
+	handle {
+		import php
+	}
+}
