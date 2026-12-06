@@ -1,5 +1,13 @@
 <?php
 
+use App\Modules\Billing\Enums\AiModelKind;
+use App\Modules\Billing\Enums\CostStatus;
+use App\Modules\Billing\Enums\LedgerEntryType;
+use App\Modules\Billing\Enums\ProviderPriceUnit;
+use App\Modules\Billing\Enums\SystemCostKind;
+use App\Modules\Billing\Enums\UsageKind;
+use App\Modules\Billing\Enums\UsagePurpose;
+use App\Modules\Billing\Enums\UsageStatus;
 use App\Modules\Booking\Enums\AppointmentSource;
 use App\Modules\Booking\Enums\AppointmentStatus;
 use App\Modules\Booking\Enums\CancelReason;
@@ -16,6 +24,7 @@ use App\Modules\Clients\Enums\IdentityChannel;
 use App\Modules\Clients\Enums\MergeReason;
 use App\Modules\Identity\Enums\MembershipRole;
 use App\Modules\Identity\Enums\MembershipStatus;
+use App\Modules\Notifications\Enums\StaffNotificationType;
 use App\Modules\Scheduling\Enums\ConfirmationMode;
 use App\Modules\Scheduling\Enums\ExceptionMode;
 use App\Modules\Scheduling\Enums\ExceptionSource;
@@ -383,4 +392,14 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [ActorKind::class, 'appointment_events', 'appointment_events_actor_type_check'],
     [ActorKind::class, 'action_log', 'action_log_actor_type_check'],
     [IdempotencyStatus::class, 'idempotency_keys', 'idempotency_keys_status_check'],
+    [AiModelKind::class, 'ai_models', 'ai_models_kind_check'],
+    [ProviderPriceUnit::class, 'provider_prices', 'provider_prices_unit_check'],
+    [SystemCostKind::class, 'system_costs', 'system_costs_kind_check'],
+    [UsageKind::class, 'usage_events', 'usage_events_kind_check'],
+    [UsagePurpose::class, 'usage_events', 'usage_events_purpose_check'],
+    [CostStatus::class, 'usage_events', 'usage_events_cost_status_check'],
+    [UsageStatus::class, 'usage_events', 'usage_events_status_check'],
+    [LedgerEntryType::class, 'credit_ledger', 'credit_ledger_entry_type_check'],
+    [UsageKind::class, 'credit_ledger', 'credit_ledger_usage_kind_check'],
+    [StaffNotificationType::class, 'staff_notifications', 'staff_notifications_type_check'],
 ]);

@@ -51,7 +51,8 @@ final class OpsAuditLog
         ]);
     }
 
-    private function operator(): string
+    /** Хто запустив команду (OPS_OPERATOR або користувач процесу) — і для полів set_by / created_by. */
+    public function operator(): string
     {
         $operator = $this->config->get('ops.operator');
 

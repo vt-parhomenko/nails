@@ -139,6 +139,14 @@
   потрапляли в JS сторінки запису (бюджет кожного острівця — `npm run size -- --strict`).
 - E2E студії йде на демо-студії `demo:seed --studio` (`Ops\Support\DemoStudio`): її константи й `tests/e2e/env.ts` (`demoStudio`)
   змінюються разом.
+- Облік витрат (арх. 8.9, 8.11): кожен платний виклик (LLM, STT, SMS, інше) — лише через `Billing\Contracts\CostMeter`
+  (`meter()` поза транзакцією: перевірка під `FOR UPDATE` балансу → виклик → факт; оцінка — `CostEstimator`). Кредити й ліміти
+  змінюються лише Actions модуля Billing (`credit_ledger` і `credit_allowances` — append-only, баланс — під
+  `CreditBalances::lock()`, він же робить перехід періоду). Суми — цілі мікродолари/кредити, десяткові рядки — `Support\Decimal`,
+  без float. Майстру — лише відсотки (`CreditUsage`), ніяких сум у текстах сповіщень і в API майстра.
+- Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (стрічка `staff_notifications` у транзакції тенанта,
+  push через `StaffPush` після коміту); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
+  (журнал і пошта), без ПД.
 - npm-пакети ставити лише в контейнері (`node_modules` спільна з хостом, нативні пакети — для Linux). Після `npm run build` у dev
   перезапустити `app`: Octane тримає manifest Vite у пам'яті. Playwright запускається з хоста (`npx playwright test`, `E2E_BASE_URL`).
 - Перед комітом: `composer lint`, `composer analyse`, Pest (Unit, Feature, Arch), `npm run lint`, `npm run typecheck`, `npm test` — у CI-образі

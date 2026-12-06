@@ -47,6 +47,10 @@
         <env name="OPS_OPERATOR" value="test-operator" force="true"/>
         <env name="LOG_CHANNEL" value="null" force="true"/>
         <env name="MAIL_MAILER" value="array" force="true"/>
+        <!-- Облік витрат (задача 1.5.1): типовий ліміт як у config/billing.php, алерти власнику — лише якщо тест задасть адресу. -->
+        <env name="CREDITS_DEFAULT_MONTHLY_USD" value="10" force="true"/>
+        <env name="CREDITS_DEFAULT_DAILY_AI_USD" value="3" force="true"/>
+        <env name="OPS_ALERT_EMAIL" value="" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array" force="true"/>
         <!-- Публічні посилання й Turnstile (задача 1.1.6): офіційні тестові ключі Cloudflare; siteverify у тестах підмінено Http::fake. -->

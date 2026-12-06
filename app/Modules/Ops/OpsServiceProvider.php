@@ -5,6 +5,9 @@ namespace App\Modules\Ops;
 use App\Modules\Ops\Console\Commands\CatalogSeedCommand;
 use App\Modules\Ops\Console\Commands\ClientEraseCommand;
 use App\Modules\Ops\Console\Commands\ConsentPublishCommand;
+use App\Modules\Ops\Console\Commands\CreditsGrantCommand;
+use App\Modules\Ops\Console\Commands\CreditsReportCommand;
+use App\Modules\Ops\Console\Commands\CreditsSetAllowanceCommand;
 use App\Modules\Ops\Console\Commands\DemoSeedCommand;
 use App\Modules\Ops\Console\Commands\LoginCodeCommand;
 use App\Modules\Ops\Console\Commands\NamesSeedCommand;
@@ -34,6 +37,9 @@ final class OpsServiceProvider extends ServiceProvider
                 TenantStaffAddCommand::class,
                 TenantSuspendCommand::class,
                 TenantResumeCommand::class,
+                CreditsSetAllowanceCommand::class,
+                CreditsGrantCommand::class,
+                CreditsReportCommand::class,
             ]);
         }
     }

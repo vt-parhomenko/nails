@@ -80,6 +80,9 @@ docker compose run --rm ops client:erase olena-nails <client_id>   # стерт�
 docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише не в production: усе вище одним викликом + послуги
 docker compose run --rm ops demo:seed --owner-phone=+380671234567 --appointments   # + записи на найближчі робочі дні, якщо майбутніх немає
 docker compose run --rm ops demo:seed --studio --slug=demo-studio --name=Демо-студія --owner-phone=+380501234568   # демо-студія для E2E
+docker compose run --rm ops credits:set-allowance olena-nails --monthly-usd=10 --daily-ai-usd=3 --per-turn-usd=0.05   # ліміт кредитів
+docker compose run --rm ops credits:grant olena-nails --usd=5 --reason="Пілот: додатковий обсяг"   # разове поповнення місяця
+docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-12]          # витрати: тенант або всі
 ```
 
 ## API майстра
@@ -97,7 +100,7 @@ docker compose run --rm ops demo:seed --studio --slug=demo-studio --name=Дем�
 (періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
 `POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `GET staff`, `PATCH staff/{id}` (майстри студії:
-ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
 ```sh
@@ -176,6 +179,31 @@ curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http:/
 інакше 426 `app_update_required`). PATCH вимагає `If-Match: <version>` (middleware `if.match`): без нього — 428
 `precondition_required`, з чужою версією — 412 `version_mismatch`. Ліміти арх. 7.10 — `App\Platform\Http\RateLimits`
 і `config/api.php`: 300 запитів за хвилину на токен майстра, 3 створені записи за годину на телефон клієнта тощо (арх. 7.14).
+
+## Облік витрат
+
+Кредити (арх. 8.9, як реалізовано — 8.11): 1 кредит = 1 мікродолар собівартості × націнка; місяць і доба — за Києвом. Модуль
+`app/Modules/Billing`: незмінний журнал `credit_ledger`, баланс `credit_balances` і перевірка перед кожним платним викликом —
+`Billing\Contracts\CostMeter` (`check` під `FOR UPDATE` балансу → виклик → `record`; повтор того самого `external_id` не списує
+двічі). Майстер бачить лише відсоток: `GET /api/v1/usage` → `{remaining_percent, state, period_ends_on, ai_daily_limit_reached}`.
+Типовий ліміт ($10/міс., $3/день AI — `CREDITS_DEFAULT_*`) ставить `tenant:create`, змінює оператор (`credits:set-allowance`,
+розділ «Консоль оператора»).
+
+Планувальник (за Києвом): `credits:rollover` о 00:05 (1 числа залишок згорає, нараховується новий обсяг), `openrouter:sync-models`
+о 04:00 (каталог OpenRouter → `ai_models`, без ключа), `reports:usage-staff` о 09:00 (звіт майстру лише у відсотках — у понеділок і
+1 числа), `fx:sync-nbu` о 16:30 (курс НБУ → `fx_rates`). Сповіщення (`app/Modules/Notifications`): власниці тенанта — у стрічці
+`staff_notifications` і push (до FCM, задача 1.4.6, push лише пишеться в журнал) на 20/5/0 % залишку й про денний ліміт AI;
+власнику системи — журнал і пошта на `OPS_ALERT_EMAIL` на 80/95/100 % використання.
+
+```sh
+dc exec app php artisan openrouter:sync-models        # каталог моделей і цін (інтернет)
+dc exec app php artisan fx:sync-nbu                   # курс USD на сьогодні й завтра
+dc exec app php artisan reports:usage-staff --kind=weekly   # звіт будь-якого дня (задачі — у черзі notifications, Horizon)
+curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' http://localhost:8080/api/v1/usage
+```
+
+Справжніх платних викликів ще немає (ключ OpenRouter — задача 1.5.2): облік перевірено тестами на штучних фактах
+(`tests/Feature/Billing`, гонка — `CostMeterRaceTest` з окремими процесами).
 
 ## Realtime
 
@@ -373,11 +401,13 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/Feature/Tenancy/` | Тести ізоляції арх. 5.7 п. 1–6: на тестових таблицях `rls_probe_*` (`tests/database/migrations`) і на всій справжній схемі — кожна тенантна таблиця (`TenantTablesIsolationTest`) і кожен маршрут (`ApiIsolationTest`) |
 | `tests/Support/Isolation/` | Повна студія для тестів ізоляції (`TenantFixture`: рядки в кожній тенантній таблиці), матриця запитів до всіх маршрутів (`IsolationProbes`), пошук чужих позначок у відповідях (`IsolationCheck`), каталог тенантних таблиць (`TenantTables`). Нова тенантна таблиця — рядки у фікстурі, новий маршрут — запит у матриці |
 | `tests/OctaneIsolation/` | E2E арх. 5.7 п. 7 проти FrankenPHP з `--workers=1` (CI-джоб `octane-isolation-e2e`, `deploy/compose.ci.yaml`, profile `isolation`); без `OCTANE_ISOLATION_URL` пропускається |
-| `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Ops` |
+| `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Billing`, `Notifications`, `Ops` |
+| `app/Modules/Billing/` | Облік витрат (арх. 8.11): `CostMeter` (`Support/DatabaseCostMeter`, баланс — `Support/CreditBalances`), `CostEstimator`, `ModelCatalog`, `CreditUsage`; Actions ліміту, поповнення, факту, корекції, повернення, переходу періоду й довідників; `GET usage`; команди `credits:rollover`, `reports:usage-staff`, `fx:sync-nbu`, `openrouter:sync-models` (`Console/`) |
+| `app/Modules/Notifications/` | Стрічка майстра `staff_notifications` (`Actions/NotifyTenantOwners`), push (`Contracts/StaffPush`, до FCM — `Support/LogStaffPush`), алерти власнику системи (`Support/OwnerAlerts`), сповіщення про кредити (`Listeners/CreditAlerts`) |
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
 | `tests/Feature/Identity/` | Токен Sanctum із тенантом → `tenant.token` і перевірка членства |
-| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `tenant:staff:add`, `tenant:suspend`, `tenant:resume`, `auth:login-code`, `consent:publish`, `catalog:seed`, `names:seed`, `client:erase`, `demo:seed` (демо-записи — `Support/DemoAppointments`) |
+| `app/Modules/Ops/` | Консоль оператора: `Console/OperatorCommand` (журнал `ops_audit_log`) і команди `tenant:create`, `tenant:staff:add`, `tenant:suspend`, `tenant:resume`, `auth:login-code`, `consent:publish`, `catalog:seed`, `names:seed`, `client:erase`, `demo:seed` (демо-записи — `Support/DemoAppointments`), `credits:set-allowance`, `credits:grant`, `credits:report` |
 | `app/Modules/Scheduling/Availability/` | `AvailabilityEngine` (арх. 6.7, 6.8): робочий час — `EffectiveSchedule` (тижневий шаблон із винятками через `WorkIntervals`), зайнятість, сітка, хвіст, мінімальний час, горизонт, ущільнення (`Compaction`), комбо й додаткові (`SelectionCatalog`), «будь-який майстер», `recommended`; перевірка вибору — `BookingTargetResolver`; кеш для показу — `AvailabilityCache` (`AVAILABILITY_CACHE_TTL`); `StaffCalendar` для `GET calendar` |
 | `app/Modules/Scheduling/Actions/` | Розклад (арх. 7.17): `SetWeeklyTemplate`, `CreateScheduleException`, `UpdateScheduleException`, `DeleteScheduleException` — lock розкладу, журнал, `calendar_version++`, подія `ScheduleChanged`; правила інтервалів і дат — `Support/ScheduleValidation`. Правила запису (арх. 7.18): `UpdateBookingRules`, `Create|Update|DeleteBookingRulesPeriod` — lock правил, журнал, `calendar_version++`, подія `BookingRulesChanged` → purge; правила на дату — `Support/EffectiveRules` |
 | `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingTargets`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
@@ -402,6 +432,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `scripts/island-size.mjs` | Розмір JS острівців після збірки (`npm run size`, у CI — `--strict`) |
 | `scripts/measure-lcp.mjs` | LCP публічних сторінок у профілі «середній Android у 4G» (`npm run lcp -- /demo /demo/book`) |
 | `resources/lang/uk/{problems,validation,auth,booking}.php` | Заголовки помилок API, повідомлення валідації, тексти входу й публічного запису |
+| `resources/lang/uk/{billing,notifications}.php` | Тексти звіту про витрати й сповіщень майстру (лише відсотки) та алертів власнику системи |
 | `database/seeders/data/catalog_uk.php` | Стандартний довідник послуг для `catalog:seed` (арх. 4.3.1) |
 | `database/seeders/data/name_variants_uk.php` | Розмовні й російські форми жіночих імен для `names:seed` (пошук клієнтів, арх. 8.5.5) |
 | `resources/legal/{locale}/{kind}/{version}.md` | Тексти згоди й політики для `consent:publish` (один файл — одна версія) |

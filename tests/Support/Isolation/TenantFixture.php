@@ -2,8 +2,19 @@
 
 namespace Tests\Support\Isolation;
 
+use App\Modules\Billing\Actions\RecordUsage;
+use App\Modules\Billing\Actions\SetCreditAllowance;
+use App\Modules\Billing\Data\AllowanceSettings;
+use App\Modules\Billing\Data\UsageRecord;
+use App\Modules\Billing\Enums\UsageKind;
+use App\Modules\Billing\Enums\UsagePurpose;
+use App\Modules\Notifications\Actions\NotifyTenantOwners;
+use App\Modules\Notifications\Data\StaffNotice;
+use App\Modules\Notifications\Enums\StaffNotificationType;
 use App\Modules\Tenants\Support\LandingMedia;
+use App\Platform\Tenancy\TenantDb;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Connection;
 use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
@@ -145,6 +156,8 @@ final readonly class TenantFixture
         $cancelledAppointment = $book($ownerToken, ['client_id' => $client, 'service_id' => $combo, 'start' => $at($monday->addDays(3), '10:00')]);
         $api('POST', "/api/v1/appointments/{$cancelledAppointment}/cancel", ['reason' => 'client_cancelled'])->assertOk();
 
+        self::credits($tenant);
+
         PublicApi::fakeTurnstile();
         app('auth')->forgetGuards();
         $test->flushHeaders();
@@ -191,6 +204,35 @@ final readonly class TenantFixture
             portfolioItem: $portfolioItem,
             monday: $monday->toDateString(),
         );
+    }
+
+    /**
+     * Облік витрат (1.5.1): ліміт (credit_allowances, credit_balances, grant у credit_ledger), факт LLM (usage_events,
+     * usage у журналі, credit_daily_usage) і запис стрічки сповіщень власниці — тими самими Actions, що й у роботі.
+     */
+    private static function credits(string $tenant): void
+    {
+        app(TenantDb::class)->run($tenant, function (Connection $db) use ($tenant): void {
+            $now = CarbonImmutable::now();
+            app(SetCreditAllowance::class)->handle($db, $tenant, AllowanceSettings::defaults(), 'isolation', null, $now);
+            app(RecordUsage::class)->handle($db, new UsageRecord(
+                tenantId: $tenant,
+                kind: UsageKind::Llm,
+                purpose: UsagePurpose::MasterAgent,
+                provider: 'openrouter',
+                externalId: 'gen-'.Str::random(20),
+                costMicros: 1_200,
+                model: 'anthropic/claude-haiku-5.5',
+                promptTokens: 900,
+                completionTokens: 120,
+            ), $now);
+            app(NotifyTenantOwners::class)->handle($db, $tenant, new StaffNotice(
+                StaffNotificationType::UsageReport,
+                'Кредити AI і SMS: залишилось 99%',
+                'За грудень використано: AI — 1%, SMS — 0%.',
+                ['remaining_percent' => 99],
+            ));
+        });
     }
 
     /**

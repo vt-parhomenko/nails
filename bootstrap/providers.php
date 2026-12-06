@@ -1,9 +1,11 @@
 <?php
 
+use App\Modules\Billing\BillingServiceProvider;
 use App\Modules\Booking\BookingServiceProvider;
 use App\Modules\Catalog\CatalogServiceProvider;
 use App\Modules\Clients\ClientsServiceProvider;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\Notifications\NotificationsServiceProvider;
 use App\Modules\Ops\OpsServiceProvider;
 use App\Modules\Reporting\ReportingServiceProvider;
 use App\Modules\Scheduling\SchedulingServiceProvider;
@@ -24,6 +26,8 @@ return [
     SchedulingServiceProvider::class,
     BookingServiceProvider::class,
     ReportingServiceProvider::class,
+    BillingServiceProvider::class,
+    NotificationsServiceProvider::class,
     OpsServiceProvider::class,
     AppServiceProvider::class,
     HorizonServiceProvider::class,

@@ -39,11 +39,12 @@ it('checks the tenant tables built by the migration macros', function () {
 
     expect($tables)->toBe([
         'action_log', 'appointment_events', 'appointment_items', 'appointments', 'booking_rules', 'channel_identities',
-        'client_aliases', 'client_consents', 'client_merges', 'clients', 'idempotency_keys', 'portfolio_items', 'rls_probe_comments',
-        'rls_probe_events', 'rls_probe_notes',
+        'client_aliases', 'client_consents', 'client_merges', 'clients',
+        'credit_allowances', 'credit_balances', 'credit_daily_usage', 'credit_ledger',
+        'idempotency_keys', 'portfolio_items', 'rls_probe_comments', 'rls_probe_events', 'rls_probe_notes',
         'schedule_exception_intervals', 'schedule_exceptions', 'schedule_template_intervals', 'schedule_templates',
-        'service_addons', 'service_aliases', 'service_combo_items', 'services', 'staff', 'staff_services', 'tenant_landing',
-        'tenant_slug_history', 'tenants',
+        'service_addons', 'service_aliases', 'service_combo_items', 'services', 'staff', 'staff_notifications', 'staff_services',
+        'tenant_landing', 'tenant_slug_history', 'tenants', 'usage_events',
     ]);
 });
 

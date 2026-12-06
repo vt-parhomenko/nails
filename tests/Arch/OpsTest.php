@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Ops\Console\Commands\CatalogSeedCommand;
+use App\Modules\Ops\Console\Commands\CreditsReportCommand;
 use App\Modules\Ops\Console\Commands\DemoSeedCommand;
 use App\Modules\Ops\Console\Commands\NamesSeedCommand;
 use App\Modules\Ops\Console\Commands\TenantCreateCommand;
@@ -27,6 +28,8 @@ arch('only the cross-tenant operator commands and the audit log use pgsql_ops')
         NamesSeedCommand::class,
         TenantSuspendCommand::class,
         TenantResumeCommand::class,
+        // Міжтенантний credits:report без --tenant (арх. 5.5); з --tenant — під nails_app.
+        CreditsReportCommand::class,
         OpsAuditLog::class,
     ]);
 

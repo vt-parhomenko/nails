@@ -37,6 +37,12 @@ final class RlsCatalog
         'name_variants',
         // Журнал консолі оператора: пише лише nails_ops, nails_app доступу не має (арх. 4.1, 14.7).
         'ops_audit_log',
+        // Облік витрат (1.5.1, арх. 4.1): каталог моделей OpenRouter і курс НБУ (пише планувальник, без DELETE), тарифи
+        // провайдерів і витрати, що не належать тенанту (лише додаються).
+        'ai_models',
+        'fx_rates',
+        'provider_prices',
+        'system_costs',
         // Лише в тестових БД: зразок глобального довідника (tests/database/migrations).
         'rls_probe_dictionary',
     ];

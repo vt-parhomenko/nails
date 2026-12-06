@@ -2,6 +2,7 @@
 
 namespace App\Modules\Tenants\Actions;
 
+use App\Modules\Billing\Actions\SetDefaultCreditAllowance;
 use App\Modules\Identity\Actions\FindOrCreateUser;
 use App\Modules\Identity\Actions\GrantMembership;
 use App\Modules\Identity\Enums\MembershipRole;
@@ -17,12 +18,13 @@ use Illuminate\Support\Str;
 
 /**
  * Новий тенант «під ключ» (tenant:create, арх. 14.7): тенант, власник (наявний або новий користувач), його запис
- * staff, членство owner, дефолтні правила запису й тижневий шаблон-заглушка.
+ * staff, членство owner, дефолтні правила запису, тижневий шаблон-заглушка й типовий ліміт кредитів (з 1.5.1:
+ * config billing.defaults, обсяг поточного місяця нараховано одразу).
  *
  * Викликається в одній транзакції pgsql_ops (OpsDb::run): nails_app не має INSERT на tenants (арх. 5.1, 5.5),
  * тож усе створюється атомарно під nails_ops. Рядки інших модулів пишуть їхні Actions на тому самому з'єднанні.
  *
- * Не створюються, бо їхніх таблиць ще немає: ai_settings (AI-віха) і дефолтний ліміт кредитів (облік витрат, 1.5).
+ * Не створюється, бо таблиці ще немає: ai_settings (AI-віха).
  */
 final class CreateTenant
 {
@@ -32,6 +34,7 @@ final class CreateTenant
         private readonly GrantMembership $memberships,
         private readonly CreateDefaultBookingRules $bookingRules,
         private readonly CreateStubWeeklyTemplate $weeklyTemplate,
+        private readonly SetDefaultCreditAllowance $creditAllowance,
     ) {}
 
     /**
@@ -70,6 +73,7 @@ final class CreateTenant
         // Шаблон діє з сьогоднішньої дати тенанта (локальні дати розкладу — у його часовому поясі, арх. 4.0).
         $validFrom = CarbonImmutable::now($data->timezone)->toDateString();
         $this->weeklyTemplate->handle($db, $tenantId, $staffId, $validFrom);
+        $this->creditAllowance->handle($db, $tenantId, 'tenant:create', CarbonImmutable::now());
 
         return new CreatedTenant(
             tenantId: $tenantId,

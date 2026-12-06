@@ -4,6 +4,7 @@ namespace App\Modules\Identity\Support;
 
 use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Identity\Data\Member;
+use App\Modules\Identity\Enums\MembershipRole;
 use App\Modules\Identity\Enums\MembershipStatus;
 use App\Modules\Identity\Models\TenantMembership;
 use App\Platform\Tenancy\ActorType;
@@ -39,5 +40,21 @@ final class EloquentMemberDirectory implements MemberDirectory
             role: $membership->role,
             staffId: $membership->staff_id,
         );
+    }
+
+    public function activeOwnerUserIds(string $tenantId): array
+    {
+        /** @var list<string> */
+        return TenantMembership::query()
+            ->where('tenant_id', $tenantId)
+            ->where('role', MembershipRole::Owner)
+            ->where('status', MembershipStatus::Active)
+            ->whereHas('user', fn ($users) => $users->whereNull('disabled_at'))
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->pluck('user_id')
+            ->map(fn (mixed $id): string => (string) $id)
+            ->values()
+            ->all();
     }
 }

@@ -163,6 +163,28 @@ it('keeps appointment_events, action_log and published consent texts append-only
         ->and(sqlStateAsApp("delete from {$table}"))->toBe('42501');
 })->with(['appointment_events', 'action_log', 'consent_documents']);
 
+it('keeps the credit ledger and the allowance history append-only and lets nails_app only add to the cost tables', function () {
+    // Облік витрат (1.5.1, арх. 4.1, 4.9, 5.1): незмінний журнал кредитів, історія лімітів, витрати поза тенантами й
+    // тарифи лише додаються; каталог моделей, курс, баланс, денні витрати й факти не видаляються.
+    foreach (['credit_ledger', 'credit_allowances', 'system_costs', 'provider_prices'] as $table) {
+        expect(sqlStateAsApp("update {$table} set id = id"))->toBe('42501')
+            ->and(sqlStateAsApp("delete from {$table}"))->toBe('42501');
+    }
+
+    foreach (['ai_models', 'fx_rates', 'usage_events', 'credit_balances', 'credit_daily_usage'] as $table) {
+        expect(sqlStateAsApp("delete from {$table}"))->toBe('42501');
+    }
+
+    $privileges = Probe::migrator()->selectOne(<<<'SQL'
+        select has_table_privilege('nails_app', 'ai_models', 'INSERT, UPDATE') as models,
+               has_table_privilege('nails_app', 'fx_rates', 'INSERT, UPDATE') as rates,
+               has_table_privilege('nails_app', 'system_costs', 'INSERT') as costs,
+               has_table_privilege('nails_app', 'usage_events', 'UPDATE') as usage_update
+        SQL);
+
+    expect([$privileges->models, $privileges->rates, $privileges->costs, $privileges->usage_update])->toBe([true, true, true, true]);
+});
+
 it('forbids TRUNCATE of real tables to nails_app', function (string $table) {
     expect(sqlStateAsApp("truncate {$table}"))->toBe('42501');
 })->with(['tenants', 'appointments', 'users', 'catalog_services']);

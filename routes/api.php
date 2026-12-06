@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Billing\Http\Controllers\UsageController;
 use App\Modules\Booking\Http\Controllers\AppointmentActionController;
 use App\Modules\Booking\Http\Controllers\AppointmentController;
 use App\Modules\Booking\Http\Controllers\ClientHistoryController;
@@ -96,6 +97,8 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::get('tenant', [TenantController::class, 'show'])->name('tenant.show');
             Route::patch('tenant', [TenantController::class, 'update'])->middleware('if.match')->name('tenant.update');
             Route::get('tenant/share', [TenantController::class, 'share'])->name('tenant.share');
+            // Кредити AI і SMS у відсотках (арх. 7.4, 8.9, задача 1.5.1).
+            Route::get('usage', UsageController::class)->name('usage');
 
             // Лендінг і портфоліо (арх. 7.4, 11.7, задача 1.3.1).
             Route::get('tenant/landing', [LandingController::class, 'show'])->name('tenant.landing.show');

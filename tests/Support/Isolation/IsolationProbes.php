@@ -123,6 +123,9 @@ final class IsolationProbes
             new P('GET api/v1/tenant', 'own', $master, 'GET', '/api/v1/tenant'),
             new P('PATCH api/v1/tenant', 'stale version', $owner, 'PATCH', '/api/v1/tenant', ['city' => 'Київ'], ['If-Match' => '999999'], [412]),
             new P('GET api/v1/tenant/share', 'own', $owner, 'GET', '/api/v1/tenant/share'),
+            // Кредити (1.5.1): спільні на тенант, лише відсотки.
+            new P('GET api/v1/usage', 'own', $owner, 'GET', '/api/v1/usage'),
+            new P('GET api/v1/usage', 'own', $master, 'GET', '/api/v1/usage'),
             new P('PATCH api/v1/tenant', 'slug of the other tenant', $owner, 'PATCH', '/api/v1/tenant', ['slug' => $o->slug], ['If-Match' => '2'], [412, 422]),
 
             // Лендінг і портфоліо.

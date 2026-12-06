@@ -2,6 +2,7 @@
 
 namespace App\Modules\Ops\Console\Commands;
 
+use App\Modules\Billing\Actions\SetDefaultCreditAllowance;
 use App\Modules\Catalog\Actions\CreateService;
 use App\Modules\Catalog\Data\NewService;
 use App\Modules\Clients\Enums\ConsentDocumentKind;
@@ -19,6 +20,7 @@ use App\Modules\Tenants\Support\TenantSlug;
 use App\Platform\Audit\ActorKind;
 use App\Platform\Support\PhoneNumber;
 use App\Platform\Tenancy\OpsDb;
+use App\Platform\Tenancy\TenantDb;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Connection;
 
@@ -37,6 +39,9 @@ use Illuminate\Database\Connection;
  * 4. З --studio (задача 1.3.2) — демо-студія (Support/DemoStudio): два майстри з різними цінами, комбо зі знижкою,
  *    додаткові послуги, «будь-який вільний майстер» і клієнт у чорному списку. Послуги — в тій самій транзакції
  *    pgsql_ops, решта — одразу після неї в транзакції тенанта під nails_app. Для E2E студії (tests/e2e/studio.spec.ts).
+ *
+ * Типовий ліміт кредитів (задача 1.5.1) створює tenant:create; тенанту, створеному до 1.5.1, повторний запуск додає
+ * його (під nails_app), наявний ліміт не змінює.
  *
  * Повторний запуск нічого не дублює. У production не працює.
  *
@@ -68,7 +73,7 @@ final class DemoSeedCommand extends OperatorCommand
 
     protected array $maskedPhoneInputs = ['owner-phone'];
 
-    public function handle(OpsDb $opsDb, CreateTenant $createTenant, CreateService $createService, TenantArgument $tenants, DemoAppointments $appointments, DemoStudio $studio): int
+    public function handle(OpsDb $opsDb, CreateTenant $createTenant, CreateService $createService, TenantArgument $tenants, DemoAppointments $appointments, DemoStudio $studio, TenantDb $tenantDb, SetDefaultCreditAllowance $credits): int
     {
         if ($this->laravel->isProduction()) {
             $this->components->error(__('ops.demo_seed.production_forbidden'));
@@ -146,8 +151,13 @@ final class DemoSeedCommand extends OperatorCommand
             });
         } catch (TenantAlreadyExists) {
             $this->components->info(__('ops.demo_seed.exists', ['slug' => $slug]));
+            $tenantId = $tenants->resolve($slug);
 
-            return $this->seedAppointments($tenants->resolve($slug), $appointments);
+            if ($tenantId !== null && $tenantDb->run($tenantId, fn (Connection $db): bool => $credits->handle($db, $tenantId, 'demo:seed', CarbonImmutable::now()))) {
+                $this->components->info(__('ops.demo_seed.credits_created'));
+            }
+
+            return $this->seedAppointments($tenantId, $appointments);
         }
 
         [$created, $services] = $result;
