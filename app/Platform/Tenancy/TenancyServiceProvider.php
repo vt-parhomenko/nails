@@ -2,12 +2,14 @@
 
 namespace App\Platform\Tenancy;
 
+use App\Platform\Tenancy\Contracts\ManageCodeResolver;
 use App\Platform\Tenancy\Contracts\MembershipResolver;
 use App\Platform\Tenancy\Contracts\TenantSlugResolver;
 use App\Platform\Tenancy\Database\RlsMacros;
 use App\Platform\Tenancy\Jobs\RunAsTenant;
 use App\Platform\Tenancy\Listeners\ResetDbOnLifecycle;
 use App\Platform\Tenancy\Support\DenyAllMemberships;
+use App\Platform\Tenancy\Support\NoManageCodes;
 use App\Platform\Tenancy\Support\NoTenantSlugs;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Queue\Events\JobProcessing;
@@ -27,9 +29,11 @@ final class TenancyServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Закриті заглушки. Справжні реалізації реєструють модулі: Identity (членство) і Tenants (slug, 1.1.6).
+        // Закриті заглушки. Справжні реалізації реєструють модулі: Identity (членство), Tenants (slug, 1.1.6) і Booking
+        // (код керування записом, 1.3.3).
         $this->app->bindIf(MembershipResolver::class, DenyAllMemberships::class);
         $this->app->bindIf(TenantSlugResolver::class, NoTenantSlugs::class);
+        $this->app->bindIf(ManageCodeResolver::class, NoManageCodes::class);
     }
 
     public function boot(): void

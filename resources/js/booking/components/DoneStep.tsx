@@ -2,10 +2,11 @@ import { useEffect } from 'preact/hooks';
 import type { Booking } from '../api';
 import { dateOfMoment } from '../dates';
 import { formatDayLabel, formatMoney, formatSelectionName, formatTimeRange } from '../format';
-import { buildIcs, ICS_MIME_TYPE } from '../ics';
+import { buildIcs, hostOf, ICS_MIME_TYPE } from '../ics';
 import { fill, uk } from '../lang/uk';
 import type { Platform } from '../platform';
 import { formatPhoneDigits } from '../validation';
+import { DetailRow as Row } from './DetailRow';
 import { CalendarPlus, Check } from './Icons';
 
 type Props = {
@@ -82,23 +83,5 @@ export function DoneStep({ booking, platform, tenantName, name, phone, showStaff
                 {uk.done.cancel}
             </a>
         </main>
-    );
-}
-
-/** Домен для UID події (RFC 5545 радить «id@домен»). */
-function hostOf(url: string): string {
-    try {
-        return new URL(url).host;
-    } catch {
-        return 'booking';
-    }
-}
-
-function Row({ label, value }: { label: string; value: string }) {
-    return (
-        <div class="flex justify-between gap-3">
-            <dt class="text-muted">{label}</dt>
-            <dd class="text-right font-bold">{value}</dd>
-        </div>
     );
 }

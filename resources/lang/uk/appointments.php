@@ -18,6 +18,8 @@ return [
     // Тексти detail (invalid_status_transition, outside_hours_confirmation_required).
     'transition_not_allowed' => 'Цю дію не можна виконати із записом у такому статусі. Оновіть запис.',
     'not_started' => 'Запис ще не почався.',
+    // Клієнт за посиланням /b/{code}, у Mini App чи через агента (задача 1.3.3).
+    'client_change_after_start' => 'Візит уже почався: змінити чи скасувати його онлайн не можна. Зв\'яжіться з майстром.',
     'outside_hours_detail' => 'Цей час поза графіком майстра. Підтвердіть запис поза графіком.',
 
 ];

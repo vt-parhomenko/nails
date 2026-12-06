@@ -36,6 +36,7 @@ final class IsolationProbes
         $foreignService = "/api/v1/services/{$o->manicure}";
         $foreignStaff = "/api/v1/staff/{$o->owner['staff']}";
         $public = "/api/public/v1/{$s->slug}";
+        $manage = "/api/public/v1/b/{$s->manageCode}";
         $booking = [
             'staff_id' => $s->owner['staff'],
             'start' => $s->at(2, '14:00'),
@@ -214,6 +215,15 @@ final class IsolationProbes
             new P('GET {}', 'own landing', $anonymous, 'GET', "/{$s->slug}", html: true),
             new P('GET {}', 'own old slug', $anonymous, 'GET', "/{$s->slug}-was", expect: [301], html: true),
             new P('GET sitemap.xml', 'global sitemap', $anonymous, 'GET', '/sitemap.xml', html: true),
+
+            // Керування записом за посиланням (задача 1.3.3): тенант і запис визначає сам код. Скасування й перенесення
+            // в E2E йдуть у перемішаному порядку, тож після скасування перенесення — 422.
+            new P('GET b/{}', 'own manage page', $anonymous, 'GET', "/b/{$s->manageCode}", html: true),
+            new P('GET api/public/v1/b/{}', 'own', $anonymous, 'GET', $manage),
+            new P('GET api/public/v1/b/{}/days', 'own', $anonymous, 'GET', "{$manage}/days?{$week}"),
+            new P('GET api/public/v1/b/{}/slots', 'own', $anonymous, 'GET', "{$manage}/slots?date={$s->day(2)}"),
+            new P('POST api/public/v1/b/{}/reschedule', 'same time', $anonymous, 'POST', "{$manage}/reschedule", ['start' => $s->at(2, '12:00')], expect: [200, 422]),
+            new P('POST api/public/v1/b/{}/cancel', 'own', $anonymous, 'POST', "{$manage}/cancel", expect: [200, 422]),
         ];
     }
 

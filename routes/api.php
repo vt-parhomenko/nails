@@ -3,7 +3,9 @@
 use App\Modules\Booking\Http\Controllers\AppointmentActionController;
 use App\Modules\Booking\Http\Controllers\AppointmentController;
 use App\Modules\Booking\Http\Controllers\ClientHistoryController;
+use App\Modules\Booking\Http\Controllers\ManageAppointmentController;
 use App\Modules\Booking\Http\Controllers\PublicBookingController;
+use App\Modules\Booking\Support\ManageCode;
 use App\Modules\Catalog\Http\Controllers\CatalogController;
 use App\Modules\Catalog\Http\Controllers\ServiceController;
 use App\Modules\Catalog\Http\Controllers\StaffServiceController;
@@ -51,6 +53,12 @@ use Illuminate\Support\Facades\Route;
  * - idempotent — обов'язковий Idempotency-Key і повтор збереженої відповіді (арх. 7.8);
  * - no.store — Cache-Control: no-store на кожній відповіді, з будь-яким методом і статусом: доступність не кешується
  *   ні в браузері, ні на edge (арх. 6.5, 11.3), а відповідь на запис несе секретний manage_url (арх. 7.13).
+ *
+ * /api/public/v1/b/{code} — керування записом за посиланням (арх. 7.5, 11.5; задача 1.3.3), без slug і автентифікації:
+ * - secret.url — no-store, Referrer-Policy: no-referrer і noindex на будь-якій відповіді (код у шляху — секрет);
+ * - throttle:public-manage — 30/хв з IP на всі адреси /b/{code} разом, до пошуку коду: перебір упирається в ліміт;
+ * - tenant.manage_code — тенант і запис за кодом (appointment_by_manage_code()), транзакція тенанта на весь запит;
+ *   невідомий чи прострочений код — 404.
  */
 
 Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function () {
@@ -159,6 +167,18 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
         });
     });
 });
+
+Route::prefix('public/v1/b/{code}')
+    ->where(['code' => ManageCode::ROUTE_PATTERN])
+    ->middleware(['secret.url', 'throttle:'.RateLimits::PUBLIC_MANAGE, 'tenant.manage_code'])
+    ->name('api.public.v1.manage.')
+    ->group(function () {
+        Route::get('/', [ManageAppointmentController::class, 'show'])->name('show');
+        Route::get('days', [PublicAvailabilityController::class, 'appointmentDays'])->name('days');
+        Route::get('slots', [PublicAvailabilityController::class, 'appointmentSlots'])->name('slots');
+        Route::post('cancel', [ManageAppointmentController::class, 'cancel'])->name('cancel');
+        Route::post('reschedule', [ManageAppointmentController::class, 'reschedule'])->name('reschedule');
+    });
 
 Route::prefix('public/v1/{slug}')->middleware(['no.store', 'tenant.slug'])->name('api.public.v1.')->group(function () {
     Route::middleware('throttle:'.RateLimits::PUBLIC_READS)->group(function () {

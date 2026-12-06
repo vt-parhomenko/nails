@@ -14,6 +14,7 @@ use Throwable;
  * Маскує в повідомленні, контексті й extra (рекурсивно, включно з повідомленнями винятків):
  * - токени доступу: «Bearer …», токени Sanctum «<uuid>|<секрет>», JWT;
  * - токени Telegram-ботів (\d{5,}:[A-Za-z0-9_-]{30,} будь-де, не лише в /bot<token>/, арх. 13.2.1);
+ * - код посилання керування записом у шляху /b/{code} (задача 1.3.3): адреса з ним дає доступ до запису;
  * - українські телефони — до маски «+380*****1234» (PhoneNumber::mask);
  * - значення чутливих ключів контексту (token, password, authorization, cookie, secret, init_data, коди входу…);
  * - значення рядка й ключа в DETAIL помилок PostgreSQL і значення, яке PostgreSQL не зміг розібрати.
@@ -77,6 +78,8 @@ final class SecretRedactor implements ProcessorInterface
             '/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/' => self::REDACTED,
             // Токен Telegram-бота
             '/\b\d{5,}:[A-Za-z0-9_-]{30,}/' => self::REDACTED,
+            // Код посилання керування записом: /b/{code}, /api/public/v1/b/{code}/… (12 символів [A-Za-z0-9])
+            '#/b/[A-Za-z0-9]{12}(?![A-Za-z0-9])#' => '/b/'.self::REDACTED,
         ];
 
         $value = (string) preg_replace(array_keys($patterns), array_values($patterns), $value);

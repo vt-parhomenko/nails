@@ -203,7 +203,8 @@ curl -N -H 'Authorization: Bearer <jwt з відповіді>' '<subscribe_url �
 ## Публічний API
 
 `/api/public/v1/{slug}` (арх. 7.5, як реалізовано — 7.13, 6.8), без автентифікації: `GET availability/days`,
-`GET availability/slots`, `GET consent`, `POST bookings`. Вибір — основна послуга чи комбо (`service`/`service_id`) і додаткові до
+`GET availability/slots`, `GET consent`, `POST bookings`; керування записом за посиланням — `/api/public/v1/b/{code}`
+(розділ «Керування записом за посиланням»). Вибір — основна послуга чи комбо (`service`/`service_id`) і додаткові до
 неї (`addons[]`/`addon_ids`); без майстра — єдиний майстер з онлайн-записом або в студії «будь-який вільний» (сервер призначає того,
 чий графік лишиться найщільнішим). Тенант — за slug (`tenant_id_by_slug()`), запис —
 з обов'язковим `Idempotency-Key` (UUID) і токеном Cloudflare Turnstile. У dev і CI — офіційні тестові ключі Cloudflare
@@ -279,6 +280,26 @@ E2E_BASE_URL=https://<staging> npx playwright test               # staging (по
 записи в БД стенда (клієнти з випадковими номерами) і ходять у Cloudflare Turnstile з тестовим ключем; решта сценаріїв
 підміняє відповідь `POST /bookings` і нічого не пише. Справжніх записів у прогоні кілька, тож dev і CI піднімають ліміт
 спроб запису з IP змінною `PUBLIC_BOOKINGS_PER_WINDOW=50` (на сервері її немає — 5 за 10 хв).
+
+## Керування записом за посиланням
+
+`/b/{code}` (арх. 11.5, як реалізовано — 11.11): посилання з відповіді на запис (`manage_url`, кнопки «Змінити час» і
+«Скасувати запис» на кроці «Готово»). Код — 12 символів, у БД лише SHA-256, діє до кінця візиту + 7 днів; тенант і запис
+знаходить SECURITY DEFINER-функція `appointment_by_manage_code()` (middleware `tenant.manage_code`). Сторінка й API
+(`/api/public/v1/b/{code}`: запис, `days`, `slots`, `cancel`, `reschedule`) не кешуються, не індексуються й не передають
+адресу в Referer (`secret.url`); ліміт — 30 запитів за хвилину з IP на всі адреси `/b/{code}` (у dev і CI —
+`PUBLIC_MANAGE_PER_MINUTE=300` для Playwright). Перенесення — лише час, серед вікон без самого запису; скасувати чи
+перенести онлайн можна лише запис, що ще не почався. Острівець — `resources/js/booking/manage.tsx` (тексти —
+`lang/uk-manage.ts`). Код у шляху маскує журнал доступу Caddy (`deploy/Caddyfile`) і `SecretRedactor`.
+
+```sh
+curl -s http://localhost:8080/api/public/v1/b/<code>                       # запис
+curl -s 'http://localhost:8080/api/public/v1/b/<code>/slots?date=2026-12-08'   # вікна для перенесення
+curl -s -H 'Content-Type: application/json' -d '{"start":"2026-12-08T12:00:00+02:00"}' http://localhost:8080/api/public/v1/b/<code>/reschedule
+curl -s -X POST http://localhost:8080/api/public/v1/b/<code>/cancel
+```
+
+Playwright: `tests/e2e/manage.spec.ts` (перенесення, 409, скасування, 404) — запускається разом з рештою сценаріїв.
 
 ## CI локально
 
@@ -357,7 +378,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
 | `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |
 | `openapi/openapi.json` | Згенерований контракт API (`php artisan scramble:export`, CI-джоб `openapi`) |
-| `routes/public.php`, `resources/views/public/` | Публічні сторінки клієнтів (група `public` без сесії й cookies): `/{slug}` (лендінг, `Tenants\Http\Controllers\LandingPageController`), `/{slug}/book` (`Booking\Http\Controllers\BookingPageController`), `/sitemap.xml` |
+| `routes/public.php`, `resources/views/public/` | Публічні сторінки клієнтів (група `public` без сесії й cookies): `/{slug}` (лендінг, `Tenants\Http\Controllers\LandingPageController`), `/{slug}/book` (`Booking\Http\Controllers\BookingPageController`), `/b/{code}` (керування записом, `Booking\Http\Controllers\ManagePageController`), `/sitemap.xml` |
 | `app/Modules/Tenants/` (лендінг) | Лендінг і портфоліо (арх. 7.23): Actions `UpdateLandingDraft`, `PublishLanding`, `SetLandingPhoto`, `Add|Update|DeletePortfolioItem`, `ReorderPortfolio`, `CompleteLandingImage`; задача `Jobs/ProcessLandingImage` (черга `media`); `Support/{LandingRows,LandingViews,LandingMedia,LandingPageView,AccentColor}`; події `LandingPublished`, `LandingChanged`, `TenantSlugChanged` → purge |
 | `app/Platform/Media/` | Варіанти фото (`ImageProcessor`, Intervention Image 4 з GD): WebP без метаданих, OG 1200×630 |
 | `resources/js/booking/`, `resources/css/public.css` | Острівець запису (Preact, TSX; тексти — `lang/uk.ts`, unit-тести — `*.test.ts`) і тема Tailwind публічних сторінок |

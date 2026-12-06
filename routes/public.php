@@ -1,9 +1,12 @@
 <?php
 
 use App\Modules\Booking\Http\Controllers\BookingPageController;
+use App\Modules\Booking\Http\Controllers\ManagePageController;
+use App\Modules\Booking\Support\ManageCode;
 use App\Modules\Tenants\Http\Controllers\LandingPageController;
 use App\Modules\Tenants\Http\Controllers\SitemapController;
 use App\Modules\Tenants\Support\TenantSlug;
+use App\Platform\Http\RateLimits;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
 use Illuminate\Support\Facades\Route;
 
@@ -15,7 +18,11 @@ use Illuminate\Support\Facades\Route;
  *   старий (tenant_slug_history) — 301 на ту саму сторінку з поточним slug (задача 1.3.1);
  * - cache.headers — після tenant.slug, тож 404 невідомого slug і 301 не кешуються на рік.
  *
- * /{slug}/privacy, /b/{code} і /{slug}/tg додадуть задачі 1.3.x і 2.4.x.
+ * /b/{code} — керування записом за посиланням (задача 1.3.3, арх. 11.5): без slug, тенант і запис — за кодом
+ * (tenant.manage_code) після ліміту 30/хв з IP (спільного з /api/public/v1/b/{code}*); secret.url — no-store,
+ * Referrer-Policy: no-referrer і noindex на будь-якій відповіді, зокрема 404 і 429.
+ *
+ * /{slug}/privacy і /{slug}/tg додадуть задачі 1.3.x і 2.4.x.
  */
 
 // Формат slug (арх. 4.2, TenantSlug): інше — 404 без запиту до БД.
@@ -25,6 +32,11 @@ $tenantPage = ['tenant.slug:'.TenantFromSlug::REDIRECT, 'cache.headers:public;s_
 Route::get('sitemap.xml', SitemapController::class)
     ->middleware('cache.headers:public;s_maxage=3600')
     ->name('public.sitemap');
+
+Route::get('b/{code}', ManagePageController::class)
+    ->where('code', ManageCode::ROUTE_PATTERN)
+    ->middleware(['secret.url', 'throttle:'.RateLimits::PUBLIC_MANAGE, 'tenant.manage_code'])
+    ->name('public.manage');
 
 Route::get('{slug}', LandingPageController::class)
     ->where('slug', $slug)

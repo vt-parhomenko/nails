@@ -80,3 +80,12 @@ export function buildIcs(event: CalendarEvent, now: Date = new Date()): string {
 
     return `${lines.map(icsFold).join('\r\n')}\r\n`;
 }
+
+/** Домен для UID події (RFC 5545 радить «id@домен»). */
+export function hostOf(url: string): string {
+    try {
+        return new URL(url).host;
+    } catch {
+        return 'booking';
+    }
+}

@@ -47,7 +47,8 @@ use LogicException;
  * 3. STAFF: ядро запису — у робочому часі нового майстра, інакше лише з явним outside_hours (422). Тривалість, ціна,
  *    буфери й позиції — як були, а при зміні майстра чи послуг — як у нового вибору в цього майстра на нову дату.
  *    Статус не змінюється.
- *    CLIENT: той самий майстер і вибір; новий час має бути серед вікон клієнта, порахованих рушієм без цього запису
+ *    CLIENT: лише запис, що ще не почався (інакше 422, як і скасування клієнтом); той самий майстер і вибір; новий
+ *    час має бути серед вікон клієнта, порахованих рушієм без цього запису
  *    (exclude_appointment_id: свій запис не займає вікон і не тягне до себе ущільнення, арх. 6.2) — інакше 409 з
  *    альтернативами: slot_taken, якщо час перетинає інший запис, і slot_not_offered, якщо він вільний, але клієнту
  *    не пропонується (SlotRejection). Статус — за правилами нової дати: manual → pending (знову чекає підтвердження), auto → confirmed.
@@ -115,6 +116,11 @@ final readonly class RescheduleAppointment
 
         if (! $row->status->occupiesSlot()) {
             throw new InvalidStatusTransition($row->status);
+        }
+
+        if ($isClient && ! $row->startsAt->greaterThan($now)) {
+            // Запис, що вже почався, клієнт не переносить: лише майстер (як і скасування, CancelAppointment).
+            throw new InvalidStatusTransition($row->status, 'appointments.client_change_after_start');
         }
 
         if ($row->staffId !== $peek->staffId) {

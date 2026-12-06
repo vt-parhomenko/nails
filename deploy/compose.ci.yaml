@@ -77,6 +77,8 @@ services:
       TURNSTILE_ALLOW_TEST_KEYS: "true"
       # Playwright робить кілька справжніх записів поспіль з одного IP (на сервері — 5 за 10 хв, арх. 7.10).
       PUBLIC_BOOKINGS_PER_WINDOW: "50"
+      # І десятки запитів до /b/{code} за хвилину (на сервері — 30 з IP, арх. 7.10).
+      PUBLIC_MANAGE_PER_MINUTE: "300"
     command:
       - sh
       - -c

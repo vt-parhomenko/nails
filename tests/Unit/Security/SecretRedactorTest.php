@@ -37,6 +37,16 @@ it('masks access tokens, JWT and bot tokens', function (string $secret) {
     'telegram bot token' => '1234567890:AAH5x_example-bot-token-value-0123456789',
 ]);
 
+it('masks the appointment manage code in paths and URLs', function () {
+    $redacted = SecretRedactor::REDACTED;
+
+    expect(redactRecord('GET https://example.ua/b/Ab3dEf9hIjKl failed')->message)->toBe("GET https://example.ua/b/{$redacted} failed")
+        ->and(redactRecord('POST /api/public/v1/b/Ab3dEf9hIjKl/reschedule')->message)->toBe("POST /api/public/v1/b/{$redacted}/reschedule")
+        ->and(redactRecord('/b/Ab3dEf9hIjKl.ics')->message)->toBe("/b/{$redacted}.ics")
+        // Сторінки зі slug і інші шляхи — без змін.
+        ->and(redactRecord('GET /demo/book and /b/short')->message)->toBe('GET /demo/book and /b/short');
+});
+
 it('masks the bearer authorization scheme', function () {
     expect(redactRecord('Authorization: Bearer abc.def|ghi')->message)->toBe('Authorization: Bearer '.SecretRedactor::REDACTED);
 });

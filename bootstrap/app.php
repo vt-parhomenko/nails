@@ -3,8 +3,10 @@
 use App\Platform\Http\Middleware\EnsureIdempotency;
 use App\Platform\Http\Middleware\EnsureSupportedAppVersion;
 use App\Platform\Http\Middleware\PreventCaching;
+use App\Platform\Http\Middleware\ProtectSecretUrl;
 use App\Platform\Http\Middleware\RequireIfMatch;
 use App\Platform\Http\ProblemRenderer;
+use App\Platform\Tenancy\Middleware\TenantFromManageCode;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
 use App\Platform\Tenancy\Middleware\TenantFromToken;
 use App\Platform\Tenancy\Middleware\TenantManual;
@@ -51,12 +53,15 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.token' => TenantFromToken::class,
             'tenant.manual' => TenantManual::class,
             'tenant.slug' => TenantFromSlug::class,
+            'tenant.manage_code' => TenantFromManageCode::class,
             // Мінімальна збірка Android-застосунку (арх. 7.1).
             'api.version' => EnsureSupportedAppVersion::class,
             // Idempotency-Key і повтор збереженої відповіді (арх. 7.8): idempotent:{scope}.
             'idempotent' => EnsureIdempotency::class,
             // Cache-Control: no-store на будь-якій відповіді, з будь-яким методом і статусом (арх. 7.13).
             'no.store' => PreventCaching::class,
+            // Секрет у шляху (/b/{code}, арх. 11.5): no-store, Referrer-Policy: no-referrer і noindex на будь-якій відповіді.
+            'secret.url' => ProtectSecretUrl::class,
             // Оптимістичне блокування: If-Match з версією ресурсу, інакше 428 (арх. 7.1).
             'if.match' => RequireIfMatch::class,
             // Abilities токенів Sanctum: abilities:staff пускає лише токен майстра (арх. 7.3).
@@ -74,11 +79,14 @@ return Application::configure(basePath: dirname(__DIR__))
         // no.store — найзовнішній: крізь нього проходять і відповіді-помилки tenant.slug, throttle та idempotent,
         // і повтор збереженої відповіді.
         $middleware->prependToPriorityList(before: TenantFromSlug::class, prepend: PreventCaching::class);
+        $middleware->prependToPriorityList(before: PreventCaching::class, prepend: ProtectSecretUrl::class);
         $middleware->appendToPriorityList(after: AuthenticatesRequests::class, append: TenantFromToken::class);
         $middleware->appendToPriorityList(after: AuthenticatesRequests::class, append: TenantManual::class);
 
         // Ключ ідемпотентності пишеться в транзакції тенанта (після tenant.*) і лише для запитів, що пройшли ліміт.
         $middleware->appendToPriorityList(after: ThrottleRequests::class, append: EnsureIdempotency::class);
+        // Тенант за кодом посилання керування (/b/{code}) — після ліміту: перебір кодів рахується до звернення до БД.
+        $middleware->appendToPriorityList(after: ThrottleRequests::class, append: TenantFromManageCode::class);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

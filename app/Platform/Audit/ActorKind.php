@@ -31,4 +31,10 @@ enum ActorKind: string
 
     /** Оператор через консольні команди. */
     case Ops = 'ops';
+
+    /** Клієнт (сторінка, Mini App, клієнтський агент): змінює лише свій запис і лише до його початку (задача 1.3.3). */
+    public function isClient(): bool
+    {
+        return $this === self::ClientWeb || $this === self::ClientTgApp || $this === self::ClientAgent;
+    }
 }

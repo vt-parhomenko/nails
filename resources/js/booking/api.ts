@@ -5,11 +5,11 @@ import * as z from 'zod/mini';
 /** Запит, що не відповів за цей час, вважаємо обривом зв'язку. */
 const TIMEOUT_MS = 15_000;
 
-const slotSchema = z.object({ start: z.string(), end: z.string() });
+export const slotSchema = z.object({ start: z.string(), end: z.string() });
 
-const daysSchema = z.object({ data: z.object({ days: z.array(z.string()) }) });
+export const daysSchema = z.object({ data: z.object({ days: z.array(z.string()) }) });
 
-const slotsSchema = z.object({ data: z.object({ slots: z.array(slotSchema) }) });
+export const slotsSchema = z.object({ data: z.object({ slots: z.array(slotSchema) }) });
 
 const bookingSchema = z.object({
     data: z.object({
@@ -26,13 +26,13 @@ const bookingSchema = z.object({
     }),
 });
 
-const contactsSchema = z.object({
+export const contactsSchema = z.object({
     phone: z.nullable(z.string()),
     instagram: z.nullable(z.object({ username: z.string(), url: z.string() })),
     viber: z.nullable(z.object({ url: z.string() })),
 });
 
-const problemSchema = z.looseObject({
+export const problemSchema = z.looseObject({
     code: z.optional(z.string()),
     errors: z.optional(z.record(z.string(), z.array(z.string()))),
     alternatives: z.optional(z.array(z.object({ start: z.string(), end: z.string(), staff_id: z.string() }))),
@@ -95,7 +95,7 @@ export function newIdempotencyKey(): string {
     return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
-async function send(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
+export async function send(url: string, init: RequestInit, signal?: AbortSignal): Promise<Response> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     const abort = (): void => controller.abort();
@@ -109,7 +109,7 @@ async function send(url: string, init: RequestInit, signal?: AbortSignal): Promi
     }
 }
 
-async function readJson(response: Response): Promise<unknown> {
+export async function readJson(response: Response): Promise<unknown> {
     try {
         return await response.json();
     } catch {
@@ -117,7 +117,7 @@ async function readJson(response: Response): Promise<unknown> {
     }
 }
 
-async function load<T>(url: string, schema: z.ZodMiniType<T>, signal: AbortSignal): Promise<T> {
+export async function load<T>(url: string, schema: z.ZodMiniType<T>, signal: AbortSignal): Promise<T> {
     let response: Response;
 
     try {

@@ -10,8 +10,9 @@ use Tests\Support\FrankenPhp;
  *
  * Caddy пише URI кожного запиту разом із query. Тест запускає справжній FrankenPHP із блоком log сайту, узятим
  * з deploy/Caddyfile як є, і перевіряє, що в журнал не потрапляють пошук клієнтів (?q= — телефон чи ім'я), курсор
- * сторінки (base64 з ключами сортування останнього рядка: у списку клієнтів — ім'я) і токен Mercure (?authorization=),
- * а решта параметрів лишається для діагностики.
+ * сторінки (base64 з ключами сортування останнього рядка: у списку клієнтів — ім'я), токен Mercure (?authorization=)
+ * і код посилання керування записом у шляху (/b/{code}, задача 1.3.3) — ні в URI, ні в Referer, а решта шляху й
+ * параметрів лишається для діагностики.
  */
 
 /** Блок log сайту з deploy/Caddyfile (рядки від «\tlog {» до «\t}»). */
@@ -31,9 +32,10 @@ function caddySiteLogBlock(): string
  * і весь журнал процесу.
  *
  * @param  list<string>  $paths
+ * @param  array<string, string>  $headers  заголовки кожного запиту
  * @return array{list<string>, string}
  */
-function accessLog(array $paths): array
+function accessLog(array $paths, array $headers = []): array
 {
     $port = FrankenPhp::freePort();
     $directory = sys_get_temp_dir().'/caddy-access-log-'.getmypid();
@@ -74,8 +76,12 @@ function accessLog(array $paths): array
             throw new RuntimeException("Caddy did not start:\n".$process->getErrorOutput());
         }
 
+        $context = stream_context_create(['http' => [
+            'header' => implode("\r\n", array_map(fn (string $name, string $value): string => "{$name}: {$value}", array_keys($headers), $headers)),
+        ]]);
+
         foreach ($paths as $path) {
-            if (@file_get_contents("http://127.0.0.1:{$port}{$path}") === false) {
+            if (@file_get_contents("http://127.0.0.1:{$port}{$path}", false, $context) === false) {
                 throw new RuntimeException("Request {$path} failed.");
             }
         }
@@ -123,7 +129,7 @@ it('keeps client search, page cursors and Mercure tokens out of the access log',
         ->and($uris[0])->toBe('/api/v1/clients?q=REDACTED')
         ->and($uris[1])->toBe('/api/v1/clients?q=REDACTED')
         ->and($uris[2])->toBe('/api/v1/clients?cursor=REDACTED')
-        ->and($uris[3])->toBe('/.well-known/mercure?authorization=REDACTED&match=https%3A%2F%2Fexample.ua%2Frt%2Ft%2F1')
+        ->and($uris[3])->toBe('/.well-known/mercure?match=https%3A%2F%2Fexample.ua%2Frt%2Ft%2F1&authorization=REDACTED')
         // Решта параметрів лишається: за ними видно, який період запитував застосунок.
         ->and($uris[4])->toBe('/api/v1/appointments?from=2026-12-07&to=2026-12-08');
 
@@ -133,4 +139,33 @@ it('keeps client search, page cursors and Mercure tokens out of the access log',
         ->not->toContain(rawurlencode('Лєна'))
         ->not->toContain($cursor)
         ->not->toContain($jwt);
+});
+
+it('keeps the appointment manage code out of the access log', function () {
+    $code = 'Ab3dEf9hIjKl';
+
+    [$uris, $output] = accessLog([
+        "/b/{$code}",
+        "/b/{$code}.ics",
+        "/api/public/v1/b/{$code}",
+        "/api/public/v1/b/{$code}/slots?date=2026-12-08",
+        "/api/public/v1/b/{$code}/reschedule",
+        '/demo/book?s=0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b&src=qr',
+    ], ['Referer' => "https://example.ua/b/{$code}"]);
+
+    expect($uris)->toBe([
+        '/b/REDACTED',
+        '/b/REDACTED.ics',
+        '/api/public/v1/b/REDACTED',
+        // Що саме запитано (вікна якої дати), лишається для діагностики.
+        '/api/public/v1/b/REDACTED/slots?date=2026-12-08',
+        '/api/public/v1/b/REDACTED/reschedule',
+        // Інші сторінки — без змін.
+        '/demo/book?s=0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b&src=qr',
+    ]);
+
+    // Ні в URI, ні в Referer, ні деінде в журналі процесу.
+    expect($output)->toContain('"msg":"handled request"')
+        ->toContain('https://example.ua/b/REDACTED')
+        ->not->toContain($code);
 });

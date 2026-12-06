@@ -40,11 +40,12 @@ final readonly class ClientAvailability
 
     /**
      * @param  list<string>  $addonIds
+     * @param  string|null  $excludeAppointmentId  перенесення: вікна без самого запису (арх. 6.2; /b/{code}, задача 1.3.3)
      */
-    public function days(string $serviceId, array $addonIds, ?string $staffId, string $from, string $to): ClientDays
+    public function days(string $serviceId, array $addonIds, ?string $staffId, string $from, string $to, ?string $excludeAppointmentId = null): ClientDays
     {
         $target = $this->target($serviceId, $addonIds, $staffId, $from, $to);
-        $days = $this->cache->slots($this->query($target, $from, $to));
+        $days = $this->cache->slots($this->query($target, $from, $to, $excludeAppointmentId));
 
         return new ClientDays(
             serviceId: $target->service->id,
@@ -62,12 +63,13 @@ final readonly class ClientAvailability
 
     /**
      * @param  list<string>  $addonIds
+     * @param  string|null  $excludeAppointmentId  перенесення: вікна без самого запису (арх. 6.2; /b/{code}, задача 1.3.3)
      */
-    public function slots(string $serviceId, array $addonIds, ?string $staffId, string $date): ClientSlots
+    public function slots(string $serviceId, array $addonIds, ?string $staffId, string $date, ?string $excludeAppointmentId = null): ClientSlots
     {
         $target = $this->target($serviceId, $addonIds, $staffId, $date, $date);
         // Дата поза горизонтом чи в минулому — порожній список днів, тобто вікон немає.
-        $day = $this->cache->slots($this->query($target, $date, $date))[0] ?? null;
+        $day = $this->cache->slots($this->query($target, $date, $date, $excludeAppointmentId))[0] ?? null;
         $profile = $this->tenants->profile($this->context->requireTenantId()) ?? throw new LogicException('The tenant is not visible.');
         [$durationMin, $priceAmount, $pricesVary] = $target->cheapest();
 
@@ -104,7 +106,7 @@ final readonly class ClientAvailability
         }
     }
 
-    private function query(BookingTarget $target, string $from, string $to): AvailabilityQuery
+    private function query(BookingTarget $target, string $from, string $to, ?string $excludeAppointmentId): AvailabilityQuery
     {
         return new AvailabilityQuery(
             staffId: $target->staff?->id,
@@ -114,6 +116,7 @@ final readonly class ClientAvailability
             audience: Audience::Client,
             now: CarbonImmutable::now(),
             addonIds: $target->addonIds(),
+            excludeAppointmentId: $excludeAppointmentId,
         );
     }
 

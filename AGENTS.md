@@ -121,11 +121,19 @@
 - Акцент майстра — лише `Tenants\Support\AccentColor` → `AccentTokens::css()` inline-стилем після `public.css`; у розмітці —
   лише токени (`bg-accent`, `text-on-accent`). Тести з фото — `Storage::fake()` обох дисків і `Tests\Support\Media\TestPhotos`
   (файл із вмістом: тип визначається за вмістом, як у справжньому запиті, а не за розширенням, як в `UploadedFile::fake()`).
-- Острівець запису (`resources/js/booking`): тексти — лише в `lang/uk.ts`; кольори, шрифт і радіуси — токени `resources/css/public.css`
-  (стандартної палітри Tailwind немає), без довільних значень на кшталт `text-[13px]`; ref-и називати `…Ref` (правила react-hooks 7).
+- Острівець запису (`resources/js/booking`): тексти — лише в `lang/` (`uk.ts`; лише сторінки керування — `uk-manage.ts`);
+  кольори, шрифт і радіуси — токени `resources/css/public.css` (стандартної палітри Tailwind немає), без довільних значень
+  на кшталт `text-[13px]`; ref-и називати `…Ref` (правила react-hooks 7).
   До середовища (історія браузера, кнопки основної дії, сторонні посилання, завантаження файлів) — лише через `platform/` (`Platform`,
   арх. 11.10): у Mini App (2.4.2) ті самі компоненти працюватимуть з `TelegramPlatform`. Вибір і ціни (основна чи комбо, додаткові,
   майстер чи «будь-який», «від …») — лише `catalog.ts`; правила мають збігатися з серверними (`BookingTargets`, `forStaffMembers()`).
+- Керування записом за посиланням `/b/{code}` (арх. 11.11): тенант і запис — лише middleware `tenant.manage_code`
+  (після `throttle:public-manage`, щоб перебір кодів рахувався до БД), id запису — `TenantFromManageCode::appointmentId()`;
+  маршрути з кодом у шляху — `secret.url` (no-store, `Referrer-Policy: no-referrer`, noindex на будь-якій відповіді). Код
+  у шляху маскують `deploy/Caddyfile` (`multi_regexp` разом із `q`/`cursor`/`authorization`) і `SecretRedactor`. Клієнт
+  (актор `ActorKind::isClient()`) змінює й скасовує запис лише до його початку — перевірку роблять самі Actions.
+  Острівець — окремий вхід Vite `manage.tsx` зі спільними чанками; тексти лише цієї сторінки — `lang/uk-manage.ts`, щоб не
+  потрапляли в JS сторінки запису (бюджет кожного острівця — `npm run size -- --strict`).
 - E2E студії йде на демо-студії `demo:seed --studio` (`Ops\Support\DemoStudio`): її константи й `tests/e2e/env.ts` (`demoStudio`)
   змінюються разом.
 - npm-пакети ставити лише в контейнері (`node_modules` спільна з хостом, нативні пакети — для Linux). Після `npm run build` у dev

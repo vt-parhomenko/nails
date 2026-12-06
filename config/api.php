@@ -34,7 +34,9 @@ return [
         'bookings_per_window' => (int) env('PUBLIC_BOOKINGS_PER_WINDOW', 5),
         'bookings_window_minutes' => 10,
         'bookings_per_phone_per_hour' => 3,
-        'manage_per_minute' => 30,
+        // PUBLIC_MANAGE_PER_MINUTE — так само лише для стендів E2E: сценарії керування записом відкривають /b/{code} і його
+        // API десятки разів поспіль з одного IP. На сервері змінну не задають (30, арх. 7.10).
+        'manage_per_minute' => (int) env('PUBLIC_MANAGE_PER_MINUTE', 30),
     ],
 
     // API майстра (/api/v1 з токеном): на токен.

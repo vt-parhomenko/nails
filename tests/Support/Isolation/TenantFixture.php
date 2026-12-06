@@ -61,6 +61,8 @@ final readonly class TenantFixture
         public string $completedAppointment,
         public string $cancelledAppointment,
         public string $publicAppointment,
+        /** Код посилання керування записом $publicAppointment (/b/{code}, задача 1.3.3). */
+        public string $manageCode,
         /** Фото портфоліо (оброблене); лендінг опубліковано з обкладинкою, slug змінено (старий — в історії). */
         public string $portfolioItem,
         /** Наступний понеділок (Y-m-d) — від нього рахуються дати запитів. */
@@ -146,7 +148,7 @@ final readonly class TenantFixture
         PublicApi::fakeTurnstile();
         app('auth')->forgetGuards();
         $test->flushHeaders();
-        $publicAppointment = $test->withHeaders(['Idempotency-Key' => (string) Str::uuid()])->postJson("/api/public/v1/{$slug}/bookings", [
+        $publicBooking = $test->withHeaders(['Idempotency-Key' => (string) Str::uuid()])->postJson("/api/public/v1/{$slug}/bookings", [
             'service_id' => $manicure,
             'staff_id' => $owner['staff'],
             'start' => $at($monday->addDays(2), '12:00'),
@@ -155,7 +157,9 @@ final readonly class TenantFixture
             'consent' => ['document_version' => PublicApi::CONSENT_VERSION],
             'src' => 'qr',
             'turnstile_token' => PublicApi::TOKEN,
-        ])->assertCreated()->json('data.public_id') ?? throw new RuntimeException('Public booking returned no public_id.');
+        ])->assertCreated();
+        $publicAppointment = $publicBooking->json('data.public_id') ?? throw new RuntimeException('Public booking returned no public_id.');
+        $manageCode = Str::afterLast((string) $publicBooking->json('data.manage_url'), '/b/');
         // Заглушка Turnstile забороняє будь-які інші HTTP-запити; E2E далі ходить у справжній сервер.
         Http::swap(new HttpFactory);
 
@@ -183,6 +187,7 @@ final readonly class TenantFixture
             completedAppointment: $completedAppointment,
             cancelledAppointment: $cancelledAppointment,
             publicAppointment: self::publicAppointmentId($tenant, $publicAppointment),
+            manageCode: $manageCode,
             portfolioItem: $portfolioItem,
             monday: $monday->toDateString(),
         );

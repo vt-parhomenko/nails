@@ -128,3 +128,70 @@ export async function downloadedText(download: Download): Promise<string> {
 
     return new TextDecoder().decode(bytes);
 }
+
+/** Bootstrap сторінки запису без браузера: з HTML /{slug}/book. */
+export async function bookingBootstrap(page: Page, slug: string): Promise<Bootstrap> {
+    const html = await (await page.request.get(`/${slug}/book`)).text();
+    const json = /<script type="application\/json" id="booking-bootstrap">(.*?)<\/script>/s.exec(html)?.[1];
+
+    if (json === undefined) {
+        throw new Error(`No booking bootstrap on /${slug}/book.`);
+    }
+
+    return JSON.parse(json) as Bootstrap;
+}
+
+/**
+ * Справжній POST /bookings стенда на перше послугу сторінки (Turnstile — тестовий ключ стенда), новий клієнт.
+ * Повертає шлях посилання керування /b/{code} або null, якщо сервер відповів не 201 (тоді — статус).
+ */
+export async function postBookingViaApi(page: Page, boot: Bootstrap, start: string): Promise<{ status: number; managePath: string | null }> {
+    const created = await page.request.post(`${boot.api_url}/bookings`, {
+        headers: { 'Idempotency-Key': crypto.randomUUID(), Accept: 'application/json' },
+        data: {
+            service_id: boot.services[0]?.id ?? '',
+            addon_ids: [],
+            staff_id: boot.staff.length === 1 ? (boot.staff[0]?.id ?? null) : null,
+            start,
+            name: 'Плейрайт Керування',
+            phone: randomPhone(),
+            consent: { document_version: boot.consent.version },
+            src: 'link',
+            turnstile_token: 'XXXX.DUMMY.TOKEN.XXXX',
+        },
+    });
+
+    if (created.status() !== 201) {
+        return { status: created.status(), managePath: null };
+    }
+
+    const manageUrl = ((await created.json()) as { data: { manage_url: string } }).data.manage_url;
+
+    return { status: 201, managePath: new URL(manageUrl).pathname };
+}
+
+/**
+ * Запис через публічний API стенда, як із сторінки: перше вікно першого вільного дня в межах трьох тижнів. Повертає
+ * шлях посилання керування /b/{code} і вікно (задача 1.3.3).
+ */
+export async function bookViaApi(page: Page, slug: string): Promise<{ managePath: string; start: string; end: string }> {
+    const boot = await bookingBootstrap(page, slug);
+    const query = new URLSearchParams({ service: boot.services[0]?.id ?? '', ...(boot.staff.length === 1 ? { staff: boot.staff[0]?.id ?? '' } : {}) });
+    const today = new Date().toLocaleDateString('sv-SE', { timeZone: boot.tenant.timezone });
+    const to = new Date(Date.parse(`${today}T12:00:00Z`) + 21 * 86_400_000).toISOString().slice(0, 10);
+    const days = ((await (await page.request.get(`${boot.api_url}/availability/days?${query.toString()}&from=${today}&to=${to}`)).json()) as { data: { days: string[] } }).data.days;
+
+    for (const date of days) {
+        const slots = ((await (await page.request.get(`${boot.api_url}/availability/slots?${query.toString()}&date=${date}`)).json()) as { data: { slots: Array<{ start: string; end: string }> } }).data.slots;
+        const slot = slots[0];
+
+        if (slot !== undefined) {
+            const { status, managePath } = await postBookingViaApi(page, boot, slot.start);
+            expect(status).toBe(201);
+
+            return { managePath: managePath ?? '', start: slot.start, end: slot.end };
+        }
+    }
+
+    throw new Error('No free window within three weeks.');
+}
