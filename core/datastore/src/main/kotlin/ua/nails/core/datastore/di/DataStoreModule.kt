@@ -20,9 +20,13 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import ua.nails.core.datastore.AppearanceStore
+import ua.nails.core.datastore.DataStoreAppearanceStore
 import ua.nails.core.datastore.EncryptedSessionStore
 import ua.nails.core.datastore.EncryptedStateSerializer
+import ua.nails.core.datastore.JsonSerializer
 import ua.nails.core.datastore.SessionStore
+import ua.nails.core.datastore.StoredAppearance
 import ua.nails.core.datastore.StoredState
 
 @Module
@@ -40,6 +44,17 @@ internal object DataStoreModule {
             corruptionHandler = ReplaceFileCorruptionHandler { StoredState() },
             scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
             produceFile = { context.dataStoreFile("session.bin") },
+        )
+
+    /** Device settings (plan 1.4.12): plain JSON, nothing secret in it. */
+    @Provides
+    @Singleton
+    fun appearanceDataStore(@ApplicationContext context: Context): DataStore<StoredAppearance> =
+        DataStoreFactory.create(
+            serializer = JsonSerializer(StoredAppearance.serializer(), StoredAppearance()),
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredAppearance() },
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            produceFile = { context.dataStoreFile("appearance.json") },
         )
 
     /** Tink AEAD whose keyset is wrapped by a key in Android Keystore (architecture 10.9). */
@@ -60,4 +75,7 @@ internal object DataStoreModule {
 internal interface DataStoreBindings {
     @Binds
     fun sessionStore(impl: EncryptedSessionStore): SessionStore
+
+    @Binds
+    fun appearanceStore(impl: DataStoreAppearanceStore): AppearanceStore
 }

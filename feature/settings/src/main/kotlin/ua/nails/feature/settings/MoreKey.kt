@@ -8,6 +8,10 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object MoreKey : NavKey
 
+/** «Налаштування»: appearance now (plan 1.4.12); profile, notifications and voice come in plan 1.4.5. */
+@Serializable
+data object SettingsKey : NavKey
+
 /**
  * Screens of the settings feature for the app's entry provider. Plan 1.4.5 adds "Профіль", "Лендінг",
  * "Статистика" entry points and "Налаштування"; 1.4.10 — "Поділитись". "Послуги", "Графік роботи" and "Правила
@@ -15,4 +19,5 @@ data object MoreKey : NavKey
  */
 fun EntryProviderScope<NavKey>.settingsEntries() {
     entry<MoreKey> { MoreRoute() }
+    entry<SettingsKey> { SettingsRoute() }
 }

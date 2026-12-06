@@ -104,7 +104,7 @@ fun SwitchRow(
     }
 }
 
-/** One option of a single choice. */
+/** One option of a single choice; [leading] — an optional sample between the radio button and the title. */
 @Composable
 fun RadioRow(
     title: String,
@@ -113,6 +113,7 @@ fun RadioRow(
     modifier: Modifier = Modifier,
     subtitle: String? = null,
     enabled: Boolean = true,
+    leading: (@Composable () -> Unit)? = null,
 ) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -123,6 +124,7 @@ fun RadioRow(
             .padding(vertical = NailsTheme.spacing.extraSmall),
     ) {
         RadioButton(selected = selected, onClick = null, enabled = enabled)
+        leading?.invoke()
         Column {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             subtitle?.let { FormHint(it) }

@@ -26,6 +26,8 @@ data class Spacing(
     val weekColumnMinHeight: Dp = 160.dp,
     /** Width of a short label in front of form controls («Робота», «Перерва», «З»), so the controls line up. */
     val formLabelWidth: Dp = 72.dp,
+    /** A color sample of a color scheme in the settings (plan 1.4.12). */
+    val swatchSize: Dp = 24.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }

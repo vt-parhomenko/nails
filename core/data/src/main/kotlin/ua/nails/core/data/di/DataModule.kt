@@ -10,6 +10,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import ua.nails.core.data.AccountDataCleaner
+import ua.nails.core.data.AppearanceRepository
+import ua.nails.core.data.DeviceAppearanceRepository
 import ua.nails.core.data.AppointmentsRepository
 import ua.nails.core.data.ApplicationScope
 import ua.nails.core.data.AvailabilityRepository
@@ -64,6 +66,9 @@ internal interface DataBindings {
 
     @Binds
     fun bookingRulesRepository(impl: OnlineBookingRulesRepository): BookingRulesRepository
+
+    @Binds
+    fun appearanceRepository(impl: DeviceAppearanceRepository): AppearanceRepository
 
     @Binds
     fun authTokenProvider(impl: SessionTokenProvider): AuthTokenProvider

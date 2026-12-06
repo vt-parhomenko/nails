@@ -61,6 +61,7 @@ jobs:
           path: |
             **/build/reports/
             **/build/test-results/
+            **/build/outputs/screenshots/
           retention-days: 7
 
       - name: Upload debug APK

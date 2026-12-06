@@ -29,7 +29,6 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -183,22 +182,34 @@ internal fun AppointmentCard(
         Phase.Upcoming -> null
     }
     val master = if (tenantUi.showsStudioControls) tenantUi.staffName(appointment.staffId) else null
+    // Muted with the secondary text color, not with transparency: text keeps WCAG AA contrast in every color
+    // scheme (plan 1.4.12; 60 % alpha dropped it to about 3:1).
     val muted = phase == Phase.Past || appointment.status.isInactive
+    val mutedText = MaterialTheme.colorScheme.onSurfaceVariant
     OutlinedCard(
-        colors = if (phase == Phase.Current) {
-            CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        } else {
-            CardDefaults.outlinedCardColors()
+        colors = when {
+            phase == Phase.Current -> CardDefaults.outlinedCardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
+            muted -> CardDefaults.outlinedCardColors(contentColor = mutedText)
+            else -> CardDefaults.outlinedCardColors()
         },
         modifier = modifier
             .fillMaxWidth()
-            .alpha(if (muted) MUTED_ALPHA else 1f)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .semantics { if (phaseDescription != null) stateDescription = phaseDescription }
             .testTag(TAG_APPOINTMENT_PREFIX + appointment.id),
     ) {
         ListItem(
-            colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            colors = if (muted) {
+                ListItemDefaults.colors(
+                    containerColor = Color.Transparent,
+                    headlineColor = mutedText,
+                    leadingIconColor = mutedText,
+                    overlineColor = mutedText,
+                    supportingColor = mutedText,
+                )
+            } else {
+                ListItemDefaults.colors(containerColor = Color.Transparent)
+            },
             overlineContent = master?.let { name -> { Text(name) } },
             leadingContent = {
                 Column(modifier = Modifier.clearAndSetSemantics { contentDescription = timeDescription }) {
@@ -289,7 +300,6 @@ private fun NowLine(at: Instant, zone: ZoneId) {
     }
 }
 
-private const val MUTED_ALPHA = 0.6f
 internal const val TAG_DAY = "today_day"
 internal const val TAG_NOW = "today_now"
 internal const val TAG_WORKING_HOURS = "today_working_hours"

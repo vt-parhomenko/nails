@@ -7,19 +7,25 @@ import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
+import ua.nails.core.model.ColorSchemeName
 
 /**
  * App theme: standard Material 3 components; colors, type, shapes and spacing only from tokens
  * (architecture 1.5). Screens must not hard-code colors, font sizes or dp values.
+ *
+ * [colorScheme] and [darkTheme] come from the setting on the device (plan 1.4.12, `MainActivity`); a change
+ * recomposes every screen at once, without a restart. The defaults — violet, as the system says — are what a new
+ * user sees, previews and tests.
  */
 @Composable
 fun NailsTheme(
+    colorScheme: ColorSchemeName = ColorSchemeName.Default,
     darkTheme: Boolean = isSystemInDarkTheme(),
     content: @Composable () -> Unit,
 ) {
     CompositionLocalProvider(LocalSpacing provides Spacing()) {
         MaterialTheme(
-            colorScheme = if (darkTheme) DarkColors else LightColors,
+            colorScheme = nailsColorScheme(colorScheme, darkTheme),
             typography = NailsTypography,
             shapes = NailsShapes,
             content = content,

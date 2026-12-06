@@ -72,7 +72,7 @@ class MoreScreenTest {
     }
 
     @Test
-    fun servicesScheduleAndRulesOpenTheirScreens() {
+    fun servicesScheduleRulesAndSettingsOpenTheirScreens() {
         val opened = mutableListOf<NavKey>()
         compose.setContent {
             NailsTheme {
@@ -84,8 +84,10 @@ class MoreScreenTest {
         compose.onNodeWithTag(TAG_MORE_SERVICES).performClick()
         compose.onNodeWithTag(TAG_MORE_SCHEDULE).performClick()
         compose.onNodeWithTag(TAG_MORE_RULES).performClick()
+        compose.onNodeWithTag(TAG_MORE_LIST).performScrollToNode(hasTestTag(TAG_MORE_SETTINGS))
+        compose.onNodeWithTag(TAG_MORE_SETTINGS).performClick()
 
-        assertEquals(listOf(ServicesKey, WorkScheduleKey, BookingRulesKey), opened)
+        assertEquals(listOf(ServicesKey, WorkScheduleKey, BookingRulesKey, SettingsKey), opened)
     }
 
     @Test

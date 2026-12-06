@@ -9,6 +9,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
@@ -51,8 +52,8 @@ fun MoreRoute(viewModel: MoreViewModel = hiltViewModel()) {
 }
 
 /**
- * "Ще": the account, how the work is set up — services, working schedule, booking rules (plan 1.4.4) — and sign-out;
- * profile, settings and the rest come in plan 1.4.5 and 1.4.10.
+ * "Ще": the account, how the work is set up — services, working schedule, booking rules (plan 1.4.4), «Налаштування»
+ * (appearance, plan 1.4.12) — and sign-out; profile, landing and statistics come in plan 1.4.5.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -78,6 +79,8 @@ fun MoreScreen(state: MoreUiState, onSignOut: () -> Unit, onOpen: (NavKey) -> Un
             item { SetupItem(Icons.AutoMirrored.Filled.List, R.string.more_services, R.string.more_services_hint, TAG_MORE_SERVICES) { onOpen(ServicesKey) } }
             item { SetupItem(Icons.Filled.DateRange, R.string.more_schedule, R.string.more_schedule_hint, TAG_MORE_SCHEDULE) { onOpen(WorkScheduleKey) } }
             item { SetupItem(Icons.Filled.Settings, R.string.more_rules, R.string.more_rules_hint, TAG_MORE_RULES) { onOpen(BookingRulesKey) } }
+            item { HorizontalDivider() }
+            item { SetupItem(Icons.Filled.Build, R.string.more_settings, R.string.more_settings_hint, TAG_MORE_SETTINGS) { onOpen(SettingsKey) } }
             item { HorizontalDivider() }
             item {
                 ListItem(
@@ -153,6 +156,7 @@ const val TAG_MORE_LIST = "more_list"
 const val TAG_MORE_SERVICES = "more_services"
 const val TAG_MORE_SCHEDULE = "more_schedule"
 const val TAG_MORE_RULES = "more_rules"
+const val TAG_MORE_SETTINGS = "more_settings"
 
 @Preview(showBackground = true)
 @Composable

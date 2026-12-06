@@ -17,4 +17,21 @@
     <string name="more_rules">Правила запису</string>
     <string name="more_rules_hint">Які вікна бачать клієнти й хто підтверджує запис</string>
     <string name="more_version">Версія %1$s (%2$d)</string>
+    <string name="more_settings">Налаштування</string>
+    <string name="more_settings_hint">Кольорова схема й тема</string>
+    <string name="back">Назад</string>
+    <!-- «Налаштування» → «Оформлення» (plan 1.4.12). -->
+    <string name="settings_title">Налаштування</string>
+    <string name="settings_appearance">Оформлення</string>
+    <string name="settings_color_scheme">Кольорова схема</string>
+    <string name="settings_theme_mode">Тема</string>
+    <string name="settings_appearance_hint">Діє одразу й лише на цьому телефоні.</string>
+    <string name="scheme_violet">Фіолетова</string>
+    <string name="scheme_pink">Рожева</string>
+    <string name="scheme_blue">Синя</string>
+    <string name="scheme_green">Зелена</string>
+    <string name="scheme_neutral">Сіра</string>
+    <string name="theme_mode_system">Як у системі</string>
+    <string name="theme_mode_light">Світла</string>
+    <string name="theme_mode_dark">Темна</string>
 </resources>

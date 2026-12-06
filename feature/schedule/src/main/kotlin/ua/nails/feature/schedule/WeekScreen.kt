@@ -37,7 +37,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -295,13 +294,19 @@ private fun WeekColumn(
 private fun WeekBlock(appointment: CalendarAppointment, zone: ZoneId, now: Instant, withNames: Boolean) {
     val past = !appointment.endsAt.toInstant().isAfter(now)
     val pending = appointment.status == AppointmentStatus.Pending
+    val colors = MaterialTheme.colorScheme
+    // Past and inactive ones are muted with neutral colors, not with transparency, so the time keeps WCAG AA
+    // contrast in every color scheme (plan 1.4.12).
+    val (container, content) = when {
+        past || appointment.status.isInactive -> colors.surfaceContainerHighest to colors.onSurfaceVariant
+        pending -> colors.tertiaryContainer to colors.onTertiaryContainer
+        else -> colors.secondaryContainer to colors.onSecondaryContainer
+    }
     Surface(
         shape = MaterialTheme.shapes.small,
-        color = if (pending) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-        contentColor = if (pending) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (past || appointment.status.isInactive) WEEK_MUTED_ALPHA else 1f),
+        color = container,
+        contentColor = content,
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(horizontal = NailsTheme.spacing.extraSmall, vertical = NailsTheme.spacing.extraSmall)) {
             Text(UkFormats.time(appointment.startsAt, zone), style = MaterialTheme.typography.labelMedium, maxLines = 1)
@@ -319,7 +324,6 @@ private fun WeekBlock(appointment: CalendarAppointment, zone: ZoneId, now: Insta
 
 private fun weeksBetween(from: LocalDate, to: LocalDate): Int = ChronoUnit.WEEKS.between(from, to).toInt()
 
-private const val WEEK_MUTED_ALPHA = 0.6f
 internal const val TAG_WEEK_PAGER = "week_pager"
 internal const val TAG_WEEK_CURRENT = "week_current"
 internal const val TAG_WEEK_DAY_PREFIX = "week_day_"
