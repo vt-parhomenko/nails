@@ -8,7 +8,7 @@
 
 Відповіді сервера лежать у фікстурах `core/network/src/test/resources/server-v0/` (звідки кожна — README там же). `ServerContractV0Test` проганяє їх крізь увесь мережевий шар. Якщо сервер зміниться, треба оновити фікстури й правити `core/network/src/main/kotlin/ua/nails/core/network/model/Dtos.kt` разом із тестами `MasterNetworkDataSourceTest` і `ServerContractV0Test`.
 
-**Розбіжність в `openapi.json` сервера (2026-12-07):** схема `AppointmentResource.items` описана як масив рядків, а сервер віддає масив об'єктів `{service_id, name, kind, duration_min, price_amount}` (`AppointmentResource::toArray()`, фікстури `appointments_page*_200.json`). Застосунок читає об'єкти; схему треба виправити на сервері (Scramble не вивів тип замикання `map`).
+**`AppointmentResource.items`** — масив об'єктів `{service_id, name, kind, duration_min, price_amount}` (`AppointmentResource::toArray()`, фікстури `appointments_page*_200.json`). Розбіжність `openapi.json`, де до 1.2.5 ці елементи були описані як рядки, виправлено на сервері в задачі 1.2.5 (арх. 7.12): схема збігається з відповідями.
 
 ## Загальне
 
