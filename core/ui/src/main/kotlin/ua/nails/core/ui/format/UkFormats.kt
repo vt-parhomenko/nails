@@ -1,15 +1,19 @@
-package ua.nails.feature.schedule
+package ua.nails.core.ui.format
 
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import ua.nails.core.model.Money
 
-/** The UI is Ukrainian only (specification): format with the uk locale, not the device locale. */
-internal object DateFormats {
+/**
+ * Dates, times and amounts for the interface. The UI is Ukrainian only (specification): format with the uk locale,
+ * not the device locale; times in the tenant time zone.
+ */
+object UkFormats {
     val UK: Locale = Locale.forLanguageTag("uk")
     private val time = DateTimeFormatter.ofPattern("HH:mm", UK)
     private val dayMonth = DateTimeFormatter.ofPattern("d MMMM", UK)
@@ -18,6 +22,9 @@ internal object DateFormats {
 
     fun time(moment: OffsetDateTime, zone: ZoneId): String = time.format(moment.atZoneSameInstant(zone))
 
+    fun time(moment: ZonedDateTime): String = time.format(moment)
+
+    /** "7 грудня", or "7 грудня 2027" when the year is not the current one. */
     fun dayMonth(date: LocalDate, today: LocalDate): String =
         (if (date.year == today.year) dayMonth else dayMonthYear).format(date)
 

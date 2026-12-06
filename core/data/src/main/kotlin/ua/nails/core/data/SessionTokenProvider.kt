@@ -12,6 +12,7 @@ import ua.nails.core.network.AuthTokenProvider
 @Singleton
 internal class SessionTokenProvider @Inject constructor(
     private val store: SessionStore,
+    private val accountData: AccountDataCleaner,
     @ApplicationScope private val scope: CoroutineScope,
 ) : AuthTokenProvider {
 
@@ -22,6 +23,9 @@ internal class SessionTokenProvider @Inject constructor(
     override fun currentToken(): String? = runBlocking { store.currentSession()?.token }
 
     override fun onUnauthorized(token: String) {
-        scope.launch { store.clearIfToken(token) }
+        scope.launch {
+            // Only if this token was still the session: a late 401 of an old sign-in must not wipe a new one.
+            if (store.clearIfToken(token)) accountData.clear()
+        }
     }
 }

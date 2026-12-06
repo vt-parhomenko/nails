@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <!-- Errors of any screen (UserError, architecture 7.11). -->
+    <string name="error_network">Немає зв’язку із сервером. Перевірте інтернет.</string>
+    <string name="error_update_required">Ця версія застосунку застаріла. Оновіть її.</string>
+    <string name="error_too_many_requests">Забагато запитів. Зачекайте хвилину й спробуйте знову.</string>
+    <string name="error_stale">Дані вже змінилися. Оновіть екран і спробуйте ще раз.</string>
+    <string name="error_forbidden">Недостатньо прав для цієї дії.</string>
+    <string name="error_not_found">Не знайдено. Можливо, це вже видалено.</string>
+    <string name="error_signed_out">Сесія завершилась. Увійдіть знову.</string>
+    <string name="error_server">Сервер тимчасово недоступний. Спробуйте пізніше.</string>
+
+    <!-- Offline banner (architecture 10.7). -->
+    <string name="offline">Офлайн</string>
+    <string name="offline_updated_at">Офлайн · оновлено о %1$s</string>
+    <string name="offline_updated_on">Офлайн · оновлено %1$s о %2$s</string>
+
+    <!-- 426 app_update_required. -->
+    <string name="update_required_title">Оновіть застосунок</string>
+    <string name="update_required_text">Ця версія застосунку більше не підтримується. Встановіть оновлення, щоб продовжити роботу.</string>
+    <string name="update_required_action">Оновити</string>
+</resources>

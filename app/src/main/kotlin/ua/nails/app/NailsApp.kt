@@ -4,56 +4,64 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.HasDefaultViewModelProviderFactory
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.navigation3.rememberViewModelStoreNavEntryDecorator
-import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.entryProvider
-import androidx.navigation3.runtime.rememberNavBackStack
-import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
-import androidx.navigation3.ui.NavDisplay
-import ua.nails.feature.auth.LoginKey
+import androidx.lifecycle.viewmodel.CreationExtras
+import androidx.lifecycle.viewmodel.compose.LocalViewModelStoreOwner
+import ua.nails.app.navigation.MainScaffold
+import ua.nails.core.ui.network.LocalNetworkStatus
+import ua.nails.core.ui.network.NetworkStatus
+import ua.nails.core.ui.tenant.LocalTenantUi
+import ua.nails.core.ui.update.UpdateRequiredScreen
 import ua.nails.feature.auth.LoginRoute
-import ua.nails.feature.schedule.TodayKey
-import ua.nails.feature.schedule.TodayRoute
 
 /**
- * Root navigation (Navigation 3, architecture 10.3). In this skeleton there are two destinations and the
- * back stack is driven by the session: signed out → [LoginKey], signed in → [TodayKey]. Bottom bar tabs
- * with a stack per tab come in plan task 1.4.1.
+ * Root of the UI (architecture 10.3): "Оновіть застосунок" over everything, otherwise sign-in or the tabs.
+ * Provides the network status (read-only offline, 10.7) and solo/studio controls (`TenantUi`, 10.8) to all screens.
  */
 @Composable
-fun NailsApp(viewModel: AppViewModel = hiltViewModel()) {
-    val gate by viewModel.gate.collectAsStateWithLifecycle()
-    val start: NavKey = when (gate) {
-        AuthGate.Unknown -> {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            return
-        }
-        AuthGate.SignedOut -> LoginKey
-        AuthGate.SignedIn -> TodayKey
-    }
-    val backStack = rememberNavBackStack(start)
-    LaunchedEffect(start) {
-        if (backStack.lastOrNull() != start) {
-            backStack.clear()
-            backStack.add(start)
+fun NailsApp(onUpdateApp: () -> Unit, viewModel: AppViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    CompositionLocalProvider(
+        LocalNetworkStatus provides NetworkStatus(isOnline = state.isOnline),
+        LocalTenantUi provides state.tenantUi,
+    ) {
+        when (val gate = state.gate) {
+            AppGate.Loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            AppGate.UpdateRequired -> UpdateRequiredScreen(onUpdate = onUpdateApp)
+            AppGate.SignedOut -> ScopedViewModels(viewModel.viewModelStoreFor(SIGNED_OUT_SCOPE)) { LoginRoute() }
+            is AppGate.SignedIn -> ScopedViewModels(viewModel.viewModelStoreFor(gate.sessionKey)) { MainScaffold() }
         }
     }
-    NavDisplay(
-        backStack = backStack,
-        onBack = { if (backStack.size > 1) backStack.removeAt(backStack.lastIndex) },
-        entryDecorators = listOf(
-            rememberSaveableStateHolderNavEntryDecorator(),
-            rememberViewModelStoreNavEntryDecorator(),
-        ),
-        entryProvider = entryProvider {
-            entry<LoginKey> { LoginRoute() }
-            entry<TodayKey> { TodayRoute() }
-        },
-    )
 }
+
+/** Screens under [content] keep their ViewModels in [store] instead of the activity's store. */
+@Composable
+private fun ScopedViewModels(store: ViewModelStore, content: @Composable () -> Unit) {
+    val parent = checkNotNull(LocalViewModelStoreOwner.current) { "No ViewModelStoreOwner" }
+    val owner = remember(store, parent) { ScopedViewModelStoreOwner(store, parent) }
+    CompositionLocalProvider(LocalViewModelStoreOwner provides owner, content = content)
+}
+
+/** Own store, the activity's factory and creation extras (Hilt and SavedStateHandle need them). */
+private class ScopedViewModelStoreOwner(
+    override val viewModelStore: ViewModelStore,
+    private val parent: ViewModelStoreOwner,
+) : ViewModelStoreOwner, HasDefaultViewModelProviderFactory {
+    override val defaultViewModelProviderFactory: ViewModelProvider.Factory
+        get() = (parent as HasDefaultViewModelProviderFactory).defaultViewModelProviderFactory
+
+    override val defaultViewModelCreationExtras: CreationExtras
+        get() = (parent as HasDefaultViewModelProviderFactory).defaultViewModelCreationExtras
+}
+
+private const val SIGNED_OUT_SCOPE = "signed-out"

@@ -33,6 +33,13 @@ class UaPhoneTest {
     }
 
     @Test
+    fun displayGroupsDigitsOfUaNumbersOnly() {
+        assertEquals("+380 67 123 45 67", UaPhone.display("+380671234567"))
+        assertEquals("+48123456789", UaPhone.display("+48123456789"))
+        assertEquals("+38067123456", UaPhone.display("+38067123456"))
+    }
+
+    @Test
     fun statusFromApiFallsBackToUnknown() {
         assertEquals(AppointmentStatus.NoShow, AppointmentStatus.fromApi("no_show"))
         assertEquals(AppointmentStatus.Unknown, AppointmentStatus.fromApi("something_new"))

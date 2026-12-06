@@ -7,19 +7,25 @@ import java.time.OffsetDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ua.nails.core.datastore.SessionStore
 import ua.nails.core.datastore.StoredSession
+import ua.nails.core.datastore.StoredStaff
 import ua.nails.core.model.Appointment
+import ua.nails.core.model.Calendar
 import ua.nails.core.model.Me
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.Session
+import ua.nails.core.model.StaffMember
 import ua.nails.core.model.TenantMode
+import ua.nails.core.model.TenantUi
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.IssuedToken
@@ -28,7 +34,8 @@ import ua.nails.core.network.MasterNetworkDataSource
 class DefaultSessionRepositoryTest {
     private val network = FakeNetwork()
     private val store = FakeSessionStore()
-    private val repository = DefaultSessionRepository(network, store, DeviceInfo("Google Pixel 8"))
+    private val cleaner = FakeCleaner()
+    private val repository = DefaultSessionRepository(network, store, DeviceInfo("Google Pixel 8"), cleaner)
 
     @Test
     fun loginNormalizesPhoneSavesTokenAndProfile() = runTest {
@@ -39,11 +46,41 @@ class DefaultSessionRepositoryTest {
         assertEquals(TokenCall("+380671234567", "123456", "device-1", "Google Pixel 8"), network.tokenCalls.single())
         assertEquals("GET /me must see the new token", "1|abc", network.tokenSeenByMe)
         val session = (result as ApiResult.Success).value
-        assertEquals(Session("Олена", "Студія", ZoneId.of("Europe/Warsaw")), session)
+        assertEquals("Олена", session.userName)
+        assertEquals("Студія", session.tenantName)
+        assertEquals(ZoneId.of("Europe/Warsaw"), session.timeZone)
+        assertEquals("+380671234567", session.userPhone)
         assertEquals(
-            StoredSession("1|abc", "2027-03-06T12:00+02:00", "Олена", "Студія", "Europe/Warsaw"),
+            TenantUi(TenantMode.Studio, MembershipRole.Owner, "s1", listOf(StaffMember("s1", "Олена"), StaffMember("s2", "Ірина"))),
+            session.tenantUi,
+        )
+        assertEquals(
+            StoredSession(
+                token = "1|abc",
+                expiresAt = "2027-03-06T12:00+02:00",
+                userName = "Олена",
+                tenantName = "Студія",
+                timeZone = "Europe/Warsaw",
+                userPhone = "+380671234567",
+                tenantMode = "studio",
+                role = "owner",
+                staffId = "s1",
+                staff = listOf(StoredStaff("s1", "Олена"), StoredStaff("s2", "Ірина")),
+            ),
             store.state.value,
         )
+        assertEquals("the previous account's cache is wiped", 1, cleaner.clears)
+    }
+
+    @Test
+    fun sessionKeyChangesWithTheTokenAndHidesIt() = runTest {
+        val first = (repository.login("0671234567", "123456") as ApiResult.Success).value
+        network.tokenResult = ApiResult.Success(IssuedToken("2|xyz", null))
+        val second = (repository.login("0671234567", "123456") as ApiResult.Success).value
+
+        assertEquals(16, first.key.length)
+        assertNotEquals(first.key, second.key)
+        assertTrue(!first.key.contains("abc"))
     }
 
     @Test
@@ -54,6 +91,7 @@ class DefaultSessionRepositoryTest {
 
         assertTrue((result as ApiResult.Failure).error is ApiError.Network)
         assertNull(store.state.value)
+        assertEquals(0, cleaner.clears)
     }
 
     @Test
@@ -62,7 +100,9 @@ class DefaultSessionRepositoryTest {
 
         val session = (repository.login("0671234567", "123456") as ApiResult.Success).value
 
-        assertEquals(Session(null, null, Session.DEFAULT_TIME_ZONE), session)
+        assertNull(session.userName)
+        assertEquals(Session.DEFAULT_TIME_ZONE, session.timeZone)
+        assertEquals("no owner-only controls before GET /me", TenantUi(role = MembershipRole.Master), session.tenantUi)
         assertEquals("1|abc", store.state.value?.token)
     }
 
@@ -87,16 +127,36 @@ class DefaultSessionRepositoryTest {
     }
 
     @Test
-    fun logoutClearsSessionEvenWhenServerIsUnreachable() = runTest {
+    fun refreshProfileUpdatesModeAndMastersOfTheSameSignIn() = runTest {
+        store.state.value = StoredSession(token = "1|abc", tenantMode = "solo", role = "owner")
+        network.meResult = ApiResult.Success(me("Europe/Kyiv"))
+
+        assertEquals(ApiResult.Success(Unit), repository.refreshProfile())
+
+        val session = repository.session.first()!!
+        assertTrue(session.tenantUi.showsStudioControls)
+        assertEquals("1|abc", store.state.value?.token)
+    }
+
+    @Test
+    fun refreshProfileAfterLogoutDoesNothing() = runTest {
+        assertEquals(ApiResult.Success(Unit), repository.refreshProfile())
+        assertEquals(0, network.meCalls)
+        assertNull(store.state.value)
+    }
+
+    @Test
+    fun logoutClearsSessionAndCacheEvenWhenServerIsUnreachable() = runTest {
         store.state.value = StoredSession(token = "1|abc", timeZone = "Europe/Kyiv")
         network.logoutResult = ApiResult.Failure(ApiError.Network(IOException("offline")))
 
         repository.session.test {
-            assertEquals(Session(null, null, ZoneId.of("Europe/Kyiv")), awaitItem())
+            assertEquals(ZoneId.of("Europe/Kyiv"), awaitItem()?.timeZone)
             repository.logout()
             assertNull(awaitItem())
         }
         assertEquals(1, network.logoutCalls)
+        assertEquals(1, cleaner.clears)
     }
 
     private fun me(timeZone: String) = Me(
@@ -104,13 +164,22 @@ class DefaultSessionRepositoryTest {
         userName = "Олена",
         tenantId = "t1",
         tenantName = "Студія",
-        tenantMode = TenantMode.Solo,
+        tenantMode = TenantMode.Studio,
         timeZone = ZoneId.of(timeZone),
         role = MembershipRole.Owner,
-        staff = emptyList(),
+        staff = listOf(StaffMember("s1", "Олена"), StaffMember("s2", "Ірина")),
+        userPhone = "+380671234567",
+        staffId = "s1",
     )
 
     private data class TokenCall(val phone: String, val code: String, val deviceId: String, val deviceName: String)
+
+    private class FakeCleaner : AccountDataCleaner {
+        var clears = 0
+        override suspend fun clear() {
+            clears++
+        }
+    }
 
     private inner class FakeNetwork : MasterNetworkDataSource {
         val tokenCalls = mutableListOf<TokenCall>()
@@ -118,6 +187,7 @@ class DefaultSessionRepositoryTest {
             ApiResult.Success(IssuedToken("1|abc", OffsetDateTime.parse("2027-03-06T12:00:00+02:00")))
         var meResult: ApiResult<Me> = ApiResult.Success(me("Europe/Kyiv"))
         var tokenSeenByMe: String? = null
+        var meCalls = 0
         var logoutResult: ApiResult<Unit> = ApiResult.Success(Unit)
         var logoutCalls = 0
 
@@ -126,10 +196,15 @@ class DefaultSessionRepositoryTest {
 
         override suspend fun logout(): ApiResult<Unit> = logoutResult.also { logoutCalls++ }
 
-        override suspend fun me(): ApiResult<Me> = meResult.also { tokenSeenByMe = store.state.value?.token }
+        override suspend fun me(): ApiResult<Me> = meResult.also {
+            meCalls++
+            tokenSeenByMe = store.state.value?.token
+        }
 
         override suspend fun appointments(from: LocalDate, to: LocalDate): ApiResult<List<Appointment>> =
             error("not used")
+
+        override suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar> = error("not used")
     }
 
     private class FakeSessionStore : SessionStore {
@@ -143,8 +218,16 @@ class DefaultSessionRepositoryTest {
             state.value = session
         }
 
-        override suspend fun clearIfToken(token: String) {
-            if (state.value?.token == token) state.value = null
+        override suspend fun updateIfToken(token: String, transform: (StoredSession) -> StoredSession): Boolean {
+            val current = state.value?.takeIf { it.token == token } ?: return false
+            state.value = transform(current)
+            return true
+        }
+
+        override suspend fun clearIfToken(token: String): Boolean {
+            if (state.value?.token != token) return false
+            state.value = null
+            return true
         }
     }
 }

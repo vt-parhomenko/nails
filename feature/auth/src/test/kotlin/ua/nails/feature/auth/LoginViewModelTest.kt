@@ -16,6 +16,7 @@ import ua.nails.core.model.Session
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.Problem
+import ua.nails.core.testing.MainDispatcherRule
 
 class LoginViewModelTest {
     @get:Rule
@@ -134,6 +135,8 @@ class LoginViewModelTest {
             calls += phone to code
             return next.await()
         }
+
+        override suspend fun refreshProfile(): ApiResult<Unit> = ApiResult.Success(Unit)
 
         override suspend fun logout() = Unit
     }

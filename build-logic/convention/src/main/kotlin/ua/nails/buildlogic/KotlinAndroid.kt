@@ -46,9 +46,13 @@ internal fun Lint.configureNailsLint() {
 }
 
 internal fun Project.configureUnitTests() {
+    // Feature modules created ahead of their screens (architecture 10.2) have no tests yet; Gradle 9 would fail
+    // their test task because generated (Hilt) test classes look like test sources. Modules with tests keep the check.
+    val hasTests = file("src/test").exists()
     tasks.withType<Test>().configureEach {
         // Keep the test JVM small: the dev machine has 8 GB RAM shared with Docker.
         maxParallelForks = 1
         maxHeapSize = "1g"
+        failOnNoDiscoveredTests.set(hasTests)
     }
 }

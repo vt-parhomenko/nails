@@ -9,12 +9,23 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import ua.nails.core.data.AccountDataCleaner
 import ua.nails.core.data.AppointmentsRepository
 import ua.nails.core.data.ApplicationScope
+import ua.nails.core.data.CacheAccountDataCleaner
 import ua.nails.core.data.DefaultSessionRepository
 import ua.nails.core.data.OnlineAppointmentsRepository
 import ua.nails.core.data.SessionRepository
 import ua.nails.core.data.SessionTokenProvider
+import ua.nails.core.data.calendar.CalendarRepository
+import ua.nails.core.data.calendar.OfflineFirstCalendarRepository
+import ua.nails.core.data.connectivity.AndroidNetworkAvailability
+import ua.nails.core.data.connectivity.ConnectivityMonitor
+import ua.nails.core.data.connectivity.DefaultConnectivityMonitor
+import ua.nails.core.data.connectivity.NetworkAvailability
+import ua.nails.core.data.refresh.DataLayerStartup
+import ua.nails.core.data.refresh.DefaultRefreshCoordinator
+import ua.nails.core.data.refresh.RefreshCoordinator
 import ua.nails.core.network.AuthTokenProvider
 
 @Module
@@ -27,7 +38,25 @@ internal interface DataBindings {
     fun appointmentsRepository(impl: OnlineAppointmentsRepository): AppointmentsRepository
 
     @Binds
+    fun calendarRepository(impl: OfflineFirstCalendarRepository): CalendarRepository
+
+    @Binds
     fun authTokenProvider(impl: SessionTokenProvider): AuthTokenProvider
+
+    @Binds
+    fun accountDataCleaner(impl: CacheAccountDataCleaner): AccountDataCleaner
+
+    @Binds
+    fun networkAvailability(impl: AndroidNetworkAvailability): NetworkAvailability
+
+    @Binds
+    fun connectivityMonitor(impl: DefaultConnectivityMonitor): ConnectivityMonitor
+
+    @Binds
+    fun refreshCoordinator(impl: DefaultRefreshCoordinator): RefreshCoordinator
+
+    @Binds
+    fun dataLayerStartup(impl: DefaultRefreshCoordinator): DataLayerStartup
 }
 
 @Module

@@ -19,11 +19,14 @@ internal fun createOkHttpClient(
     config: NetworkConfig,
     tokens: AuthTokenProvider,
     extraInterceptors: List<Interceptor> = debugInterceptors(),
+    serverStatus: DefaultServerStatus = DefaultServerStatus(),
+    json: Json = NetworkJson,
 ): OkHttpClient = OkHttpClient.Builder()
     .connectTimeout(15, TimeUnit.SECONDS)
     .readTimeout(30, TimeUnit.SECONDS)
     .writeTimeout(30, TimeUnit.SECONDS)
     .callTimeout(60, TimeUnit.SECONDS)
+    .addInterceptor(ServerStatusInterceptor(serverStatus, json))
     .addInterceptor(AppHeadersInterceptor(config))
     .addInterceptor(AuthInterceptor(tokens))
     .apply { extraInterceptors.forEach(::addInterceptor) }

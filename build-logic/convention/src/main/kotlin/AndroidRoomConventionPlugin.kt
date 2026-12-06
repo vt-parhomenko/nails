@@ -8,8 +8,8 @@ import ua.nails.buildlogic.libs
 import ua.nails.buildlogic.pluginId
 
 /**
- * Room 3 with KSP and exported schemas in `schemas/`. Verified in spike 1.1.S3; the first module that
- * uses it is `:core:database` (plan task 1.4.1).
+ * Room 3 with KSP and exported schemas in `schemas/` (committed). Verified in spike 1.1.S3; used by
+ * `:core:database` (plan task 1.4.1).
  */
 class AndroidRoomConventionPlugin : Plugin<Project> {
     override fun apply(target: Project) = with(target) {

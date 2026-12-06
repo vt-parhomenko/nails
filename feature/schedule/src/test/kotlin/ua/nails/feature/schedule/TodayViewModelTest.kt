@@ -1,26 +1,33 @@
 package ua.nails.feature.schedule
 
+import app.cash.turbine.test
 import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
-import ua.nails.core.data.AppointmentsRepository
-import ua.nails.core.data.SessionRepository
-import ua.nails.core.model.Appointment
-import ua.nails.core.model.AppointmentStatus
+import ua.nails.core.data.refresh.RefreshReason
+import ua.nails.core.data.refresh.RefreshScope
+import ua.nails.core.data.refresh.RefreshSignal
+import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.Session
+import ua.nails.core.model.TenantMode
+import ua.nails.core.model.TenantUi
 import ua.nails.core.network.ApiError
-import ua.nails.core.network.ApiResult
+import ua.nails.core.testing.FakeCalendarRepository
+import ua.nails.core.testing.FakeRefreshCoordinator
+import ua.nails.core.testing.FakeSessionRepository
+import ua.nails.core.testing.MainDispatcherRule
+import ua.nails.core.testing.TestCalendar
+import ua.nails.core.ui.error.UserError
 
 class TodayViewModelTest {
     @get:Rule
@@ -31,124 +38,152 @@ class TodayViewModelTest {
     // 2026-12-06 23:30 in Kyiv is still the 6th there but already 21:30 UTC: "today" must follow the tenant zone.
     private val clock = Clock.fixed(Instant.parse("2026-12-06T21:30:00Z"), ZoneOffset.UTC)
     private val today = LocalDate.of(2026, 12, 6)
-    private val sessions = FakeSessions(Session("Олена", "Студія", kyiv))
-    private val appointments = FakeAppointments()
+    private val tomorrow = today.plusDays(1)
+    private val sessions = FakeSessionRepository(Session("Олена", "Студія", kyiv))
+    private val calendar = FakeCalendarRepository()
+    private val refreshes = FakeRefreshCoordinator()
 
-    private fun viewModel() = TodayViewModel(sessions, appointments, clock)
+    private fun viewModel() = TodayViewModel(sessions, calendar, refreshes, clock)
+
+    private fun TodayViewModel.appointmentIds(date: LocalDate): List<String> =
+        (state.value.day(date).content as DayContent.Loaded).appointments.map { it.id }
 
     @Test
-    fun anchorAndTodayFollowTenantTimeZone() {
+    fun anchorTodayAndTenantUiFollowTheSession() {
         val vm = viewModel()
         assertEquals(today, vm.state.value.anchor)
         assertEquals(today, vm.state.value.today)
         assertEquals(kyiv, vm.state.value.zone)
 
-        sessions.state.value = Session("Олена", "Студія", ZoneId.of("Asia/Tokyo"))
+        val studio = TenantUi(TenantMode.Studio, MembershipRole.Owner)
+        sessions.state.value = Session("Олена", "Студія", ZoneId.of("Asia/Tokyo"), tenantUi = studio)
         assertEquals("anchor stays fixed", today, vm.state.value.anchor)
         assertEquals(LocalDate.of(2026, 12, 7), vm.state.value.today)
+        assertEquals(studio, vm.state.value.tenantUi)
     }
 
     @Test
-    fun shownDayIsLoadedOnce() {
-        appointments.results[today] = ApiResult.Success(listOf(appointment("a1")))
+    fun cachedDayIsShownAtOnceAndReloadedOnceWhenShown() {
+        calendar.seed(TestCalendar.day(today, TestCalendar.appointment("old", today, 10)), at = Instant.parse("2026-12-06T08:00:00Z"))
+        calendar.server = mapOf(today to TestCalendar.day(today, TestCalendar.appointment("new", today, 11)))
+        val pending = CompletableDeferred<Unit>()
+        calendar.pending = pending
         val vm = viewModel()
 
         vm.onDayShown(today)
-        vm.onDayShown(today)
+        assertEquals("the cache is on screen while loading", listOf("old"), vm.appointmentIds(today))
+        assertFalse("background reload shows no indicator", vm.state.value.day(today).isRefreshing)
 
-        assertEquals(listOf(today), appointments.calls)
-        assertEquals(DayContent.Loaded(listOf(appointment("a1"))), vm.state.value.day(today).content)
+        pending.complete(Unit)
+        assertEquals(listOf("new"), vm.appointmentIds(today))
+        vm.onDayShown(today)
+        assertEquals(listOf(today..today), calendar.refreshCalls)
     }
 
     @Test
-    fun refreshKeepsListWhileLoadingAndReplacesIt() {
-        appointments.results[today] = ApiResult.Success(listOf(appointment("a1")))
+    fun pullToRefreshShowsTheIndicatorOverCachedContent() {
+        calendar.server = mapOf(today to TestCalendar.day(today, TestCalendar.appointment("a1", today, 10)))
         val vm = viewModel()
         vm.onDayShown(today)
 
-        val pending = CompletableDeferred<ApiResult<List<Appointment>>>()
-        appointments.pending = pending
+        val pending = CompletableDeferred<Unit>()
+        calendar.pending = pending
         vm.refresh(today)
-        val refreshing = vm.state.value.day(today)
-        assertTrue(refreshing.isRefreshing)
-        assertEquals(DayContent.Loaded(listOf(appointment("a1"))), refreshing.content)
-        vm.refresh(today) // ignored while refreshing
+        assertTrue(vm.state.value.day(today).isRefreshing)
+        vm.refresh(today) // ignored while loading
+        pending.complete(Unit)
 
-        pending.complete(ApiResult.Success(listOf(appointment("a1"), appointment("a2"))))
-        val done = vm.state.value.day(today)
-        assertEquals(false, done.isRefreshing)
-        assertEquals(2, (done.content as DayContent.Loaded).appointments.size)
-        assertEquals(2, appointments.calls.size)
+        assertFalse(vm.state.value.day(today).isRefreshing)
+        assertEquals(2, calendar.refreshCalls.size)
     }
 
     @Test
-    fun failedDayShowsErrorAndIsRetriedWhenShownAgain() {
-        appointments.results[today] = ApiResult.Failure(ApiError.Network(IOException("offline")))
+    fun withoutCacheAFailureIsShownAndRetriedWhenShownAgain() {
+        calendar.failure = ApiError.Network(IOException("offline"))
         val vm = viewModel()
 
         vm.onDayShown(today)
-        assertEquals(DayContent.Failed(DayError.Network), vm.state.value.day(today).content)
+        assertEquals(DayContent.Failed(UserError.Network), vm.state.value.day(today).content)
 
-        appointments.results[today] = ApiResult.Success(emptyList())
+        calendar.failure = null
+        calendar.server = mapOf(today to TestCalendar.day(today))
         vm.onDayShown(today)
         assertEquals(DayContent.Loaded(emptyList()), vm.state.value.day(today).content)
     }
 
     @Test
-    fun errorsAreClassified() {
+    fun offlineTheLastLoadedDayStaysWithItsTime() {
+        val loadedAt = Instant.parse("2026-12-06T12:32:00Z")
+        calendar.seed(TestCalendar.day(today, TestCalendar.appointment("a1", today, 10)), at = loadedAt)
+        calendar.failure = ApiError.Network(IOException("offline"))
         val vm = viewModel()
-        val tomorrow = today.plusDays(1)
-        appointments.results[today] = ApiResult.Failure(ApiError.UpdateRequired(null))
-        appointments.results[tomorrow] = ApiResult.Failure(ApiError.Http(500, null))
 
         vm.onDayShown(today)
-        vm.onDayShown(tomorrow)
 
-        assertEquals(DayContent.Failed(DayError.UpdateRequired), vm.state.value.day(today).content)
-        assertEquals(DayContent.Failed(DayError.Server), vm.state.value.day(tomorrow).content)
+        assertEquals(listOf("a1"), vm.appointmentIds(today))
+        assertEquals(loadedAt, vm.state.value.day(today).updatedAt)
     }
 
     @Test
-    fun logoutDelegatesToRepository() {
-        viewModel().logout()
-        assertEquals(1, sessions.logouts)
+    fun visibleScreenReloadsOnSignalsAndShowsChangesAndDeletions() {
+        calendar.server = mapOf(today to TestCalendar.day(today, TestCalendar.appointment("a1", today, 10), TestCalendar.appointment("a2", today, 12)))
+        val vm = viewModel()
+        vm.onVisible()
+        vm.onDayShown(today)
+        assertEquals(listOf("a1", "a2"), vm.appointmentIds(today))
+
+        // While offline a2 was cancelled and a3 booked; the network comes back.
+        calendar.server = mapOf(today to TestCalendar.day(today, TestCalendar.appointment("a1", today, 10), TestCalendar.appointment("a3", today, 15)))
+        refreshes.emit(RefreshSignal(RefreshReason.Reconnected))
+
+        assertEquals(listOf("a1", "a3"), vm.appointmentIds(today))
     }
 
-    private fun appointment(id: String) = Appointment(
-        id = id,
-        status = AppointmentStatus.Confirmed,
-        startsAt = OffsetDateTime.parse("2026-12-06T10:00:00+02:00"),
-        endsAt = OffsetDateTime.parse("2026-12-06T11:00:00+02:00"),
-        clientName = "Олена",
-        clientPhone = null,
-        services = listOf("Манікюр"),
-        totalPrice = null,
-        clientComment = null,
-        staffNote = null,
-    )
+    @Test
+    fun signalsForOtherDatesOrDataAreIgnored() {
+        calendar.server = mapOf(today to TestCalendar.day(today))
+        val vm = viewModel()
+        vm.onVisible()
+        vm.onDayShown(today)
 
-    private class FakeSessions(initial: Session) : SessionRepository {
-        val state = MutableStateFlow<Session?>(initial)
-        var logouts = 0
-        override val session = state
-        override suspend fun login(phone: String, code: String): ApiResult<Session> = error("not used")
-        override suspend fun logout() {
-            logouts++
-        }
+        refreshes.emit(RefreshSignal(RefreshReason.Realtime, RefreshScope.Calendar(tomorrow, tomorrow)))
+        refreshes.emit(RefreshSignal(RefreshReason.Realtime, RefreshScope.Conversations))
+        assertEquals(1, calendar.refreshCalls.size)
+
+        refreshes.emit(RefreshSignal(RefreshReason.Realtime, RefreshScope.Calendar(today, tomorrow)))
+        assertEquals(2, calendar.refreshCalls.size)
     }
 
-    private class FakeAppointments : AppointmentsRepository {
-        val results = mutableMapOf<LocalDate, ApiResult<List<Appointment>>>()
-        var pending: CompletableDeferred<ApiResult<List<Appointment>>>? = null
-        val calls = mutableListOf<LocalDate>()
+    @Test
+    fun hiddenScreenDoesNotReloadAndReloadsWhenVisibleAgain() {
+        calendar.server = mapOf(today to TestCalendar.day(today))
+        val vm = viewModel()
+        vm.onVisible()
+        vm.onDayShown(today)
+        vm.onHidden()
 
-        override suspend fun appointmentsForDay(date: LocalDate): ApiResult<List<Appointment>> {
-            calls += date
-            pending?.let {
-                pending = null
-                return it.await()
-            }
-            return results.getValue(date)
+        refreshes.emit(RefreshSignal(RefreshReason.Push))
+        assertEquals(1, calendar.refreshCalls.size)
+
+        vm.onVisible()
+        assertEquals("back on screen: the open day is re-read", 2, calendar.refreshCalls.size)
+        refreshes.emit(RefreshSignal(RefreshReason.Foreground))
+        assertEquals(3, calendar.refreshCalls.size)
+    }
+
+    @Test
+    fun failedReloadOverCachedDayIsReportedOnceExceptOffline() = runTest {
+        calendar.seed(TestCalendar.day(today))
+        val vm = viewModel()
+
+        vm.effects.test {
+            calendar.failure = ApiError.Http(500, null)
+            vm.onDayShown(today)
+            assertEquals(TodayEffect.ShowError(UserError.Server), awaitItem())
+
+            calendar.failure = ApiError.Network(IOException("offline"))
+            vm.refresh(today)
+            expectNoEvents()
         }
     }
 }

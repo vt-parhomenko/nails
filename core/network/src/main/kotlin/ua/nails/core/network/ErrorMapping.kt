@@ -14,7 +14,8 @@ import okhttp3.ResponseBody
 import retrofit2.HttpException
 
 internal object ErrorMapping {
-    const val CODE_APP_UPDATE_REQUIRED = "app_update_required"
+    /** RFC 9457 members and our `code`/`errors`; everything else is an extension of the problem. */
+    private val STANDARD_MEMBERS = setOf("type", "title", "status", "detail", "instance", "code", "errors")
 
     fun fromThrowable(json: Json, t: Throwable): ApiError = when (t) {
         is CancellationException -> throw t
@@ -33,7 +34,7 @@ internal object ErrorMapping {
         val problem = body?.use { parseProblem(json, it.string()) }
         return when {
             status == 401 -> ApiError.Unauthorized(problem)
-            status == 426 || problem?.code == CODE_APP_UPDATE_REQUIRED -> ApiError.UpdateRequired(problem)
+            status == 426 || problem?.code == ProblemCode.APP_UPDATE_REQUIRED -> ApiError.UpdateRequired(problem)
             status == 429 -> ApiError.RateLimited(headers["Retry-After"]?.trim()?.toLongOrNull(), problem)
             else -> ApiError.Http(status, problem)
         }
@@ -61,6 +62,7 @@ internal object ErrorMapping {
             title = str("title"),
             detail = str("detail"),
             fieldErrors = fieldErrors,
+            extensions = JsonObject(obj.filterKeys { it !in STANDARD_MEMBERS }),
         )
         return problem.takeIf { it.status != null || it.code != null || it.title != null || it.fieldErrors.isNotEmpty() }
     }

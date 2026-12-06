@@ -24,6 +24,7 @@ import ua.nails.core.model.TenantMode
 class MasterNetworkDataSourceTest {
     private lateinit var server: MockWebServer
     private val tokens = FakeTokens()
+    private val status = DefaultServerStatus()
     private lateinit var source: MasterNetworkDataSource
 
     @Before
@@ -38,8 +39,93 @@ class MasterNetworkDataSourceTest {
 
     private fun sourceFor(baseUrl: String): MasterNetworkDataSource {
         val config = NetworkConfig(baseUrl = baseUrl, appVersionCode = 42)
-        val client = createOkHttpClient(config, tokens, extraInterceptors = emptyList())
+        val client = createOkHttpClient(config, tokens, extraInterceptors = emptyList(), serverStatus = status)
         return RetrofitMasterNetworkDataSource(createMasterApi(config, client), NetworkJson)
+    }
+
+    @Test
+    fun calendarOfAStudioOwnerKeepsEveryMasterAndToleratesNewFields() = runTest {
+        tokens.token = "1|abc"
+        server.enqueue(
+            json(
+                200,
+                """
+                {"data":{"from":"2026-12-07","to":"2026-12-07","timezone":"Europe/Kyiv","calendar_version":12,
+                  "free_windows":[],
+                  "days":[{"date":"2026-12-07","staff":[
+                    {"staff_id":"s1","work_intervals":[],"breaks":[],"appointments":[
+                      {"id":"a1","status":"pending","starts_at":"2026-12-07T12:00:00+02:00","ends_at":"2026-12-07T13:00:00+02:00",
+                       "buffer_before_min":5,"buffer_after_min":10,"client_name":" ","service_names":["Педикюр"," "],"price":1}]},
+                    {"staff_id":"s2","work_intervals":[{"start":"2026-12-07T09:00:00+02:00","end":"2026-12-07T18:00:00+02:00"}],
+                     "breaks":[],"appointments":[
+                      {"id":"a2","status":"no_show","starts_at":"2026-12-07T09:00:00+02:00","ends_at":"2026-12-07T10:00:00+02:00",
+                       "buffer_before_min":0,"buffer_after_min":0,"client_name":"Олена","service_names":["Манікюр"]}]}
+                  ]}]}}
+                """.trimIndent(),
+            ),
+        )
+        val day = LocalDate.of(2026, 12, 7)
+
+        val calendar = (source.calendar(day, day) as ApiResult.Success).value
+
+        assertEquals(12L, calendar.calendarVersion)
+        val only = calendar.days.single()
+        assertEquals(listOf("s1", "s2"), only.staff.map { it.staffId })
+        assertEquals("all masters, by start", listOf("a2", "a1"), only.appointments.map { it.id })
+        val pending = only.appointments[1]
+        assertEquals("s1", pending.staffId)
+        assertEquals(AppointmentStatus.Pending, pending.status)
+        assertNull("blank client name is no name", pending.clientName)
+        assertEquals(listOf("Педикюр"), pending.serviceNames)
+        assertEquals(5, pending.bufferBeforeMin)
+        assertEquals(AppointmentStatus.NoShow, only.appointments[0].status)
+    }
+
+    @Test(expected = IllegalArgumentException::class)
+    fun calendarRefusesRangesTheServerRejects() = runTest {
+        source.calendar(LocalDate.of(2026, 12, 1), LocalDate.of(2027, 1, 12))
+    }
+
+    @Test
+    fun serverStatusFollowsAnswersAndFailures() = runTest {
+        server.enqueue(MockResponse(code = 502, headers = headersOf("Content-Type", "text/html"), body = "<html>Bad gateway</html>"))
+        server.enqueue(problem(500, """{"status":500,"code":"server_error"}"""))
+
+        source.me()
+        assertEquals("Cloudflare could not reach the origin", false, status.reachable.value)
+        source.me()
+        assertEquals("any answer of the server itself", true, status.reachable.value)
+
+        val url = server.url("/").toString()
+        server.close()
+        sourceFor(url).me()
+        assertEquals(false, status.reachable.value)
+        status.assumeReachable()
+        assertEquals(true, status.reachable.value)
+        assertNull(status.updateRequired.value)
+    }
+
+    @Test
+    fun cancelledCallDoesNotMarkTheServerUnreachable() = runTest {
+        server.enqueue(MockResponse(code = 200, headers = headersOf("Content-Type", "application/json"), body = "{}"))
+        val call = createOkHttpClient(
+            NetworkConfig(server.url("/").toString(), 1),
+            tokens,
+            extraInterceptors = emptyList(),
+            serverStatus = status,
+        ).newCall(okhttp3.Request.Builder().url(server.url("/api/v1/me")).build())
+        call.cancel()
+
+        assertTrue(runCatching { call.execute() }.isFailure)
+        assertEquals(true, status.reachable.value)
+    }
+
+    @Test
+    fun updateRequiredWithoutMinimumIsStillRecorded() = runTest {
+        server.enqueue(problem(426, """{"status":426,"code":"app_update_required"}"""))
+
+        assertTrue((source.me() as ApiResult.Failure).error is ApiError.UpdateRequired)
+        assertEquals(UpdateRequired(minAppVersion = null), status.updateRequired.value)
     }
 
     private fun json(code: Int, body: String, vararg headers: String) = MockResponse(

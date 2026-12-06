@@ -2,9 +2,11 @@ package ua.nails.core.network
 
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 import javax.inject.Inject
 import kotlinx.serialization.json.Json
 import ua.nails.core.model.Appointment
+import ua.nails.core.model.Calendar
 import ua.nails.core.model.Me
 import ua.nails.core.network.model.TokenRequestDto
 import ua.nails.core.network.model.toModel
@@ -19,6 +21,14 @@ interface MasterNetworkDataSource {
 
     /** All appointments of the inclusive date range, following cursor pages. */
     suspend fun appointments(from: LocalDate, to: LocalDate): ApiResult<List<Appointment>>
+
+    /** Calendar of the inclusive date range, at most [MAX_CALENDAR_DAYS] days (architecture 7.12). */
+    suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar>
+
+    companion object {
+        /** Server limit of GET /calendar. */
+        const val MAX_CALENDAR_DAYS = 42
+    }
 }
 
 data class IssuedToken(val token: String, val expiresAt: OffsetDateTime?)
@@ -58,6 +68,14 @@ internal class RetrofitMasterNetworkDataSource @Inject constructor(
             check(cursor == null) { "More than $MAX_PAGES pages of appointments for $from..$to" }
             result.sortedBy { it.startsAt }
         }
+
+    override suspend fun calendar(from: LocalDate, to: LocalDate): ApiResult<Calendar> {
+        require(!to.isBefore(from)) { "Empty range $from..$to" }
+        require(ChronoUnit.DAYS.between(from, to) < MasterNetworkDataSource.MAX_CALENDAR_DAYS) {
+            "GET /calendar allows at most ${MasterNetworkDataSource.MAX_CALENDAR_DAYS} days: $from..$to"
+        }
+        return apiCall(json) { api.calendar(from.toString(), to.toString()).toModel() }
+    }
 
     private companion object {
         const val MAX_PAGES = 20

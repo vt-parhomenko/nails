@@ -17,6 +17,8 @@ android {
         versionCode = prop("nails.versionCode").toInt()
         versionName = prop("nails.versionName")
         resValue("string", "app_name", prop("nails.appName"))
+        // Google Play page for "Оновіть застосунок" (426): the release id, without the debug suffix.
+        buildConfigField("String", "STORE_PACKAGE", quoted(prop("nails.applicationId")))
     }
 
     buildTypes {
@@ -44,9 +46,19 @@ dependencies {
     implementation(project(":core:network"))
     implementation(project(":core:data"))
     implementation(project(":core:datastore"))
+    implementation(project(":core:database"))
     implementation(project(":core:designsystem"))
+    implementation(project(":core:ui"))
+    // Every feature module of architecture 10.2; the empty ones get screens in their plan tasks.
     implementation(project(":feature:auth"))
     implementation(project(":feature:schedule"))
+    implementation(project(":feature:clients"))
+    implementation(project(":feature:services"))
+    implementation(project(":feature:rules"))
+    implementation(project(":feature:inbox"))
+    implementation(project(":feature:agent"))
+    implementation(project(":feature:stats"))
+    implementation(project(":feature:settings"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -58,8 +70,8 @@ dependencies {
     implementation(libs.androidx.hilt.lifecycle.viewmodel.compose)
     implementation(libs.kotlinx.serialization.json)
 
-    // App launch smoke test on Robolectric with the real Hilt graph.
-    testImplementation(libs.junit)
+    // App wiring tests on Robolectric with the real Hilt graph (network pointed at a closed local port).
+    testImplementation(project(":core:testing"))
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     testImplementation(libs.hilt.android.testing)

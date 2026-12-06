@@ -13,6 +13,7 @@ import ua.nails.core.data.SessionRepository
 import ua.nails.core.model.UaPhone
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
+import ua.nails.core.network.ProblemCode
 
 data class LoginUiState(
     /** Up to 9 national digits typed after the fixed "+380" prefix. */
@@ -80,7 +81,7 @@ class LoginViewModel @Inject constructor(
             error = when (error) {
                 is ApiError.Unauthorized -> LoginError.InvalidCredentials
                 is ApiError.Http -> when {
-                    error.problem?.code == NO_ACTIVE_MEMBERSHIP -> LoginError.NoActiveMembership
+                    error.problem?.code == ProblemCode.NO_ACTIVE_MEMBERSHIP -> LoginError.NoActiveMembership
                     error.status in INVALID_CREDENTIALS_STATUSES -> LoginError.InvalidCredentials
                     else -> LoginError.Server
                 }
@@ -101,8 +102,5 @@ class LoginViewModel @Inject constructor(
          * anything else (403 without a known code, 404, 5xx…) is a server problem.
          */
         private val INVALID_CREDENTIALS_STATUSES = setOf(400, 422)
-
-        /** 403 `code` of a correct code without an active membership (architecture 7.12). */
-        private const val NO_ACTIVE_MEMBERSHIP = "no_active_membership"
     }
 }

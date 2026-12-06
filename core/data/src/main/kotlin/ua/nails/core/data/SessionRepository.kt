@@ -2,6 +2,7 @@ package ua.nails.core.data
 
 import java.io.IOException
 import java.security.GeneralSecurityException
+import java.security.MessageDigest
 import java.security.ProviderException
 import java.time.ZoneId
 import javax.inject.Inject
@@ -10,14 +11,20 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import ua.nails.core.datastore.SessionStore
 import ua.nails.core.datastore.StoredSession
+import ua.nails.core.datastore.StoredStaff
+import ua.nails.core.model.Me
+import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.Session
+import ua.nails.core.model.StaffMember
+import ua.nails.core.model.TenantMode
+import ua.nails.core.model.TenantUi
 import ua.nails.core.model.UaPhone
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.MasterNetworkDataSource
 
 interface SessionRepository {
-    /** Null while signed out. Emits after every login, logout and 401. */
+    /** Null while signed out. Emits after every login, logout, 401 and profile refresh. */
     val session: Flow<Session?>
 
     /**
@@ -26,7 +33,13 @@ interface SessionRepository {
      */
     suspend fun login(phone: String, code: String): ApiResult<Session>
 
-    /** Revokes the token on the server (best effort) and always forgets it locally. */
+    /**
+     * Re-reads GET /me and updates the stored profile: the owner may switch to studio, masters may be added
+     * (architecture 10.8). Does nothing while signed out.
+     */
+    suspend fun refreshProfile(): ApiResult<Unit>
+
+    /** Revokes the token on the server (best effort), always forgets it and the account's cache locally. */
     suspend fun logout()
 }
 
@@ -35,6 +48,7 @@ internal class DefaultSessionRepository @Inject constructor(
     private val network: MasterNetworkDataSource,
     private val store: SessionStore,
     private val deviceInfo: DeviceInfo,
+    private val accountData: AccountDataCleaner,
 ) : SessionRepository {
 
     override val session: Flow<Session?> = store.session.map { it?.toSession() }
@@ -57,31 +71,69 @@ internal class DefaultSessionRepository @Inject constructor(
             is ApiResult.Failure -> return result
             is ApiResult.Success -> result.value
         }
+        // Whatever was cached belongs to the previous account.
+        accountData.clear()
         val pending = StoredSession(token = issued.token, expiresAt = issued.expiresAt?.toString())
         // Save first: GET /me needs the token in the Authorization header.
         store.save(pending)
         val stored = when (val me = network.me()) {
-            is ApiResult.Success -> pending.copy(
-                userName = me.value.userName,
-                tenantName = me.value.tenantName,
-                timeZone = me.value.timeZone.id,
-            )
-            // The token is valid; profile details are optional for v0 and fall back to defaults.
+            is ApiResult.Success -> pending.withProfile(me.value)
+            // The token is valid; profile details are optional and fall back to defaults until the next refresh.
             is ApiResult.Failure -> if (me.error is ApiError.Unauthorized) return me else pending
         }
         store.save(stored)
         return ApiResult.Success(stored.toSession())
     }
 
+    override suspend fun refreshProfile(): ApiResult<Unit> {
+        val current = store.currentSession() ?: return ApiResult.Success(Unit)
+        return when (val me = network.me()) {
+            is ApiResult.Failure -> me
+            is ApiResult.Success -> {
+                store.updateIfToken(current.token) { it.withProfile(me.value) }
+                ApiResult.Success(Unit)
+            }
+        }
+    }
+
     override suspend fun logout() {
         val current = store.currentSession() ?: return
         network.logout()
+        accountData.clear()
         store.clearIfToken(current.token)
     }
 }
+
+internal fun StoredSession.withProfile(me: Me) = copy(
+    userName = me.userName,
+    tenantName = me.tenantName,
+    timeZone = me.timeZone.id,
+    userPhone = me.userPhone,
+    tenantMode = me.tenantMode.apiValue,
+    role = me.role.apiValue,
+    staffId = me.staffId,
+    staff = me.staff.map { StoredStaff(it.id, it.displayName) },
+)
 
 internal fun StoredSession.toSession() = Session(
     userName = userName,
     tenantName = tenantName,
     timeZone = timeZone?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: Session.DEFAULT_TIME_ZONE,
+    userPhone = userPhone,
+    tenantUi = TenantUi(
+        // Before the first GET /me answers: solo and no owner-only controls; the server checks permissions anyway.
+        mode = TenantMode.fromApi(tenantMode),
+        role = MembershipRole.fromApi(role),
+        ownStaffId = staffId,
+        staff = staff.map { StaffMember(it.id, it.displayName) },
+    ),
+    key = sessionKey(token),
 )
+
+/** Short SHA-256 of the token: stable for one sign-in, useless for authentication. */
+private fun sessionKey(token: String): String =
+    MessageDigest.getInstance("SHA-256").digest(token.encodeToByteArray())
+        .take(SESSION_KEY_BYTES)
+        .joinToString("") { "%02x".format(it) }
+
+private const val SESSION_KEY_BYTES = 8

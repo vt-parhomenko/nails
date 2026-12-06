@@ -1,6 +1,14 @@
 package ua.nails.core.network
 
-/** Every failure of a master API call, already classified for the UI. */
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
+
+/**
+ * Every failure of a master API call, already classified for the UI. Screens turn it into a message with
+ * `ApiError.toUserError()` from `:core:ui`; codes that need their own handling (`slot_taken`, `version_mismatch`…)
+ * are checked with [problemCode] against [ProblemCode].
+ */
 sealed class ApiError(message: String? = null, cause: Throwable? = null) : Exception(message, cause) {
     /** No connection, timeout, DNS, TLS: the request may not have reached the server. */
     class Network(cause: Throwable) : ApiError(cause.message, cause)
@@ -21,9 +29,20 @@ sealed class ApiError(message: String? = null, cause: Throwable? = null) : Excep
     class Unexpected(cause: Throwable) : ApiError(cause.message, cause)
 }
 
+/** Machine-readable `code` of the problem behind this error, if the server sent one. */
+val ApiError.problemCode: String?
+    get() = when (this) {
+        is ApiError.Http -> problem?.code
+        is ApiError.Unauthorized -> problem?.code
+        is ApiError.UpdateRequired -> problem?.code ?: ProblemCode.APP_UPDATE_REQUIRED
+        is ApiError.RateLimited -> problem?.code ?: ProblemCode.TOO_MANY_REQUESTS
+        is ApiError.Network, is ApiError.Unexpected -> null
+    }
+
 /**
  * RFC 9457 problem details with the machine-readable `code` (architecture 7.11).
- * [fieldErrors] are taken from the `errors` extension of 422 responses.
+ * [fieldErrors] are taken from the `errors` extension of 422 responses; every other non-standard member
+ * (`alternatives`, `contacts`, `min_app_version`…) stays in [extensions] for the code that needs it.
  */
 data class Problem(
     val status: Int?,
@@ -31,7 +50,38 @@ data class Problem(
     val title: String?,
     val detail: String?,
     val fieldErrors: Map<String, List<String>> = emptyMap(),
-)
+    val extensions: JsonObject = JsonObject(emptyMap()),
+) {
+    /** Integer extension member, e.g. `min_app_version` of 426. */
+    fun intExtension(name: String): Int? = (extensions[name] as? JsonPrimitive)?.intOrNull
+}
+
+/**
+ * Codes of the server catalog (architecture 7.11) that the app reacts to. The client tells errors apart only by
+ * HTTP status and `code`, never by `title`.
+ */
+object ProblemCode {
+    const val VALIDATION_FAILED = "validation_failed"
+    const val UNAUTHENTICATED = "unauthenticated"
+    const val FORBIDDEN = "forbidden"
+    const val NOT_FOUND = "not_found"
+    const val TOO_MANY_REQUESTS = "too_many_requests"
+    const val SERVER_ERROR = "server_error"
+    const val SERVICE_UNAVAILABLE = "service_unavailable"
+    const val LOGIN_CODE_INVALID = "login_code_invalid"
+    const val NO_ACTIVE_MEMBERSHIP = "no_active_membership"
+    const val SLOT_TAKEN = "slot_taken"
+    const val CONTACT_MASTER = "contact_master"
+    const val OUTSIDE_HOURS_CONFIRMATION_REQUIRED = "outside_hours_confirmation_required"
+    const val IDEMPOTENCY_KEY_REUSE = "idempotency_key_reuse"
+
+    /** 412: `If-Match` did not match. Re-read the resource and let the user decide again. */
+    const val VERSION_MISMATCH = "version_mismatch"
+
+    /** 428: PATCH without a usable `If-Match`. A bug of the client, never shown as the user's fault. */
+    const val PRECONDITION_REQUIRED = "precondition_required"
+    const val APP_UPDATE_REQUIRED = "app_update_required"
+}
 
 sealed interface ApiResult<out T> {
     data class Success<T>(val value: T) : ApiResult<T>

@@ -8,6 +8,7 @@ import dagger.hilt.components.SingletonComponent
 import java.time.Clock
 import javax.inject.Singleton
 import ua.nails.app.BuildConfig
+import ua.nails.core.data.AppInfo
 import ua.nails.core.data.DeviceInfo
 import ua.nails.core.network.NetworkConfig
 
@@ -29,6 +30,9 @@ object AppModule {
         val name = if (model.startsWith(manufacturer, ignoreCase = true)) model else "$manufacturer $model"
         return DeviceInfo(name.trim().ifEmpty { "Android" })
     }
+
+    @Provides
+    fun appInfo(): AppInfo = AppInfo(versionName = BuildConfig.VERSION_NAME, versionCode = BuildConfig.VERSION_CODE)
 
     @Provides
     fun clock(): Clock = Clock.systemDefaultZone()

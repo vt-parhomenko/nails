@@ -21,6 +21,14 @@ object UaPhone {
         return COUNTRY_PREFIX + national
     }
 
+    /** "+380671234567" → "+380 67 123 45 67"; anything else is returned as is. */
+    fun display(e164: String): String {
+        if (!e164.startsWith(COUNTRY_PREFIX) || e164.length != COUNTRY_PREFIX.length + NATIONAL_DIGITS) return e164
+        val n = e164.substring(COUNTRY_PREFIX.length)
+        if (!n.all { it.isDigit() }) return e164
+        return "$COUNTRY_PREFIX ${n.substring(0, 2)} ${n.substring(2, 5)} ${n.substring(5, 7)} ${n.substring(7)}"
+    }
+
     /** Keeps only the 9 national digits the user is allowed to type after the fixed "+380" prefix. */
     fun nationalDigits(input: String): String {
         val digits = input.filter { it.isDigit() }

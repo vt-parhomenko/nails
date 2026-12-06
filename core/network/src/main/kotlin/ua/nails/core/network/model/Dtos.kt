@@ -25,6 +25,7 @@ internal data class MeDto(
     val user: UserDto,
     val tenant: TenantDto,
     val role: String? = null,
+    @SerialName("staff_id") val staffId: String? = null,
     val staff: List<StaffDto> = emptyList(),
 )
 
@@ -42,6 +43,7 @@ internal data class TenantDto(
     val slug: String? = null,
     val mode: String? = null,
     val timezone: String? = null,
+    val currency: String? = null,
 )
 
 @Serializable
@@ -90,4 +92,46 @@ internal data class AppointmentItemDto(
     val kind: String? = null,
     @SerialName("duration_min") val durationMin: Int? = null,
     @SerialName("price_amount") val priceAmount: Long? = null,
+)
+
+/** GET /calendar `data` (architecture 7.12): moments are ISO 8601 in the tenant time zone offset. */
+@Serializable
+internal data class CalendarDto(
+    val from: String,
+    val to: String,
+    val timezone: String? = null,
+    @SerialName("calendar_version") val calendarVersion: Long = 0,
+    val days: List<CalendarDayDto> = emptyList(),
+)
+
+@Serializable
+internal data class CalendarDayDto(
+    val date: String,
+    val staff: List<StaffDayDto> = emptyList(),
+)
+
+@Serializable
+internal data class StaffDayDto(
+    @SerialName("staff_id") val staffId: String,
+    @SerialName("work_intervals") val workIntervals: List<TimeSpanDto> = emptyList(),
+    val breaks: List<TimeSpanDto> = emptyList(),
+    val appointments: List<CalendarAppointmentDto> = emptyList(),
+)
+
+@Serializable
+internal data class TimeSpanDto(
+    val start: String,
+    val end: String,
+)
+
+@Serializable
+internal data class CalendarAppointmentDto(
+    val id: String,
+    val status: String? = null,
+    @SerialName("starts_at") val startsAt: String,
+    @SerialName("ends_at") val endsAt: String,
+    @SerialName("buffer_before_min") val bufferBeforeMin: Int = 0,
+    @SerialName("buffer_after_min") val bufferAfterMin: Int = 0,
+    @SerialName("client_name") val clientName: String? = null,
+    @SerialName("service_names") val serviceNames: List<String> = emptyList(),
 )

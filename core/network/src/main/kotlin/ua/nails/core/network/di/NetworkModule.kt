@@ -9,11 +9,13 @@ import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import ua.nails.core.network.AuthTokenProvider
+import ua.nails.core.network.DefaultServerStatus
 import ua.nails.core.network.MasterApi
 import ua.nails.core.network.MasterNetworkDataSource
 import ua.nails.core.network.NetworkConfig
 import ua.nails.core.network.NetworkJson
 import ua.nails.core.network.RetrofitMasterNetworkDataSource
+import ua.nails.core.network.ServerStatus
 import ua.nails.core.network.createMasterApi
 import ua.nails.core.network.createOkHttpClient
 
@@ -26,8 +28,8 @@ internal object NetworkModule {
 
     @Provides
     @Singleton
-    fun okHttpClient(config: NetworkConfig, tokens: AuthTokenProvider): OkHttpClient =
-        createOkHttpClient(config, tokens)
+    fun okHttpClient(config: NetworkConfig, tokens: AuthTokenProvider, status: DefaultServerStatus, json: Json): OkHttpClient =
+        createOkHttpClient(config, tokens, serverStatus = status, json = json)
 
     @Provides
     @Singleton
@@ -40,4 +42,7 @@ internal object NetworkModule {
 internal interface NetworkBindings {
     @Binds
     fun masterNetworkDataSource(impl: RetrofitMasterNetworkDataSource): MasterNetworkDataSource
+
+    @Binds
+    fun serverStatus(impl: DefaultServerStatus): ServerStatus
 }

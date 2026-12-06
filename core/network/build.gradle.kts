@@ -14,7 +14,8 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.retrofit)
     implementation(libs.retrofit.kotlinx.serialization)
-    implementation(libs.kotlinx.serialization.json)
+    // Public: Problem.extensions is a JsonObject (problem members like `alternatives` of slot_taken).
+    api(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.core)
     // Logging only in debug builds, with Authorization redacted (architecture 10.9).
     debugImplementation(libs.okhttp.logging)

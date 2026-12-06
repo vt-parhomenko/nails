@@ -1,20 +1,36 @@
 package ua.nails.app
 
-import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.test.core.app.ActivityScenario
 import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
+import javax.inject.Inject
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import ua.nails.app.navigation.TopLevelDestination
+import ua.nails.app.navigation.tabTag
+import ua.nails.core.datastore.SessionStore
+import ua.nails.core.datastore.StoredSession
+import ua.nails.feature.settings.TAG_SIGN_OUT
+import ua.nails.feature.settings.TAG_SIGN_OUT_CONFIRM
 
 /**
- * Smoke test of the real app wiring (Hilt graph, MainActivity, Navigation 3, theme) on Robolectric SDK 36:
- * a fresh install opens on "Вхід". There is no emulator in CI; device checks are manual (plan 1.1.9).
+ * Smoke tests of the real app wiring (Hilt graph, MainActivity, gates, tabs with Navigation 3, session-scoped
+ * ViewModels, theme) on Robolectric SDK 36. There is no emulator in CI; device checks are manual (plan 1.1.9).
  */
 @HiltAndroidTest
 @Config(application = HiltTestApplication::class)
@@ -24,15 +40,69 @@ class AppLaunchTest {
     val hilt = HiltAndroidRule(this)
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = createEmptyComposeRule()
+
+    @Inject
+    lateinit var sessions: SessionStore
+
+    private var scenario: ActivityScenario<MainActivity>? = null
+
+    @Before
+    fun setUp() = hilt.inject()
+
+    @After
+    fun tearDown() {
+        scenario?.close()
+    }
+
+    private fun waitForText(text: String) = compose.waitUntil(timeoutMillis = 10_000) {
+        compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+    }
 
     @Test
     fun freshInstallOpensSignIn() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
         // The session is read from DataStore on an IO thread before the first screen is chosen.
-        compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Вхід").fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithText("Вхід").assertExists()
+        waitForText("Вхід")
         compose.onNodeWithText("Увійти").assertExists()
+        compose.onAllNodesWithTag(tabTag(TopLevelDestination.Today)).assertCountEquals(0)
+    }
+
+    @Test
+    fun signedInMasterGetsTabsAndSignsOutFromMore() {
+        runBlocking { sessions.save(StoredSession(token = "1|test", tenantName = "Майстер Альфа", timeZone = "Europe/Kyiv", role = "owner")) }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag(tabTag(TopLevelDestination.Today)).fetchSemanticsNodes().isNotEmpty()
+        }
+        // "Сьогодні" is both the tab and the day title; the server is unreachable, so the day shows an error.
+        compose.onNodeWithTag(tabTag(TopLevelDestination.More)).performClick()
+        waitForText("Майстер Альфа")
+        compose.onNodeWithTag(TAG_SIGN_OUT).performClick()
+        compose.onNodeWithText("Вийти з облікового запису?").assertExists()
+        compose.onNodeWithTag(TAG_SIGN_OUT_CONFIRM).performClick()
+
+        waitForText("Вхід")
+        compose.onAllNodesWithTag(tabTag(TopLevelDestination.Today)).assertCountEquals(0)
+    }
+
+    @Test
+    fun backFromAnotherTabReturnsToTheStartTab() {
+        runBlocking { sessions.save(StoredSession(token = "1|test", tenantName = "Майстер Альфа", timeZone = "Europe/Kyiv")) }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithTag(tabTag(TopLevelDestination.More)).fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.onNodeWithTag(tabTag(TopLevelDestination.More)).performClick()
+        waitForText("Майстер Альфа")
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
+
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Майстер Альфа").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag(tabTag(TopLevelDestination.Today)).assertIsSelected()
     }
 }

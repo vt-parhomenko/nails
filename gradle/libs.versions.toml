@@ -1,6 +1,6 @@
 # Exact versions only (architecture 2.4). Transitive versions are pinned by Gradle dependency locking
 # (gradle.lockfile in every project; refresh with `./gradlew resolveAndLockAll --write-locks`).
-# Libraries from architecture 2.4 that are not used yet (Room usage, WorkManager, Coil, ZXing, Firebase)
+# Libraries from architecture 2.4 that are not used yet (WorkManager, Coil, ZXing, Firebase)
 # are added together with the code that needs them.
 
 [versions]
@@ -37,6 +37,7 @@ room3-gradlePlugin = { module = "androidx.room3:room3-gradle-plugin", version.re
 androidx-core-ktx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 androidx-activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 androidx-lifecycle-runtime-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
+androidx-lifecycle-process = { module = "androidx.lifecycle:lifecycle-process", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-compose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
 androidx-lifecycle-viewmodel-navigation3 = { module = "androidx.lifecycle:lifecycle-viewmodel-navigation3", version.ref = "lifecycle" }
 androidx-navigation3-runtime = { module = "androidx.navigation3:navigation3-runtime", version.ref = "navigation3" }

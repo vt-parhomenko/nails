@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -75,11 +76,43 @@ class SessionStoreTest {
         assertFalse("token must not be stored in plain text", raw.contains("secret-token"))
         assertFalse("name must not be stored in plain text", raw.contains("Олена"))
 
-        store.clearIfToken("other-token")
+        assertFalse(store.clearIfToken("other-token"))
         assertEquals(session, store.currentSession())
-        store.clearIfToken(session.token)
+        assertTrue(store.clearIfToken(session.token))
         assertNull(store.currentSession())
         assertEquals(deviceId, store.deviceId())
+        scope.cancel()
+    }
+
+    @Test
+    fun profileUpdateAppliesOnlyToTheSameSignIn() = runTest(UnconfinedTestDispatcher()) {
+        val scope = CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+        val store = scope.store(newAead())
+        store.save(session)
+
+        assertFalse(store.updateIfToken("old-token") { it.copy(tenantMode = "studio") })
+        assertEquals(session, store.currentSession())
+        assertTrue(store.updateIfToken(session.token) { it.copy(tenantMode = "studio", staff = listOf(StoredStaff("s1", "Олена"))) })
+        assertEquals("studio", store.currentSession()?.tenantMode)
+        assertEquals(listOf(StoredStaff("s1", "Олена")), store.currentSession()?.staff)
+
+        store.clearIfToken(session.token)
+        assertFalse("a signed-out session is not brought back", store.updateIfToken(session.token) { it })
+        assertNull(store.currentSession())
+        scope.cancel()
+    }
+
+    @Test
+    fun sessionOfAnOlderVersionIsReadWithDefaults() = runTest(UnconfinedTestDispatcher()) {
+        val aead = newAead()
+        // What build 1.1.9 wrote: no profile fields yet.
+        val old = """{"device_id":"d1","session":{"token":"1|t","user_name":"Олена","time_zone":"Europe/Kyiv"}}"""
+        file.writeBytes(aead.encrypt(old.encodeToByteArray(), "nails.session.v1".encodeToByteArray()))
+        val scope = CoroutineScope(coroutineContext + kotlinx.coroutines.Job())
+
+        val restored = scope.store(aead).currentSession()
+
+        assertEquals(StoredSession(token = "1|t", userName = "Олена", timeZone = "Europe/Kyiv"), restored)
         scope.cancel()
     }
 

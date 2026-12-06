@@ -30,15 +30,18 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
-import java.time.OffsetDateTime
+import java.time.LocalDate
 import java.time.ZoneId
 import ua.nails.core.designsystem.component.StateMessage
 import ua.nails.core.designsystem.theme.NailsTheme
-import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentStatus
-import ua.nails.core.model.Money
+import ua.nails.core.model.CalendarAppointment
+import ua.nails.core.model.TenantUi
+import ua.nails.core.ui.error.text
+import ua.nails.core.ui.format.UkFormats
+import ua.nails.core.ui.tenant.LocalTenantUi
 
-/** One day of the pager: list of appointments with pull-to-refresh. */
+/** One day of the pager: appointments of the day with pull-to-refresh. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun DayPage(
@@ -58,7 +61,7 @@ internal fun DayPage(
             DayContent.Loading -> ScrollableCenter { CircularProgressIndicator() }
             is DayContent.Failed -> ScrollableCenter {
                 StateMessage(
-                    text = stringResource(content.error.messageRes()),
+                    text = content.error.text(),
                     actionLabel = stringResource(R.string.today_retry),
                     onAction = onRefresh,
                 )
@@ -68,12 +71,13 @@ internal fun DayPage(
                     ScrollableCenter { StateMessage(text = stringResource(R.string.today_empty)) }
                 } else {
                     val spacing = NailsTheme.spacing
+                    val tenantUi = LocalTenantUi.current
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(spacing.medium),
                         verticalArrangement = Arrangement.spacedBy(spacing.small),
                     ) {
-                        items(content.appointments, key = { it.id }) { AppointmentCard(it, zone) }
+                        items(content.appointments, key = { it.id }) { AppointmentCard(it, zone, tenantUi) }
                     }
                 }
         }
@@ -93,12 +97,21 @@ private fun ScrollableCenter(content: @Composable () -> Unit) {
     }
 }
 
-/** One appointment: standard Material 3 [ListItem] in an outlined card (architecture 1.5). */
+/**
+ * One appointment block of the calendar: standard Material 3 [ListItem] in an outlined card (architecture 1.5).
+ * The studio owner sees whose appointment it is (architecture 10.8); price and phone are in the details (1.4.2).
+ */
 @Composable
-internal fun AppointmentCard(appointment: Appointment, zone: ZoneId, modifier: Modifier = Modifier) {
-    val start = DateFormats.time(appointment.startsAt, zone)
-    val end = DateFormats.time(appointment.endsAt, zone)
+internal fun AppointmentCard(
+    appointment: CalendarAppointment,
+    zone: ZoneId,
+    tenantUi: TenantUi,
+    modifier: Modifier = Modifier,
+) {
+    val start = UkFormats.time(appointment.startsAt, zone)
+    val end = UkFormats.time(appointment.endsAt, zone)
     val timeDescription = stringResource(R.string.today_time_range_a11y, start, end)
+    val master = if (tenantUi.showsStudioControls) tenantUi.staffName(appointment.staffId) else null
     OutlinedCard(
         modifier = modifier
             .fillMaxWidth()
@@ -106,6 +119,7 @@ internal fun AppointmentCard(appointment: Appointment, zone: ZoneId, modifier: M
     ) {
         ListItem(
             colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+            overlineContent = master?.let { name -> { Text(name) } },
             leadingContent = {
                 Column(modifier = Modifier.clearAndSetSemantics { contentDescription = timeDescription }) {
                     Text(start, style = MaterialTheme.typography.titleMedium)
@@ -118,7 +132,7 @@ internal fun AppointmentCard(appointment: Appointment, zone: ZoneId, modifier: M
             },
             supportingContent = {
                 Column {
-                    if (appointment.services.isNotEmpty()) Text(appointment.services.joinToString(", "))
+                    if (appointment.serviceNames.isNotEmpty()) Text(appointment.serviceNames.joinToString(", "))
                     appointment.status.labelRes()?.let { label ->
                         Text(
                             text = stringResource(label),
@@ -127,9 +141,6 @@ internal fun AppointmentCard(appointment: Appointment, zone: ZoneId, modifier: M
                         )
                     }
                 }
-            },
-            trailingContent = appointment.totalPrice?.let { price ->
-                { Text(text = price.label(), style = MaterialTheme.typography.titleMedium) }
             },
         ) {
             Text(
@@ -140,14 +151,6 @@ internal fun AppointmentCard(appointment: Appointment, zone: ZoneId, modifier: M
         }
     }
 }
-
-@Composable
-private fun Money.label(): String =
-    if (currency == "UAH") {
-        stringResource(R.string.today_price_uah, DateFormats.amount(this))
-    } else {
-        stringResource(R.string.today_price_other, DateFormats.amount(this), currency)
-    }
 
 private fun AppointmentStatus.labelRes(): Int? = when (this) {
     AppointmentStatus.Pending -> R.string.today_status_pending
@@ -165,52 +168,36 @@ private fun AppointmentStatus.labelColor(): Color = when (this) {
     else -> MaterialTheme.colorScheme.onSurfaceVariant
 }
 
-internal fun DayError.messageRes(): Int = when (this) {
-    DayError.Network -> R.string.today_error_network
-    DayError.UpdateRequired -> R.string.today_error_update
-    DayError.Server -> R.string.today_error_server
-}
-
 private const val INACTIVE_ALPHA = 0.6f
 internal const val TAG_DAY = "today_day"
 
 @Preview(showBackground = true)
 @Composable
 private fun DayPagePreview() {
-    val start = OffsetDateTime.parse("2026-12-07T10:00:00+02:00")
+    val zone = ZoneId.of("Europe/Kyiv")
+    val date = LocalDate.of(2026, 12, 7)
+    fun block(id: String, hour: Int, client: String?, services: List<String>, status: AppointmentStatus) = CalendarAppointment(
+        id = id,
+        staffId = "s1",
+        status = status,
+        startsAt = date.atTime(hour, 0).atZone(zone).toOffsetDateTime(),
+        endsAt = date.atTime(hour + 1, 30).atZone(zone).toOffsetDateTime(),
+        bufferBeforeMin = 0,
+        bufferAfterMin = 15,
+        clientName = client,
+        serviceNames = services,
+    )
     NailsTheme {
         DayPage(
             day = DayUiState(
                 content = DayContent.Loaded(
                     listOf(
-                        Appointment(
-                            id = "1",
-                            status = AppointmentStatus.Confirmed,
-                            startsAt = start,
-                            endsAt = start.plusMinutes(90),
-                            clientName = "Олена",
-                            clientPhone = "+380671234567",
-                            services = listOf("Манікюр з покриттям", "Дизайн"),
-                            totalPrice = Money(65_000, "UAH"),
-                            clientComment = null,
-                            staffNote = null,
-                        ),
-                        Appointment(
-                            id = "2",
-                            status = AppointmentStatus.Pending,
-                            startsAt = start.plusHours(2),
-                            endsAt = start.plusHours(3),
-                            clientName = null,
-                            clientPhone = null,
-                            services = listOf("Педикюр"),
-                            totalPrice = null,
-                            clientComment = null,
-                            staffNote = null,
-                        ),
+                        block("1", 10, "Олена", listOf("Манікюр з покриттям", "Дизайн"), AppointmentStatus.Confirmed),
+                        block("2", 12, null, listOf("Педикюр"), AppointmentStatus.Pending),
                     ),
                 ),
             ),
-            zone = ZoneId.of("Europe/Kyiv"),
+            zone = zone,
             onRefresh = {},
         )
     }

@@ -4,20 +4,13 @@
     <string name="today_title_tomorrow">Завтра</string>
     <string name="today_title_yesterday">Вчора</string>
     <string name="today_go_today">Сьогодні</string>
-    <string name="today_menu">Меню</string>
-    <string name="today_logout">Вийти</string>
     <string name="today_empty">На цей день записів немає</string>
     <string name="today_retry">Повторити</string>
     <string name="today_time_range_a11y">з %1$s до %2$s</string>
-    <string name="today_price_uah">%1$s ₴</string>
-    <string name="today_price_other">%1$s %2$s</string>
     <string name="today_client_unknown">Клієнт без імені</string>
     <string name="today_status_pending">Очікує підтвердження</string>
     <string name="today_status_completed">Виконано</string>
     <string name="today_status_cancelled">Скасовано</string>
     <string name="today_status_declined">Відхилено</string>
     <string name="today_status_no_show">Неявка</string>
-    <string name="today_error_network">Немає зв’язку із сервером. Потягніть униз, щоб оновити.</string>
-    <string name="today_error_update">Ця версія застосунку застаріла. Оновіть її.</string>
-    <string name="today_error_server">Не вдалося завантажити записи. Спробуйте пізніше.</string>
 </resources>
