@@ -18,6 +18,13 @@ export function formatPrice(amount: number, currency: string, isFrom: boolean): 
     return isFrom ? fill(uk.format.priceFrom, { price }) : price;
 }
 
+/** Тривалість вибору з урахуванням «від» (у майстрів різна). */
+export function formatDurationFrom(minutes: number, isFrom: boolean): string {
+    const duration = formatDuration(minutes);
+
+    return isFrom ? fill(uk.format.durationFrom, { duration }) : duration;
+}
+
 /** Хвилини → «1 год 30 хв», «45 хв», «2 год». */
 export function formatDuration(minutes: number): string {
     const hours = Math.floor(minutes / 60);
@@ -54,6 +61,11 @@ export function formatDayAria(date: string): string {
 /** '2026-12' → «Грудень 2026». */
 export function formatMonthLabel(month: string): string {
     return `${uk.format.months[Number(month.slice(5, 7)) - 1] ?? ''} ${month.slice(0, 4)}`;
+}
+
+/** Вибір: «Манікюр + Френч + Зняття покриття». */
+export function formatSelectionName(serviceName: string, addonNames: readonly string[]): string {
+    return [serviceName, ...addonNames].join(' + ');
 }
 
 /** Вікно з моментів у зсуві тенанта → «12:00–13:30». */

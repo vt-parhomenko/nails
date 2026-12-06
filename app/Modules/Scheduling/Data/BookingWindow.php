@@ -12,5 +12,11 @@ final readonly class BookingWindow
     public function __construct(
         public int $minLeadMinutes,
         public int $horizonDays,
+        /**
+         * «Будь-який вільний майстер» у загальних правилах (allow_any_staff, арх. 6.4): сторінка запису студії пропонує
+         * його й робить типовим (задача 1.3.2). Періоди діють у самих вікнах (дати, де його вимкнено, вікон для
+         * «будь-якого» не мають).
+         */
+        public bool $allowAnyStaff = false,
     ) {}
 }

@@ -1,7 +1,8 @@
 import type { ComponentChildren } from 'preact';
-import { monthCells } from '../dates';
+import { monthCells, monthRange } from '../dates';
 import { formatDayAria, formatMonthLabel } from '../format';
 import { uk } from '../lang/uk';
+import { calendarLegend } from '../legend';
 import type { Remote } from '../remote';
 import { ChevronLeft, ChevronRight } from './Icons';
 
@@ -9,6 +10,8 @@ type Props = {
     month: string;
     months: readonly string[];
     today: string;
+    /** Останній день горизонту запису. */
+    lastDay: string;
     days: Remote<ReadonlySet<string>>;
     selected: string | null;
     onMonth: (month: string) => void;
@@ -16,8 +19,8 @@ type Props = {
     onRetry: () => void;
 };
 
-/** Місяць з днями, де є вільні вікна (дані з /availability/days): інші дні неактивні (арх. 11.4). */
-export function Calendar({ month, months, today, days, selected, onMonth, onPick, onRetry }: Props) {
+/** Місяць з днями, де є вільні вікна (дані з /availability/days): інші дні неактивні, легенда — з тих самих даних (арх. 11.4). */
+export function Calendar({ month, months, today, lastDay, days, selected, onMonth, onPick, onRetry }: Props) {
     const index = months.indexOf(month);
     const prev = months[index - 1];
     const next = months[index + 1];
@@ -70,7 +73,7 @@ export function Calendar({ month, months, today, days, selected, onMonth, onPick
                 })}
             </div>
 
-            <CalendarStatus days={days} onRetry={onRetry} />
+            <CalendarStatus month={month} range={monthRange(month, today, lastDay)} lastDay={lastDay} days={days} onRetry={onRetry} />
         </section>
     );
 }
@@ -103,18 +106,29 @@ function MonthButton({ label, target, onMonth, children }: { label: string; targ
     );
 }
 
-function CalendarStatus({ days, onRetry }: { days: Remote<ReadonlySet<string>>; onRetry: () => void }) {
+type StatusProps = {
+    month: string;
+    range: { from: string; to: string } | null;
+    lastDay: string;
+    days: Remote<ReadonlySet<string>>;
+    onRetry: () => void;
+};
+
+function CalendarStatus({ month, range, lastDay, days, onRetry }: StatusProps) {
     if (days.status === 'loading') {
         return <p class="text-xs text-muted">{uk.calendar.loading}</p>;
     }
 
     if (days.status === 'error') {
+        // reason — сервер відхилив вибір (наприклад, «Оберіть майстра»): повтор не допоможе.
         return (
             <p class="flex flex-wrap items-center gap-2 text-xs text-danger" role="alert">
-                {uk.calendar.loadFailed}
-                <button type="button" onClick={onRetry} class="font-bold text-accent underline">
-                    {uk.retry}
-                </button>
+                {days.reason ?? uk.calendar.loadFailed}
+                {days.reason === null && (
+                    <button type="button" onClick={onRetry} class="font-bold text-accent underline">
+                        {uk.retry}
+                    </button>
+                )}
             </p>
         );
     }
@@ -123,5 +137,11 @@ function CalendarStatus({ days, onRetry }: { days: Remote<ReadonlySet<string>>; 
         return <p class="text-xs text-muted">{uk.calendar.emptyMonth}</p>;
     }
 
-    return <p class="text-xs text-muted">{uk.calendar.legend}</p>;
+    if (days.status !== 'ready') {
+        return null;
+    }
+
+    const legend = calendarLegend({ month, range, available: days.data, lastDay });
+
+    return legend.length === 0 ? null : <p class="text-xs text-muted">{legend.join(' ')}</p>;
 }

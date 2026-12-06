@@ -36,6 +36,9 @@ export function TurnstileWidget({ siteKey, resetKey, onToken, onUnavailable }: P
                     action: TURNSTILE_ACTION,
                     appearance: 'interaction-only',
                     language: 'uk',
+                    // Токен живе 300 с: віджет сам бере новий, коли той протухає чи перевірка зависла (арх. 7.9).
+                    'refresh-expired': 'auto',
+                    'refresh-timeout': 'auto',
                     callback: (token: string) => handlersRef.current.onToken(token),
                     'expired-callback': () => handlersRef.current.onToken(null),
                     'timeout-callback': () => handlersRef.current.onToken(null),

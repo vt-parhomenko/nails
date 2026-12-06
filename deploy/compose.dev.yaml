@@ -7,7 +7,7 @@
 # (якщо збірки ще немає), створює .env з APP_KEY, проганяє міграції під nails_migrator (робоча БД nails
 # і тестова nails_test) і готує демо-кабінет: тенант demo з власником LOCAL_LOGIN_PHONE (+380501234567, вхід кодом
 # LOCAL_LOGIN_CODE 000000 — env/dev.env), послугами, графіком і записами на найближчі дні (demo:seed --appointments,
-# ідемпотентно). Після змін острівця збірку оновлює npm run build (або --profile frontend).
+# ідемпотентно), і демо-студію demo-studio для E2E студії (demo:seed --studio). Після змін острівця збірку оновлює npm run build (або --profile frontend).
 # Ролі БД створює docker/postgres/initdb/01-roles.sql; тестові БД — test/postgres-initdb/10-test-dbs.sql.
 # Застосунок: http://localhost:8080 (APP_PORT), PostgreSQL: 127.0.0.1:5432 (DB_FORWARD_PORT).
 # Додатково: --profile frontend (Vite dev server), --profile tunnel (quick-тунель cloudflared).
@@ -44,6 +44,7 @@ services:
         php artisan migrate --force --database=pgsql_migrator
         DB_DATABASE=nails_test php artisan migrate --force --database=pgsql_migrator
         php artisan demo:seed --owner-phone="$$LOCAL_LOGIN_PHONE" --appointments
+        php artisan demo:seed --studio --slug=demo-studio --name=Демо-студія --owner-phone="$$DEMO_STUDIO_PHONE"
     restart: "no"
     networks:
       - backend

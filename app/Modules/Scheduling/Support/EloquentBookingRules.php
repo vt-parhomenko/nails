@@ -22,6 +22,10 @@ final readonly class EloquentBookingRules implements BookingRules
         $rules = BookingRule::query()->defaults()->first();
 
         // У дефолтному рядку обидва поля обов'язкові (CHECK, арх. 4.12), тож (int) лише звужує тип.
-        return $rules === null ? null : new BookingWindow((int) $rules->min_lead_minutes, (int) $rules->horizon_days);
+        return $rules === null ? null : new BookingWindow(
+            minLeadMinutes: (int) $rules->min_lead_minutes,
+            horizonDays: (int) $rules->horizon_days,
+            allowAnyStaff: (bool) $rules->allow_any_staff,
+        );
     }
 }

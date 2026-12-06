@@ -95,6 +95,13 @@ it('applies the price and duration of the master to the addons', function () {
     addonBooking($this, '09:00', ['addon_ids' => [$this->design]])->assertCreated()->assertJsonPath('data.total_duration_min', 105);
 });
 
+it('reports a "from" price when one of the chosen addons is priced "from" (task 1.3.2)', function () {
+    Seed::db()->table('services')->where('id', $this->design)->update(['price_is_from' => true]);
+
+    addonSlots($this, ['addons' => [$this->removal]])->assertOk()->assertJsonPath('data.price_is_from', false);
+    addonSlots($this, ['addons' => [$this->design]])->assertOk()->assertJsonPath('data.price_is_from', true);
+});
+
 it('rejects addons that cannot be chosen for the service', function (string $case) {
     $addon = match ($case) {
         'unknown' => (string) Str::uuid(),

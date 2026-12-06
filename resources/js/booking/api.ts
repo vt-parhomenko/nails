@@ -19,6 +19,7 @@ const bookingSchema = z.object({
         ends_at: z.string(),
         staff: z.object({ id: z.string(), display_name: z.string() }),
         service: z.object({ id: z.string(), name: z.string() }),
+        addons: z.optional(z.array(z.object({ id: z.string(), name: z.string() }))),
         total_price_amount: z.int(),
         currency: z.string(),
         manage_url: z.string(),
@@ -45,7 +46,10 @@ export type Alternative = { start: string; end: string; staff_id: string };
 
 export type BookingRequest = {
     service_id: string;
-    staff_id: string;
+    /** Додаткові послуги в порядку послуги. */
+    addon_ids: string[];
+    /** null — «будь-який вільний майстер»: сервер призначить сам (арх. 6.4). */
+    staff_id: string | null;
     start: string;
     name: string;
     phone: string;
@@ -65,8 +69,21 @@ export type BookingOutcome =
     | { kind: 'network' }
     | { kind: 'failed' };
 
-/** Помилка завантаження днів чи вікон: острівець показує «Спробувати ще раз». */
-export class LoadError extends Error {}
+/**
+ * Помилка завантаження днів чи вікон. Без reason — збій мережі чи сервера: острівець пропонує «Спробувати ще раз».
+ * З reason — сервер відхилив вибір (422, наприклад «Оберіть майстра»): повтор не допоможе, показуємо текст сервера.
+ */
+export class LoadError extends Error {
+    constructor(
+        message: string,
+        readonly reason: string | null = null,
+    ) {
+        super(message);
+    }
+}
+
+/** Запит днів і вікон: вибір клієнта; staff null — «будь-який вільний». */
+export type AvailabilityQuery = { service: string; addons: readonly string[]; staff: string | null };
 
 /** UUID v4 для Idempotency-Key. crypto.randomUUID є лише в безпечному контексті (HTTPS), getRandomValues — скрізь. */
 export function newIdempotencyKey(): string {
@@ -109,33 +126,52 @@ async function load<T>(url: string, schema: z.ZodMiniType<T>, signal: AbortSigna
         throw new LoadError(String(error));
     }
 
-    const parsed = schema.safeParse(await readJson(response));
+    const json = await readJson(response);
+    const parsed = schema.safeParse(json);
 
     if (!response.ok || !parsed.success) {
-        throw new LoadError(`HTTP ${response.status}`);
+        throw new LoadError(`HTTP ${response.status}`, response.status === 422 ? selectionProblem(json) : null);
     }
 
     return parsed.data;
 }
 
-/** Дати періоду [from, to], де для послуги й майстра є хоча б одне вікно. */
-export async function fetchDays(
-    apiUrl: string,
-    query: { service: string; staff: string; from: string; to: string },
-    signal: AbortSignal,
-): Promise<string[]> {
-    const response = await load(`${apiUrl}/availability/days?${new URLSearchParams(query).toString()}`, daysSchema, signal);
+/** Текст 422 вибору (errors.service|addons|staff) з problem+json. */
+function selectionProblem(json: unknown): string | null {
+    const problem = problemSchema.safeParse(json);
+
+    if (!problem.success) {
+        return null;
+    }
+
+    const errors = problem.data.errors ?? {};
+
+    return errors.staff?.[0] ?? errors.addons?.[0] ?? errors.service?.[0] ?? null;
+}
+
+function availabilityParams(query: AvailabilityQuery, extra: Record<string, string>): string {
+    const params = new URLSearchParams({ service: query.service });
+    query.addons.forEach((id) => params.append('addons[]', id));
+
+    if (query.staff !== null) {
+        params.set('staff', query.staff);
+    }
+
+    Object.entries(extra).forEach(([key, value]) => params.set(key, value));
+
+    return params.toString();
+}
+
+/** Дати періоду [from, to], де для вибору є хоча б одне вікно. */
+export async function fetchDays(apiUrl: string, query: AvailabilityQuery & { from: string; to: string }, signal: AbortSignal): Promise<string[]> {
+    const response = await load(`${apiUrl}/availability/days?${availabilityParams(query, { from: query.from, to: query.to })}`, daysSchema, signal);
 
     return response.data.days;
 }
 
-/** Вікна дня: початок і кінець у зсуві часового поясу тенанта. */
-export async function fetchSlots(
-    apiUrl: string,
-    query: { service: string; staff: string; date: string },
-    signal: AbortSignal,
-): Promise<Slot[]> {
-    const response = await load(`${apiUrl}/availability/slots?${new URLSearchParams(query).toString()}`, slotsSchema, signal);
+/** Вікна дня: початок і кінець у зсуві часового поясу тенанта (для «будь-якого» — за тривалістю призначеного майстра). */
+export async function fetchSlots(apiUrl: string, query: AvailabilityQuery & { date: string }, signal: AbortSignal): Promise<Slot[]> {
+    const response = await load(`${apiUrl}/availability/slots?${availabilityParams(query, { date: query.date })}`, slotsSchema, signal);
 
     return response.data.slots;
 }

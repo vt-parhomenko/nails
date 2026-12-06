@@ -31,6 +31,9 @@ docker compose -f compose.yaml -f compose.dev.yaml up
   у `deploy/env/dev.env`). Код діє лише за `APP_ENV=local` (`Identity\Support\LocalLoginCode`), у production і
   staging його не ввімкнути. Коли всі демо-записи минуть, наступний `up` додасть нові на найближчі дні. На томі,
   де тенант `demo` уже створено з іншим номером, код не діє — `dc down -v` або `auth:login-code`.
+- **Демо-студія** `demo-studio` (`demo:seed --studio`, власниця `DEMO_STUDIO_PHONE` = +380501234568, вхід — `auth:login-code`):
+  дві майстрині з різними цінами, комбо зі знижкою, додаткові послуги, «будь-який вільний майстер» і клієнт +380670000099
+  у чорному списку — для E2E студії; сторінка запису — <http://localhost:8080/demo-studio/book>.
 - Застосунок: <http://localhost:8080>, liveness: <http://localhost:8080/up>,
   Horizon: <http://localhost:8080/horizon> (лише в `APP_ENV=local`).
 - PostgreSQL для IDE: `127.0.0.1:5432` (`DB_FORWARD_PORT` змінює порт хоста). Ролі такі самі, як на сервері (арх. 5.1):
@@ -76,6 +79,7 @@ docker compose run --rm ops names:seed                          # розмовн
 docker compose run --rm ops client:erase olena-nails <client_id>   # стерти ПД клієнта на його запит (арх. 15.2)
 docker compose run --rm ops demo:seed --owner-phone=+380671234567   # лише не в production: усе вище одним викликом + послуги
 docker compose run --rm ops demo:seed --owner-phone=+380671234567 --appointments   # + записи на найближчі робочі дні, якщо майбутніх немає
+docker compose run --rm ops demo:seed --studio --slug=demo-studio --name=Демо-студія --owner-phone=+380501234568   # демо-студія для E2E
 ```
 
 ## API майстра
@@ -241,9 +245,15 @@ curl -s -X POST -H 'Accept: application/json' -H "Authorization: Bearer $T" http
 
 ## Сторінка запису
 
-`/{slug}/book` (арх. 11.2–11.4, як реалізовано — 11.9): Blade (`resources/views/public/book.blade.php`) з bootstrap-JSON
+`/{slug}/book` (арх. 11.2–11.4, як реалізовано — 11.9, 11.10): Blade (`resources/views/public/book.blade.php`) з bootstrap-JSON
 і острівець Preact (`resources/js/booking`, Tailwind 4 з темою `resources/css/public.css`). Публічні маршрути — `routes/public.php`
-(група `public`: без сесії, cookies і CSRF). У dev — демо-тенант `demo`: <http://localhost:8080/demo/book>.
+(група `public`: без сесії, cookies і CSRF). У dev — демо-тенант `demo`: <http://localhost:8080/demo/book> і демо-студія
+<http://localhost:8080/demo-studio/book>.
+
+Острівець: додаткові послуги чипами, комбо діапазоном часу з бейджем знижки, вибір майстра студії з «Будь-який вільний»
+і цінами кожного майстра (`catalog.ts`), динамічна легенда календаря (`legend.ts`), «Додати в календар» — файл `.ics`
+(`ics.ts`). До середовища (кнопки, «Назад», файли, сторонні посилання) — лише через шар `Platform` (`platform/`:
+`WebPlatform`, заготовка `TelegramPlatform` для Mini App 2.4.2).
 
 ```sh
 dc run --rm --no-deps app npm run build     # зібрати фронтенд у public/build (або --profile frontend: Vite dev server з HMR)
@@ -260,12 +270,15 @@ Playwright (мобільний viewport, `tests/e2e/booking.spec.ts`) запус
 
 ```sh
 npx playwright install chromium                                  # один раз
-E2E_BASE_URL=http://localhost:8080 E2E_SLUG=demo npx playwright test
+E2E_BASE_URL=http://localhost:8080 E2E_SLUG=demo E2E_STUDIO_SLUG=demo-studio npx playwright test
 E2E_BASE_URL=https://<staging> npx playwright test               # staging (поки там тестові ключі Turnstile)
 ```
 
-Сценарій «запис проходить» справді створює запис у БД стенда (клієнт «Тест Плейрайт» з випадковим номером) і ходить
-у Cloudflare Turnstile з тестовим ключем; решта сценаріїв підміняє відповідь `POST /bookings` і нічого не пише.
+Сценарії зі справжніми даними (`booking.spec.ts`: запис і `.ics`, 409, коли вікно зайняли під час заповнення форми;
+`studio.spec.ts`: ціни майстрів, запис комбо з додатковою для «будь-якого», клієнт із чорного списку) справді створюють
+записи в БД стенда (клієнти з випадковими номерами) і ходять у Cloudflare Turnstile з тестовим ключем; решта сценаріїв
+підміняє відповідь `POST /bookings` і нічого не пише. Справжніх записів у прогоні кілька, тож dev і CI піднімають ліміт
+спроб запису з IP змінною `PUBLIC_BOOKINGS_PER_WINDOW=50` (на сервері її немає — 5 за 10 хв).
 
 ## CI локально
 

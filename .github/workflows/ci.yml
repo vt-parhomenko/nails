@@ -169,7 +169,7 @@ jobs:
         run: docker compose -f deploy/compose.ci.yaml down -v
 
   # Playwright по потоку запису в мобільному viewport (арх. 14.6, задача 1.1.7). Застосунок з образу ci на чистій БД
-  # з демо-тенантом, Chromium — з офіційного образу Playwright; обидва описано в deploy/compose.ci.yaml (profile e2e).
+  # з демо-тенантом і демо-студією, Chromium — з офіційного образу Playwright; обидва описано в deploy/compose.ci.yaml (profile e2e).
   # Turnstile — тестові ключі Cloudflare, тож джобу потрібен інтернет до challenges.cloudflare.com.
   e2e-public:
     name: e2e-public

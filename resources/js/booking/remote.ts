@@ -1,7 +1,9 @@
 // Завантаження живих даних (вільні дні, вікна дня) з кешем на час перебування на сторінці.
 import { useEffect, useState } from 'preact/hooks';
+import { LoadError } from './api';
 
-export type Remote<T> = { status: 'idle' } | { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error' };
+/** error.reason — сервер відхилив запит (текст для людини, повтор не допоможе); null — збій, варто повторити. */
+export type Remote<T> = { status: 'idle' } | { status: 'loading' } | { status: 'ready'; data: T } | { status: 'error'; reason: string | null };
 
 export type RemoteHandle<T> = {
     remote: Remote<T>;
@@ -18,7 +20,7 @@ export type RemoteHandle<T> = {
  */
 export function useRemote<T>(key: string | null, load: (signal: AbortSignal) => Promise<T>): RemoteHandle<T> {
     const [cache, setCache] = useState<Record<string, T>>({});
-    const [failedKey, setFailedKey] = useState<string | null>(null);
+    const [failed, setFailed] = useState<{ key: string; reason: string | null } | null>(null);
     const [attempt, setAttempt] = useState(0);
     const cached = key === null ? undefined : cache[key];
     const missing = key !== null && cached === undefined;
@@ -36,9 +38,9 @@ export function useRemote<T>(key: string | null, load: (signal: AbortSignal) => 
                     setCache((current) => ({ ...current, [key]: data }));
                 }
             },
-            () => {
+            (error: unknown) => {
                 if (!controller.signal.aborted) {
-                    setFailedKey(key);
+                    setFailed({ key, reason: error instanceof LoadError ? error.reason : null });
                 }
             },
         );
@@ -54,8 +56,8 @@ export function useRemote<T>(key: string | null, load: (signal: AbortSignal) => 
         remote = { status: 'idle' };
     } else if (cached !== undefined) {
         remote = { status: 'ready', data: cached };
-    } else if (failedKey === key) {
-        remote = { status: 'error' };
+    } else if (failed?.key === key) {
+        remote = { status: 'error', reason: failed.reason };
     } else {
         remote = { status: 'loading' };
     }
@@ -63,12 +65,12 @@ export function useRemote<T>(key: string | null, load: (signal: AbortSignal) => 
     return {
         remote,
         retry: () => {
-            setFailedKey(null);
+            setFailed(null);
             setAttempt((n) => n + 1);
         },
         invalidate: () => {
             setCache({});
-            setFailedKey(null);
+            setFailed(null);
             setAttempt((n) => n + 1);
         },
     };

@@ -123,6 +123,11 @@
   (файл із вмістом: тип визначається за вмістом, як у справжньому запиті, а не за розширенням, як в `UploadedFile::fake()`).
 - Острівець запису (`resources/js/booking`): тексти — лише в `lang/uk.ts`; кольори, шрифт і радіуси — токени `resources/css/public.css`
   (стандартної палітри Tailwind немає), без довільних значень на кшталт `text-[13px]`; ref-и називати `…Ref` (правила react-hooks 7).
+  До середовища (історія браузера, кнопки основної дії, сторонні посилання, завантаження файлів) — лише через `platform/` (`Platform`,
+  арх. 11.10): у Mini App (2.4.2) ті самі компоненти працюватимуть з `TelegramPlatform`. Вибір і ціни (основна чи комбо, додаткові,
+  майстер чи «будь-який», «від …») — лише `catalog.ts`; правила мають збігатися з серверними (`BookingTargets`, `forStaffMembers()`).
+- E2E студії йде на демо-студії `demo:seed --studio` (`Ops\Support\DemoStudio`): її константи й `tests/e2e/env.ts` (`demoStudio`)
+  змінюються разом.
 - npm-пакети ставити лише в контейнері (`node_modules` спільна з хостом, нативні пакети — для Linux). Після `npm run build` у dev
   перезапустити `app`: Octane тримає manifest Vite у пам'яті. Playwright запускається з хоста (`npx playwright test`, `E2E_BASE_URL`).
 - Перед комітом: `composer lint`, `composer analyse`, Pest (Unit, Feature, Arch), `npm run lint`, `npm run typecheck`, `npm test` — у CI-образі

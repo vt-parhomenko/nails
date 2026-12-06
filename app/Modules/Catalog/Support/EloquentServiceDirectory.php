@@ -59,23 +59,67 @@ final class EloquentServiceDirectory implements ServiceDirectory
 
     public function addonIdsFor(string $serviceId): array
     {
-        return array_values(ServiceAddon::query()
-            ->where('service_id', $serviceId)
+        return $this->addonIdsForMany([$serviceId])[$serviceId] ?? [];
+    }
+
+    public function addonIdsForMany(array $serviceIds): array
+    {
+        $result = array_fill_keys($serviceIds, []);
+
+        if ($serviceIds === []) {
+            return $result;
+        }
+
+        $rows = ServiceAddon::query()
+            ->whereIn('service_id', $serviceIds)
             ->orderBy('position')
             ->orderBy('addon_service_id')
-            ->pluck('addon_service_id')
-            ->map(fn (mixed $id): string => (string) $id)
-            ->all());
+            ->get(['service_id', 'addon_service_id']);
+
+        foreach ($rows as $row) {
+            $result[(string) $row->service_id][] = (string) $row->addon_service_id;
+        }
+
+        return $result;
     }
 
     public function comboItemIds(string $comboServiceId): array
     {
-        return array_values(ServiceComboItem::query()
-            ->where('combo_service_id', $comboServiceId)
+        return $this->comboItemIdsForMany([$comboServiceId])[$comboServiceId] ?? [];
+    }
+
+    public function comboItemIdsForMany(array $comboServiceIds): array
+    {
+        $result = array_fill_keys($comboServiceIds, []);
+
+        if ($comboServiceIds === []) {
+            return $result;
+        }
+
+        $rows = ServiceComboItem::query()
+            ->whereIn('combo_service_id', $comboServiceIds)
             ->orderBy('position')
             ->orderBy('item_service_id')
-            ->pluck('item_service_id')
-            ->map(fn (mixed $id): string => (string) $id)
+            ->get(['combo_service_id', 'item_service_id']);
+
+        foreach ($rows as $row) {
+            $result[(string) $row->combo_service_id][] = (string) $row->item_service_id;
+        }
+
+        return $result;
+    }
+
+    public function addonsBookableByClients(): array
+    {
+        return array_values(Service::query()
+            ->where('is_active', true)
+            ->where('is_bookable_online', true)
+            ->where('kind', ServiceKind::Addon->value)
+            ->orderBy('position')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Service $service): ServiceDetails => self::details($service))
             ->all());
     }
 

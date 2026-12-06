@@ -1,11 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createBooking, fetchDays, LoadError, newIdempotencyKey, type BookingRequest } from './api';
+import { createBooking, fetchDays, fetchSlots, LoadError, newIdempotencyKey, type BookingRequest } from './api';
 import { readBootstrap } from './bootstrap';
 
 const API = '/api/public/v1/demo';
 
 const BODY: BookingRequest = {
     service_id: 'svc',
+    addon_ids: ['add'],
     staff_id: 'stf',
     start: '2026-12-08T10:00:00+02:00',
     name: 'Ірина',
@@ -93,16 +94,28 @@ describe('fetchDays', () => {
     it('passes the query and returns the dates', async () => {
         const fetchMock = respond(200, { data: { days: ['2026-12-08', '2026-12-09'] } });
 
-        const days = await fetchDays(API, { service: 's', staff: 't', from: '2026-12-06', to: '2026-12-31' }, new AbortController().signal);
+        const days = await fetchDays(API, { service: 's', addons: [], staff: 't', from: '2026-12-06', to: '2026-12-31' }, new AbortController().signal);
 
         expect(days).toEqual(['2026-12-08', '2026-12-09']);
         expect(fetchMock.mock.calls[0]?.[0]).toBe(`${API}/availability/days?service=s&staff=t&from=2026-12-06&to=2026-12-31`);
     });
 
-    it('fails with LoadError on an error answer', async () => {
-        respond(422, { code: 'validation_failed', errors: { service: ['…'] } });
+    it('sends the addons and omits the staff for any free master', async () => {
+        const fetchMock = respond(200, { data: { slots: [] } });
 
-        await expect(fetchDays(API, { service: 's', staff: 't', from: 'a', to: 'b' }, new AbortController().signal)).rejects.toBeInstanceOf(LoadError);
+        await fetchSlots(API, { service: 's', addons: ['a1', 'a2'], staff: null, date: '2026-12-08' }, new AbortController().signal);
+
+        expect(fetchMock.mock.calls[0]?.[0]).toBe(`${API}/availability/slots?service=s&${encodeURIComponent('addons[]')}=a1&${encodeURIComponent('addons[]')}=a2&date=2026-12-08`);
+    });
+
+    it('fails with LoadError carrying the server reason for a rejected selection', async () => {
+        respond(422, { code: 'validation_failed', errors: { staff: ['Оберіть майстра.'] } });
+        const rejected = fetchDays(API, { service: 's', addons: [], staff: null, from: 'a', to: 'b' }, new AbortController().signal);
+        await expect(rejected).rejects.toBeInstanceOf(LoadError);
+        await expect(rejected).rejects.toMatchObject({ reason: 'Оберіть майстра.' });
+
+        respond(500, { code: 'server_error' });
+        await expect(fetchDays(API, { service: 's', addons: [], staff: 't', from: 'a', to: 'b' }, new AbortController().signal)).rejects.toMatchObject({ reason: null });
     });
 });
 
@@ -120,9 +133,10 @@ describe('readBootstrap', () => {
     const valid = {
         api_url: API,
         tenant: { name: 'Олена', timezone: 'Europe/Kyiv', currency: 'UAH' },
-        services: [{ id: 's', name: 'Манікюр', duration_min: 90, price_amount: 65000, price_is_from: false }],
-        staff: [{ id: 't', display_name: 'Олена' }],
-        rules: { min_lead_minutes: 120, horizon_days: 60 },
+        services: [{ id: 's', kind: 'main', name: 'Манікюр', duration_min: 90, price_amount: 65000, price_is_from: false, addon_ids: ['a'] }],
+        addons: [{ id: 'a', name: 'Френч', duration_min: 20, price_amount: 15000, price_is_from: false }],
+        staff: [{ id: 't', display_name: 'Олена', offers: [{ service_id: 's', duration_min: 90, price_amount: 65000, regular_price_amount: null }] }],
+        rules: { min_lead_minutes: 120, horizon_days: 60, any_staff: false },
         consent: { version: '2026-12-06' },
         phone: { operator_codes: ['67'] },
         turnstile: { site_key: null },
@@ -137,5 +151,6 @@ describe('readBootstrap', () => {
         expect(readBootstrap(doc('{'))).toBeNull();
         expect(readBootstrap(doc(JSON.stringify({ ...valid, services: [] })))).toBeNull();
         expect(readBootstrap(doc(JSON.stringify({ ...valid, rules: {} })))).toBeNull();
+        expect(readBootstrap(doc(JSON.stringify({ ...valid, services: [{ ...valid.services[0], kind: 'addon' }] })))).toBeNull();
     });
 });

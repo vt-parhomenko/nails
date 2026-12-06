@@ -52,8 +52,8 @@ services:
       redis-cache:
         condition: service_healthy
 
-  # e2e-public (арх. 14.6, задача 1.1.7): застосунок з того самого образу ci в Octane на чистій БД nails_test з демо-тенантом
-  # (demo:seed, slug demo) і зібраним фронтендом. Turnstile — офіційні тестові ключі Cloudflare, як у dev: і віджет у
+  # e2e-public (арх. 14.6, задачі 1.1.7, 1.3.2): застосунок з того самого образу ci в Octane на чистій БД nails_test з
+  # демо-тенантом (demo:seed, slug demo), демо-студією (demo:seed --studio, slug demo-studio) і зібраним фронтендом. Turnstile — офіційні тестові ключі Cloudflare, як у dev: і віджет у
   # браузері, і siteverify на сервері ходять у challenges.cloudflare.com, тож потрібен інтернет.
   web:
     image: ${CI_IMAGE:-nails-server-ci:local}
@@ -75,12 +75,15 @@ services:
       TURNSTILE_SITE_KEY: 1x00000000000000000000AA
       TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
       TURNSTILE_ALLOW_TEST_KEYS: "true"
+      # Playwright робить кілька справжніх записів поспіль з одного IP (на сервері — 5 за 10 хв, арх. 7.10).
+      PUBLIC_BOOKINGS_PER_WINDOW: "50"
     command:
       - sh
       - -c
       - >-
         php artisan migrate --force --database=pgsql_migrator
         && php artisan demo:seed --owner-phone=+380501234567
+        && php artisan demo:seed --studio --slug=demo-studio --name=Демо-студія --owner-phone=+380501234568
         && npm run build
         && exec php artisan octane:frankenphp --host=0.0.0.0 --port=8080 --workers=1 --max-requests=500
         --caddyfile=/app/deploy/Caddyfile --log-level=info
@@ -109,6 +112,7 @@ services:
       CI: "true"
       E2E_BASE_URL: http://web:8080
       E2E_SLUG: demo
+      E2E_STUDIO_SLUG: demo-studio
     volumes:
       - ..:/src:ro
     command:

@@ -40,11 +40,36 @@ interface ServiceDirectory
     public function addonIdsFor(string $serviceId): array;
 
     /**
+     * addonIdsFor() для кількох послуг одним запитом (картки сторінки запису, арх. 11.4). Послуга без додаткових —
+     * порожній список.
+     *
+     * @param  list<string>  $serviceIds
+     * @return array<string, list<string>> послуга → додаткові за position
+     */
+    public function addonIdsForMany(array $serviceIds): array;
+
+    /**
      * Складові комбо (service_combo_items) за position; для послуги, що не є комбо, — порожній список.
      *
      * @return list<string>
      */
     public function comboItemIds(string $comboServiceId): array;
+
+    /**
+     * comboItemIds() для кількох комбо одним запитом (бейдж знижки комбо на сторінці запису, арх. 11.4).
+     *
+     * @param  list<string>  $comboServiceIds
+     * @return array<string, list<string>> комбо → складові за position
+     */
+    public function comboItemIdsForMany(array $comboServiceIds): array;
+
+    /**
+     * Додаткові послуги, які клієнт може обрати сам (активні, дозволені для онлайн-запису), у порядку position,
+     * потім назви. Для чипів додаткових послуг сторінки запису (арх. 11.4).
+     *
+     * @return list<ServiceDetails>
+     */
+    public function addonsBookableByClients(): array;
 
     /**
      * Послуги, на які клієнт може записатися сам (ServiceDetails::canBeBookedByClients(): активні, не додаткові,

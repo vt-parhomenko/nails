@@ -7,6 +7,7 @@ use App\Modules\Catalog\Data\NewService;
 use App\Modules\Clients\Enums\ConsentDocumentKind;
 use App\Modules\Ops\Console\OperatorCommand;
 use App\Modules\Ops\Support\DemoAppointments;
+use App\Modules\Ops\Support\DemoStudio;
 use App\Modules\Ops\Support\LegalTexts;
 use App\Modules\Ops\Support\TenantArgument;
 use App\Modules\Tenants\Actions\CreateTenant;
@@ -33,9 +34,14 @@ use Illuminate\Database\Connection;
  *    так dev-стек (сервіс setup у compose.dev.yaml) щоразу має демо-кабінет із записами (ТЗ «Тестовий акаунт для
  *    локальної розробки», арх. 14.7).
  *
+ * 4. З --studio (задача 1.3.2) — демо-студія (Support/DemoStudio): два майстри з різними цінами, комбо зі знижкою,
+ *    додаткові послуги, «будь-який вільний майстер» і клієнт у чорному списку. Послуги — в тій самій транзакції
+ *    pgsql_ops, решта — одразу після неї в транзакції тенанта під nails_app. Для E2E студії (tests/e2e/studio.spec.ts).
+ *
  * Повторний запуск нічого не дублює. У production не працює.
  *
  *   docker compose run --rm ops demo:seed --owner-phone=+380671234567 [--appointments]
+ *   docker compose run --rm ops demo:seed --studio --slug=demo-studio --name=Демо-студія --owner-phone=+380501234568
  */
 final class DemoSeedCommand extends OperatorCommand
 {
@@ -55,13 +61,14 @@ final class DemoSeedCommand extends OperatorCommand
         {--owner-phone= : Телефон власника демо-тенанта (вхід через auth:login-code)}
         {--slug=demo : Адреса демо-сторінки}
         {--name=Демо-майстер : Назва демо-тенанта}
-        {--appointments : Додати записи на найближчі робочі дні, якщо майбутніх записів немає}';
+        {--appointments : Додати записи на найближчі робочі дні, якщо майбутніх записів немає}
+        {--studio : Демо-студія для E2E: два майстри з різними цінами, комбо, додаткові послуги, будь-який вільний майстер, клієнт у чорному списку}';
 
     protected $description = 'Створити демо-тенант для staging: довідник, згода, тенант, розклад і послуги';
 
     protected array $maskedPhoneInputs = ['owner-phone'];
 
-    public function handle(OpsDb $opsDb, CreateTenant $createTenant, CreateService $createService, TenantArgument $tenants, DemoAppointments $appointments): int
+    public function handle(OpsDb $opsDb, CreateTenant $createTenant, CreateService $createService, TenantArgument $tenants, DemoAppointments $appointments, DemoStudio $studio): int
     {
         if ($this->laravel->isProduction()) {
             $this->components->error(__('ops.demo_seed.production_forbidden'));
@@ -105,12 +112,24 @@ final class DemoSeedCommand extends OperatorCommand
             return self::FAILURE;
         }
 
-        $data = new NewTenant(name: $name, slug: $slug, mode: TenantMode::Solo, timezone: 'Europe/Kyiv', ownerPhoneE164: $phone);
+        $isStudio = (bool) $this->option('studio');
+        $data = new NewTenant(
+            name: $name,
+            slug: $slug,
+            mode: $isStudio ? TenantMode::Studio : TenantMode::Solo,
+            timezone: 'Europe/Kyiv',
+            ownerPhoneE164: $phone,
+            ownerName: $isStudio ? DemoStudio::OWNER_NAME : null,
+        );
 
         try {
-            /** @var CreatedTenant $created */
-            $created = $opsDb->run(function (Connection $db) use ($createTenant, $createService, $data): CreatedTenant {
+            /** @var array{CreatedTenant, int} $result */
+            $result = $opsDb->run(function (Connection $db) use ($createTenant, $createService, $data, $isStudio): array {
                 $created = $createTenant->handle($db, $data);
+
+                if ($isStudio) {
+                    return [$created, DemoStudio::createServices($db, $created->tenantId, $createService)];
+                }
 
                 foreach (self::SERVICES as $position => $service) {
                     $createService->handle($db, $created->tenantId, new NewService(
@@ -123,7 +142,7 @@ final class DemoSeedCommand extends OperatorCommand
                     ), ActorKind::Ops, null);
                 }
 
-                return $created;
+                return [$created, count(self::SERVICES)];
             });
         } catch (TenantAlreadyExists) {
             $this->components->info(__('ops.demo_seed.exists', ['slug' => $slug]));
@@ -131,7 +150,13 @@ final class DemoSeedCommand extends OperatorCommand
             return $this->seedAppointments($tenants->resolve($slug), $appointments);
         }
 
-        $this->components->info(__('ops.demo_seed.created', ['slug' => $slug, 'services' => count(self::SERVICES)]));
+        [$created, $services] = $result;
+
+        if ($isStudio) {
+            $studio->completeStudio($created->tenantId, $phone);
+        }
+
+        $this->components->info(__($isStudio ? 'ops.demo_seed.studio_created' : 'ops.demo_seed.created', ['slug' => $slug, 'services' => $services]));
         $this->components->twoColumnDetail('tenant_id', $created->tenantId);
         $this->components->twoColumnDetail('staff_id', $created->staffId);
         $this->line(__('ops.tenant_create.next_steps', [

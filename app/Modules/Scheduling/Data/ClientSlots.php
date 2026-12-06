@@ -25,7 +25,7 @@ final readonly class ClientSlots
         public int $durationMin,
         /** Ціна в копійках; для «будь-якого» — найменша серед майстрів. */
         public int $priceAmount,
-        /** «від … ₴»: ціна послуги «від» або в майстрів різні ціни (арх. 6.4). */
+        /** «від … ₴»: ціна послуги чи однієї з додаткових «від» або в майстрів різні ціни (арх. 6.4). */
         public bool $priceIsFrom,
         public string $currency,
         public array $windows,

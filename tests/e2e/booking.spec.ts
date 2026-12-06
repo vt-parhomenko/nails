@@ -1,9 +1,10 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Request } from '@playwright/test';
 import { uk } from '../../resources/js/booking/lang/uk';
 import { e2eEnv } from './env';
+import { bookingResponse, bootstrapOf, displayPhone, downloadedText, fillContacts, openBooking, pickFirstSlot, randomPhone, stubTurnstile, submitButton } from './helpers';
 
 /*
- * Сторінка запису /{slug}/book у мобільному viewport (задача 1.1.7, арх. 11.4).
+ * Сторінка запису соло-майстра /{slug}/book у мобільному viewport (задачі 1.1.7, 1.3.2, арх. 11.4). Студія — studio.spec.ts.
  *
  * «Запис проходить» іде повністю по-справжньому: дні й вікна з публічного API стенда, віджет Turnstile Cloudflare
  * (на dev і staging — тестові ключі, що пропускають будь-кого), POST /bookings створює запис у БД стенда.
@@ -11,72 +12,9 @@ import { e2eEnv } from './env';
  * перевірити реакцію сторінки, нічого не записуючи.
  */
 
-const BOOK_PATH = `/${e2eEnv.slug}/book`;
+const SLUG = e2eEnv.slug;
 
-async function openBooking(page: Page, query = ''): Promise<void> {
-    await page.goto(`${BOOK_PATH}${query}`);
-    await expect(page.getByRole('heading', { level: 2, name: uk.services.heading })).toBeVisible();
-}
-
-/** Перший вільний день (за потреби — у наступних місяцях) і перше вікно в ньому. */
-async function pickFirstSlot(page: Page): Promise<void> {
-    const calendar = page.locator('section[aria-labelledby="calendar-heading"]');
-
-    for (let month = 0; month < 3; month++) {
-        await expect(calendar.getByText(uk.calendar.loading)).toHaveCount(0);
-        const day = calendar.locator('button:enabled').filter({ hasText: /^\d+$/ }).first();
-
-        if ((await day.count()) > 0) {
-            await day.click();
-            break;
-        }
-
-        await calendar.getByRole('button', { name: uk.calendar.nextMonth }).click();
-    }
-
-    const slots = page.locator('section[aria-labelledby="slots-heading"]');
-    await expect(slots.getByText(uk.slots.loading)).toHaveCount(0);
-    await slots.getByRole('button').first().click();
-    await expect(page.getByRole('button', { name: uk.summary.next })).toBeEnabled();
-}
-
-async function fillContacts(page: Page, name: string, phone: string): Promise<void> {
-    await page.getByLabel(uk.contacts.nameLabel, { exact: true }).fill(name);
-    await page.getByLabel(uk.contacts.phoneLabel, { exact: true }).pressSequentially(phone);
-    await page.getByRole('checkbox').check();
-}
-
-function submitButton(page: Page) {
-    return page.getByRole('button', { name: new RegExp(`^${uk.contacts.submit}`) });
-}
-
-/** Випадковий київстарівський номер: записи E2E не склеюються з чужими клієнтами стенда. */
-function randomPhone(): string {
-    return `067${String(Math.floor(Math.random() * 10_000_000)).padStart(7, '0')}`;
-}
-
-/**
- * Скрипт Turnstile, що одразу видає токен stub-1, а після reset — stub-2, stub-3… (для сценаріїв з підміненим POST).
- */
-async function stubTurnstile(page: Page): Promise<void> {
-    await page.route('https://challenges.cloudflare.com/turnstile/**', (route) =>
-        route.fulfill({
-            contentType: 'text/javascript',
-            body: `(() => {
-                let tokens = 0;
-                const widgets = new Map();
-                const issue = (id) => setTimeout(() => widgets.get(id)?.callback('stub-' + (++tokens)), 50);
-                window.turnstile = {
-                    render(el, options) { const id = 'w' + (widgets.size + 1); widgets.set(id, options); issue(id); return id; },
-                    reset(id) { issue(id); },
-                    remove(id) { widgets.delete(id); },
-                };
-            })();`,
-        }),
-    );
-}
-
-type Body = { start: string; staff_id: string; service_id: string; turnstile_token: string };
+type Body = { start: string; staff_id: string | null; addon_ids: string[]; service_id: string; turnstile_token: string };
 
 function created(body: Body, status: 'confirmed' | 'pending' = 'confirmed') {
     return {
@@ -89,7 +27,7 @@ function created(body: Body, status: 'confirmed' | 'pending' = 'confirmed') {
                 starts_at: body.start,
                 ends_at: body.start.replace(/T(\d\d):(\d\d)/, 'T$1:59'),
                 timezone: 'Europe/Kyiv',
-                staff: { id: body.staff_id, display_name: 'Майстер' },
+                staff: { id: body.staff_id ?? 'assigned', display_name: 'Майстер' },
                 service: { id: body.service_id, name: 'Послуга E2E' },
                 total_duration_min: 60,
                 total_price_amount: 50000,
@@ -105,24 +43,70 @@ function problem(status: number, extra: Record<string, unknown>) {
     return { status, contentType: 'application/problem+json', body: JSON.stringify({ type: 'about:blank', title: 'E2E', status, ...extra }) };
 }
 
-test('a client books a free window end to end', async ({ page }) => {
-    await openBooking(page, '?src=link');
+test('a client books a free window end to end and saves it to the calendar', async ({ page }) => {
+    await openBooking(page, SLUG, '?src=link');
+    // Соло: кроку «Майстер» немає, ціни — без «від».
+    await expect(page.getByRole('heading', { name: uk.staff.heading })).toHaveCount(0);
     await pickFirstSlot(page);
     await page.getByRole('button', { name: uk.summary.next }).click();
 
     await expect(page.getByRole('heading', { name: uk.contacts.heading })).toBeVisible();
     const phone = randomPhone();
     await fillContacts(page, 'Тест Плейрайт', phone);
-    await expect(page.getByLabel(uk.contacts.phoneLabel, { exact: true })).toHaveValue(`${phone.slice(1, 3)} ${phone.slice(3, 6)} ${phone.slice(6, 8)} ${phone.slice(8)}`);
+    await expect(page.getByLabel(uk.contacts.phoneLabel, { exact: true })).toHaveValue(displayPhone(phone).slice(5));
 
-    const response = page.waitForResponse((r) => r.url().endsWith('/bookings') && r.request().method() === 'POST');
+    const response = bookingResponse(page);
     await submitButton(page).click();
     expect((await response).status()).toBe(201);
 
     await expect(page.getByRole('heading', { name: new RegExp(`${uk.done.confirmed}|${uk.done.pending}`) })).toBeVisible();
     await expect(page.getByText('Тест Плейрайт')).toBeVisible();
-    await expect(page.getByText(`+380 ${phone.slice(1, 3)} ${phone.slice(3, 6)} ${phone.slice(6, 8)} ${phone.slice(8)}`)).toBeVisible();
+    await expect(page.getByText(displayPhone(phone))).toBeVisible();
     await expect(page.getByRole('link', { name: uk.done.reschedule })).toHaveAttribute('href', /\/b\/[A-Za-z0-9]{12}$/);
+
+    // «Додати в календар»: .ics з цим записом (UTC), без даних клієнта.
+    const created = ((await (await response).json()) as { data: { starts_at: string; manage_url: string } }).data;
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: uk.done.addToCalendar }).click();
+    const file = await download;
+    const ics = await downloadedText(file);
+
+    expect(file.suggestedFilename()).toBe(`zapys-${created.starts_at.slice(0, 10)}.ics`);
+    expect(ics).toContain('BEGIN:VEVENT');
+    expect(ics).toContain(`DTSTART:${new Date(created.starts_at).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')}`);
+    expect(ics.replace(/\r\n /g, '')).toContain(created.manage_url);
+    expect(ics).not.toContain('Тест Плейрайт');
+    expect(ics).not.toContain(phone.slice(1));
+});
+
+test('409 on real data: the window taken meanwhile offers the real alternatives and the contacts stay', async ({ page }) => {
+    await openBooking(page, SLUG);
+    const boot = await bootstrapOf(page);
+    const slot = await pickFirstSlot(page);
+    const serviceId = boot.services[0]?.id ?? '';
+    await page.getByRole('button', { name: uk.summary.next }).click();
+    const phone = randomPhone();
+    await fillContacts(page, 'Ірина Плейрайт', phone);
+
+    // Поки людина заповнювала форму, це вікно зайняв інший клієнт.
+    const taken = await page.request.post(`${boot.api_url}/bookings`, {
+        headers: { 'Idempotency-Key': crypto.randomUUID(), Accept: 'application/json' },
+        data: { service_id: serviceId, addon_ids: [], staff_id: null, start: slot.start, name: 'Інший Клієнт', phone: randomPhone(), consent: { document_version: boot.consent.version }, src: null, turnstile_token: 'XXXX.DUMMY.TOKEN.XXXX' },
+    });
+    expect(taken.status()).toBe(201);
+
+    const conflict = bookingResponse(page);
+    await submitButton(page).click();
+    expect((await conflict).status()).toBe(409);
+    await expect(page.getByText(uk.notices.slotTaken)).toBeVisible();
+    await expect(page.getByLabel(uk.contacts.nameLabel, { exact: true })).toHaveValue('Ірина Плейрайт');
+
+    const alternative = page.getByRole('alert').getByRole('button').filter({ hasText: /\d\d:\d\d–\d\d:\d\d/ }).first();
+    await alternative.click();
+    const second = bookingResponse(page);
+    await submitButton(page).click();
+    expect((await second).status()).toBe(201);
+    await expect(page.getByRole('heading', { name: new RegExp(`${uk.done.confirmed}|${uk.done.pending}`) })).toBeVisible();
 });
 
 test('the contacts step explains invalid input before sending anything', async ({ page }) => {
@@ -133,7 +117,7 @@ test('the contacts step explains invalid input before sending anything', async (
 
         return route.abort();
     });
-    await openBooking(page);
+    await openBooking(page, SLUG);
     await pickFirstSlot(page);
     await page.getByRole('button', { name: uk.summary.next }).click();
 
@@ -167,13 +151,13 @@ test('409: the page offers the alternatives and retries with a new key and a new
         if (bodies.length === 1) {
             const start = body.start.replace(/T\d\d:\d\d/, 'T18:00');
 
-            return route.fulfill(problem(409, { code: 'slot_taken', alternatives: [{ start, end: start.replace('T18:00', 'T19:00'), staff_id: body.staff_id }] }));
+            return route.fulfill(problem(409, { code: 'slot_taken', alternatives: [{ start, end: start.replace('T18:00', 'T19:00'), staff_id: body.staff_id ?? 'assigned' }] }));
         }
 
         return route.fulfill(created(body));
     });
 
-    await openBooking(page);
+    await openBooking(page, SLUG);
     await pickFirstSlot(page);
     await page.getByRole('button', { name: uk.summary.next }).click();
     await fillContacts(page, 'Ірина', '0671234567');
@@ -200,10 +184,10 @@ test('409 slot_not_offered says the time is not available for booking (nobody to
         const body = route.request().postDataJSON() as Body;
         const start = body.start.replace(/T\d\d:\d\d/, 'T18:00');
 
-        return route.fulfill(problem(409, { code: 'slot_not_offered', alternatives: [{ start, end: start.replace('T18:00', 'T19:00'), staff_id: body.staff_id }] }));
+        return route.fulfill(problem(409, { code: 'slot_not_offered', alternatives: [{ start, end: start.replace('T18:00', 'T19:00'), staff_id: body.staff_id ?? 'assigned' }] }));
     });
 
-    await openBooking(page);
+    await openBooking(page, SLUG);
     await pickFirstSlot(page);
     await page.getByRole('button', { name: uk.summary.next }).click();
     await fillContacts(page, 'Ірина', '0671234567');
@@ -227,7 +211,7 @@ test('422 contact_master shows the master contacts; a dropped connection retries
         return route.fulfill(problem(422, { code: 'contact_master', contacts: { phone: '+380671112233', instagram: { username: 'olena.nails', url: 'https://instagram.com/olena.nails' }, viber: null } }));
     });
 
-    await openBooking(page);
+    await openBooking(page, SLUG);
     await pickFirstSlot(page);
     await page.getByRole('button', { name: uk.summary.next }).click();
     await fillContacts(page, 'Ірина', '0671234567');
@@ -254,7 +238,7 @@ test('422 for the Turnstile token resets the widget and the server message is sh
             : route.fulfill(problem(422, { code: 'validation_failed', errors: { 'consent.document_version': ['Текст згоди оновився.'] } }));
     });
 
-    await openBooking(page);
+    await openBooking(page, SLUG);
     await pickFirstSlot(page);
     await page.getByRole('button', { name: uk.summary.next }).click();
     await fillContacts(page, 'Ірина', '0671234567');
@@ -270,7 +254,7 @@ test('422 for the Turnstile token resets the widget and the server message is sh
 
 test('the consent text opens in a dialog', async ({ page }) => {
     await stubTurnstile(page);
-    await openBooking(page);
+    await openBooking(page, SLUG);
     await pickFirstSlot(page);
     await page.getByRole('button', { name: uk.summary.next }).click();
 

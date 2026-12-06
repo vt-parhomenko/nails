@@ -1,17 +1,19 @@
-import { useRef, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { createBooking, newIdempotencyKey, type Alternative, type Booking, type BookingRequest, type MasterContacts, type Slot } from '../api';
-import type { Bootstrap, Service, Staff } from '../bootstrap';
+import type { Bootstrap } from '../bootstrap';
+import { quote, serviceOf, type Selection } from '../catalog';
 import type { ContactForm } from '../form';
-import { formatPrice, formatSlot } from '../format';
+import { formatPrice, formatSelectionName, formatSlot } from '../format';
 import { fill, uk } from '../lang/uk';
 import { cleanName, formatPhoneDigits, nameError, normalizePhoneDigits, phoneE164, phoneError } from '../validation';
+import type { Platform } from '../platform';
 import { Check } from './Icons';
 import { TurnstileWidget } from './TurnstileWidget';
 
 type Props = {
     boot: Bootstrap;
-    service: Service;
-    staff: Staff;
+    platform: Platform;
+    selection: Selection;
     slot: Slot;
     /** Мітка джерела з ?src= (link, qr, ig) — у appointments.referral_src. */
     src: string | null;
@@ -34,7 +36,7 @@ type Notice =
 type PendingRetry = { key: string; fingerprint: string };
 
 /** Крок 2 «Контакти» (арх. 11.4): ім'я, телефон із маскою +380, згода, Turnstile, відправка й обробка відповідей. */
-export function ContactsStep({ boot, service, staff, slot, src, form, onForm, onBack, onSlotTaken, onAlternative, onBooked }: Props) {
+export function ContactsStep({ boot, platform, selection, slot, src, form, onForm, onBack, onSlotTaken, onAlternative, onBooked }: Props) {
     const siteKey = boot.turnstile.site_key;
     const [token, setToken] = useState<string | null>(null);
     const [turnstileDown, setTurnstileDown] = useState(false);
@@ -46,18 +48,24 @@ export function ContactsStep({ boot, service, staff, slot, src, form, onForm, on
     const [serverErrors, setServerErrors] = useState<{ name?: string; phone?: string }>({});
     const [pendingRetry, setPendingRetry] = useState<PendingRetry | null>(null);
     const submitWhenTokenRef = useRef(false);
+    const formRef = useRef<HTMLFormElement>(null);
 
     const nameProblem = nameError(form.name);
     const phoneProblem = phoneError(form.phone, boot.phone.operator_codes);
     const shownNameError = ((form.touchedName || submitted) && nameProblem) || serverErrors.name || '';
     const shownPhoneError = ((form.touchedPhone || submitted) && phoneProblem) || serverErrors.phone || '';
     const shownConsentError = submitted && !form.consent ? uk.errors.consentRequired : '';
-    const price = formatPrice(service.price_amount, boot.tenant.currency, service.price_is_from);
+    const service = serviceOf(boot, selection.serviceId);
+    const quoted = quote(boot, selection.serviceId, selection.addonIds, selection.staffId);
+    const price = quoted === null ? '' : formatPrice(quoted.priceAmount, boot.tenant.currency, quoted.priceIsFrom);
+    const addonNames = selection.addonIds.map((id) => boot.addons.find((addon) => addon.id === id)?.name ?? '');
+    const staffName = selection.staffId === null ? uk.staff.anyLong : (boot.staff.find((member) => member.id === selection.staffId)?.display_name ?? '');
 
     async function send(turnstileToken: string): Promise<void> {
         const body: BookingRequest = {
-            service_id: service.id,
-            staff_id: staff.id,
+            service_id: selection.serviceId,
+            addon_ids: [...selection.addonIds],
+            staff_id: selection.staffId,
             start: slot.start,
             name: cleanName(form.name),
             phone: phoneE164(form.phone),
@@ -180,20 +188,26 @@ export function ContactsStep({ boot, service, staff, slot, src, form, onForm, on
     }
 
     const busy = sending || waiting;
-    const buttonLabel = sending ? uk.contacts.sending : waiting ? uk.contacts.waitingForCheck : fill(uk.contacts.submitWithPrice, { price });
+    const buttonLabel = sending ? uk.contacts.sending : waiting ? uk.contacts.waitingForCheck : price === '' ? uk.contacts.submit : fill(uk.contacts.submitWithPrice, { price });
+
+    // «Записатися» — кнопка сторінки або кнопка середовища (Telegram MainButton, арх. 11.2).
+    useEffect(() => {
+        platform.setPrimaryAction({ label: buttonLabel, enabled: !sending, busy, onClick: () => formRef.current?.requestSubmit() });
+    });
+    useEffect(() => () => platform.setPrimaryAction(null), [platform]);
 
     return (
-        <form class="flex flex-1 flex-col" noValidate onSubmit={submit}>
+        <form ref={formRef} class="flex flex-1 flex-col" noValidate onSubmit={submit}>
             <main class="flex flex-1 flex-col gap-6 px-5 pt-2 pb-5">
                 <div class="flex flex-col gap-1 rounded-2xl border border-line bg-surface px-4 pt-3 pb-4">
                     <div class="flex items-center justify-between gap-3">
-                        <span class="text-base font-bold">{service.name}</span>
+                        <span class="text-base font-bold">{formatSelectionName(service?.name ?? '', addonNames)}</span>
                         <button type="button" onClick={onBack} class="h-9 shrink-0 px-1 text-sm font-bold text-accent">
                             {uk.contacts.change}
                         </button>
                     </div>
                     <span class="text-sm text-muted">{formatSlot(slot.start, slot.end)}</span>
-                    {boot.staff.length > 1 && <span class="text-sm text-muted">{staff.display_name}</span>}
+                    {boot.staff.length > 1 && <span class="text-sm text-muted">{staffName}</span>}
                     <span class="text-sm font-bold">{price}</span>
                 </div>
 
@@ -303,6 +317,7 @@ export function ContactsStep({ boot, service, staff, slot, src, form, onForm, on
                 {notice !== null && (
                     <NoticeBox
                         notice={notice}
+                        platform={platform}
                         onAlternative={(alternative) => {
                             setNotice(null);
                             onAlternative(alternative);
@@ -312,11 +327,13 @@ export function ContactsStep({ boot, service, staff, slot, src, form, onForm, on
                 )}
             </main>
 
-            <div class="sticky bottom-0 flex flex-col border-t border-line bg-surface px-5 pt-3 pb-safe">
-                <button type="submit" disabled={sending} aria-busy={busy} class="h-13 rounded-2xl bg-accent text-base font-bold text-on-accent disabled:bg-idle disabled:text-on-idle">
-                    {buttonLabel}
-                </button>
-            </div>
+            {!platform.hasNativeControls && (
+                <div class="sticky bottom-0 flex flex-col border-t border-line bg-surface px-5 pt-3 pb-safe">
+                    <button type="submit" disabled={sending} aria-busy={busy} class="h-13 rounded-2xl bg-accent text-base font-bold text-on-accent disabled:bg-idle disabled:text-on-idle">
+                        {buttonLabel}
+                    </button>
+                </div>
+            )}
         </form>
     );
 }
@@ -325,7 +342,7 @@ function fieldClass(invalid: boolean): string {
     return `flex h-13 items-center rounded-2xl border-2 bg-surface px-4 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-accent ${invalid ? 'border-danger' : 'border-line'}`;
 }
 
-function NoticeBox({ notice, onAlternative, onBack }: { notice: Notice; onAlternative: (slot: Slot) => void; onBack: () => void }) {
+function NoticeBox({ notice, platform, onAlternative, onBack }: { notice: Notice; platform: Platform; onAlternative: (slot: Slot) => void; onBack: () => void }) {
     return (
         <div role="alert" class="flex flex-col gap-3 rounded-2xl border-2 border-danger bg-surface p-4 text-sm">
             {notice.kind === 'text' && <p>{notice.text}</p>}
@@ -352,7 +369,7 @@ function NoticeBox({ notice, onAlternative, onBack }: { notice: Notice; onAltern
             {notice.kind === 'contact_master' && (
                 <>
                     <p>{uk.notices.contactMaster}</p>
-                    <ContactLinks contacts={notice.contacts} />
+                    <ContactLinks contacts={notice.contacts} platform={platform} />
                 </>
             )}
 
@@ -376,7 +393,7 @@ function slotNoticeText(kind: 'slot_taken' | 'slot_not_offered', hasAlternatives
     return hasAlternatives ? uk.notices.slotNotOffered : uk.notices.slotNotOfferedNoAlternatives;
 }
 
-function ContactLinks({ contacts }: { contacts: MasterContacts | null }) {
+function ContactLinks({ contacts, platform }: { contacts: MasterContacts | null; platform: Platform }) {
     if (contacts === null || (contacts.phone === null && contacts.instagram === null && contacts.viber === null)) {
         return null;
     }
@@ -394,20 +411,29 @@ function ContactLinks({ contacts }: { contacts: MasterContacts | null }) {
             {contacts.instagram !== null && (
                 <li>
                     {uk.notices.contactInstagram}:{' '}
-                    <a class="font-bold text-accent underline" href={safeLink(contacts.instagram.url)} target="_blank" rel="noopener noreferrer">
+                    <a class="font-bold text-accent underline" href={safeLink(contacts.instagram.url)} target="_blank" rel="noopener noreferrer" onClick={(e) => openExternal(e, platform)}>
                         @{contacts.instagram.username}
                     </a>
                 </li>
             )}
             {contacts.viber !== null && (
                 <li>
-                    <a class="font-bold text-accent underline" href={safeLink(contacts.viber.url)} rel="noopener noreferrer">
+                    <a class="font-bold text-accent underline" href={safeLink(contacts.viber.url)} rel="noopener noreferrer" onClick={(e) => openExternal(e, platform)}>
                         {uk.notices.contactViber}
                     </a>
                 </li>
             )}
         </ul>
     );
+}
+
+/** Сторонні посилання — через Platform.openExternal (арх. 11.2): у Mini App вебвʼю не має йти на чужий сайт. */
+function openExternal(event: MouseEvent, platform: Platform): void {
+    const href = event.currentTarget instanceof HTMLAnchorElement ? event.currentTarget.href : '';
+
+    if (href !== '' && platform.openExternal(href)) {
+        event.preventDefault();
+    }
 }
 
 /** Посилання з даних майстра — лише https:// або viber:// (javascript: тощо в href не потрапляє). */

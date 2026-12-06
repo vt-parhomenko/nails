@@ -2,6 +2,7 @@
 
 namespace App\Modules\Scheduling\Availability;
 
+use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Scheduling\Contracts\BookingTargets;
 use App\Modules\Scheduling\Data\AvailabilityQuery;
 use App\Modules\Scheduling\Data\BookingTarget;
@@ -78,7 +79,8 @@ final readonly class ClientAvailability
             date: $date,
             durationMin: $durationMin,
             priceAmount: $priceAmount,
-            priceIsFrom: $target->service->priceIsFrom || $pricesVary,
+            // «від»: ціна основної послуги чи однієї з додаткових «від» або в майстрів різні ціни (арх. 6.4).
+            priceIsFrom: $pricesVary || array_any([$target->service, ...$target->addons], static fn (ServiceDetails $s): bool => $s->priceIsFrom),
             currency: $profile->currency,
             windows: $day === null ? [] : array_map(
                 static fn (Slot $slot): TimeRange => new TimeRange($slot->start, $day->endOf($slot)),

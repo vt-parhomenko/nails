@@ -46,13 +46,20 @@ it('renders the booking page with the island bootstrap', function () {
             'tenant' => ['name' => 'Олена Манікюр', 'timezone' => 'Europe/Kyiv', 'currency' => 'UAH'],
             'services' => [[
                 'id' => $this->a['service'],
+                'kind' => 'main',
                 'name' => 'Манікюр з покриттям',
                 'duration_min' => 60,
                 'price_amount' => 50000,
                 'price_is_from' => false,
+                'addon_ids' => [],
             ]],
-            'staff' => [['id' => $this->a['staff'], 'display_name' => 'Олена']],
-            'rules' => ['min_lead_minutes' => 0, 'horizon_days' => 60],
+            'addons' => [],
+            'staff' => [[
+                'id' => $this->a['staff'],
+                'display_name' => 'Олена',
+                'offers' => [['service_id' => $this->a['service'], 'duration_min' => 60, 'price_amount' => 50000, 'regular_price_amount' => null]],
+            ]],
+            'rules' => ['min_lead_minutes' => 0, 'horizon_days' => 60, 'any_staff' => false],
             'consent' => ['version' => PublicApi::CONSENT_VERSION],
             'phone' => ['operator_codes' => config('booking.mobile_operator_codes')],
             'turnstile' => ['site_key' => '1x00000000000000000000AA'],
@@ -84,8 +91,8 @@ it('lists only the services clients can book themselves, in the master\'s order'
     $services = bootstrapOf($this->get("/{$this->a['slug']}/book")->assertOk())['services'] ?? null;
 
     expect($services)->toBe([
-        ['id' => $first, 'name' => 'Педикюр', 'duration_min' => 90, 'price_amount' => 85000, 'price_is_from' => true],
-        ['id' => $this->a['service'], 'name' => 'Манікюр з покриттям', 'duration_min' => 60, 'price_amount' => 50000, 'price_is_from' => false],
+        ['id' => $first, 'kind' => 'main', 'name' => 'Педикюр', 'duration_min' => 90, 'price_amount' => 85000, 'price_is_from' => true, 'addon_ids' => []],
+        ['id' => $this->a['service'], 'kind' => 'main', 'name' => 'Манікюр з покриттям', 'duration_min' => 60, 'price_amount' => 50000, 'price_is_from' => false, 'addon_ids' => []],
     ]);
 });
 
@@ -99,6 +106,76 @@ it('lists only active masters who accept online bookings', function () {
 
     expect(array_column((array) $staff, 'display_name'))->toEqualCanonicalizing(['Олена', 'Ірина'])
         ->and(array_column((array) $staff, 'id'))->toContain($second);
+});
+
+it('gives every master the prices of the studio with the overrides, the combos with the sum of their items and the online addons (task 1.3.2)', function () {
+    $tenant = $this->a['tenant'];
+    $mani = $this->a['service'];
+    Seed::db()->table('tenants')->where('id', $tenant)->update(['mode' => 'studio']);
+    Seed::db()->table('booking_rules')->where('tenant_id', $tenant)->update(['allow_any_staff' => true]);
+    $maria = Seed::staff($tenant, null, ['display_name' => 'Марія', 'position' => 1]);
+    $pedi = Seed::service($tenant, 90, ['name' => 'Педикюр', 'price_amount' => 80000, 'position' => 1]);
+    $combo = Seed::combo($tenant, [$mani, $pedi], 150, ['name' => 'Манікюр + педикюр', 'price_amount' => 117000, 'position' => 2]);
+    $french = Seed::addon($tenant, [$mani, $combo], 20, ['name' => 'Френч', 'price_amount' => 15000, 'position' => 3]);
+    Seed::addon($tenant, [$mani], 10, ['name' => 'Лише майстер', 'is_bookable_online' => false]);
+    Seed::addon($tenant, [$mani], 10, ['name' => 'Вимкнена', 'is_active' => false]);
+    Seed::addon($tenant, [], 10, ['name' => 'Ні до чого']);
+    // Марія: манікюр дорожчий і довший, педикюр (а отже й комбо) не робить, Френч — своя ціна.
+    Seed::staffService($tenant, $maria, $mani, 75, 60000);
+    Seed::staffService($tenant, $maria, $pedi, isEnabled: false);
+    Seed::staffService($tenant, $maria, $french, null, 20000);
+
+    $bootstrap = bootstrapOf($this->get("/{$this->a['slug']}/book")->assertOk());
+    $offer = fn (string $service, int $duration, int $price, ?int $regular = null) => ['service_id' => $service, 'duration_min' => $duration, 'price_amount' => $price, 'regular_price_amount' => $regular];
+
+    expect(array_column((array) $bootstrap['services'], 'addon_ids', 'name'))->toBe(['Манікюр з покриттям' => [$french], 'Педикюр' => [], 'Манікюр + педикюр' => [$french]])
+        ->and(array_column((array) $bootstrap['services'], 'kind', 'name'))->toBe(['Манікюр з покриттям' => 'main', 'Педикюр' => 'main', 'Манікюр + педикюр' => 'combo'])
+        ->and($bootstrap['addons'])->toBe([['id' => $french, 'name' => 'Френч', 'duration_min' => 20, 'price_amount' => 15000, 'price_is_from' => false]])
+        ->and($bootstrap['staff'])->toBe([
+            ['id' => $this->a['staff'], 'display_name' => 'Олена', 'offers' => [
+                $offer($mani, 60, 50000), $offer($pedi, 90, 80000), $offer($combo, 150, 117000, 130000), $offer($french, 20, 15000),
+            ]],
+            ['id' => $maria, 'display_name' => 'Марія', 'offers' => [$offer($mani, 75, 60000), $offer($french, 20, 20000)]],
+        ])
+        ->and($bootstrap['rules']['any_staff'])->toBeTrue();
+});
+
+it('offers any free master only in a studio with several masters online and allow_any_staff in the general rules', function (string $case, bool $expected) {
+    $tenant = $this->a['tenant'];
+    Seed::db()->table('tenants')->where('id', $tenant)->update(['mode' => $case === 'solo' ? 'solo' : 'studio']);
+    Seed::db()->table('booking_rules')->where('tenant_id', $tenant)->update(['allow_any_staff' => $case !== 'rules']);
+
+    if ($case !== 'one master') {
+        Seed::staff($tenant, null, ['display_name' => 'Марія', 'position' => 1]);
+    }
+
+    expect(bootstrapOf($this->get("/{$this->a['slug']}/book")->assertOk())['rules']['any_staff'] ?? null)->toBe($expected);
+})->with([
+    'studio' => ['studio', true],
+    'solo' => ['solo', false],
+    'rules' => ['rules', false],
+    'one master' => ['one master', false],
+]);
+
+it('leaves out the services nobody online performs and the masters who perform none of them', function () {
+    $tenant = $this->a['tenant'];
+    $orphan = Seed::service($tenant, 30, ['name' => 'Нікому', 'position' => 1]);
+    $idle = Seed::staff($tenant, null, ['display_name' => 'Без послуг', 'position' => 1]);
+    $offline = Seed::staff($tenant, null, ['display_name' => 'Не онлайн', 'is_bookable' => false, 'position' => 2]);
+    Seed::staffService($tenant, $this->a['staff'], $orphan, isEnabled: false);
+    Seed::staffService($tenant, $idle, $orphan, isEnabled: false);
+    Seed::staffService($tenant, $idle, $this->a['service'], isEnabled: false);
+
+    $bootstrap = bootstrapOf($this->get("/{$this->a['slug']}/book")->assertOk());
+
+    expect(array_column((array) $bootstrap['services'], 'id'))->toBe([$this->a['service']])
+        ->and(array_column((array) $bootstrap['staff'], 'id'))->toBe([$this->a['staff']])
+        ->and($offline)->not->toBeIn(array_column((array) $bootstrap['staff'], 'id'));
+
+    // Ніхто не виконує жодної послуги — онлайн-запису немає.
+    Seed::staffService($tenant, $this->a['staff'], $this->a['service'], isEnabled: false);
+
+    $this->get("/{$this->a['slug']}/book")->assertOk()->assertSee(__('booking_page.unavailable_title'));
 });
 
 it('shows only the tenant of the slug', function () {

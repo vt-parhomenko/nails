@@ -39,7 +39,7 @@ final class ClientSlotsResource extends JsonResource
             'duration_min' => $this->slots->durationMin,
             /** Ціна в копійках; для «будь-якого» — найменша серед майстрів. */
             'price_amount' => $this->slots->priceAmount,
-            /** Показувати «від …»: ціна послуги «від» або в майстрів різні ціни. */
+            /** Показувати «від …»: ціна послуги чи однієї з додаткових «від» або в майстрів різні ціни. */
             'price_is_from' => $this->slots->priceIsFrom,
             'currency' => $this->slots->currency,
             /**

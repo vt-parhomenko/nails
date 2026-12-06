@@ -1,11 +1,13 @@
-// Точка входу острівця запису (арх. 11.2, задача 1.1.7). Blade-сторінка /{slug}/book віддає шапку й bootstrap-JSON;
-// острівець замінює вміст #booking повним потоком запису.
+// Точка входу острівця запису (арх. 11.2, задачі 1.1.7, 1.3.2). Blade-сторінка /{slug}/book віддає шапку й
+// bootstrap-JSON; острівець замінює вміст #booking повним потоком запису. Середовище (кнопки, «Назад», файли,
+// зовнішні посилання) — через шар Platform: зараз WebPlatform, Mini App — задача 2.4.2.
 import { render } from 'preact';
 import { App } from './App';
 import { readBootstrap, type Bootstrap } from './bootstrap';
 import { Header } from './components/Header';
 import { todayIn } from './dates';
 import { uk } from './lang/uk';
+import { createPlatform } from './platform';
 
 const root = document.getElementById('booking');
 
@@ -20,6 +22,7 @@ function initialProps(boot: Bootstrap, query: URLSearchParams) {
 
     return {
         boot,
+        platform: createPlatform(window),
         today: todayIn(boot.tenant.timezone),
         initialServiceId: boot.services.find((s) => s.id === requested)?.id ?? boot.services[0]?.id ?? '',
         src: query.get('src'),

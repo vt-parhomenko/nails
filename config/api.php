@@ -29,7 +29,9 @@ return [
      */
     'public' => [
         'reads_per_minute' => 60,
-        'bookings_per_window' => 5,
+        // PUBLIC_BOOKINGS_PER_WINDOW — лише для стендів E2E (dev, CI e2e-public): Playwright робить кілька справжніх
+        // записів поспіль з одного IP. На сервері змінну не задають (5, арх. 7.10).
+        'bookings_per_window' => (int) env('PUBLIC_BOOKINGS_PER_WINDOW', 5),
         'bookings_window_minutes' => 10,
         'bookings_per_phone_per_hour' => 3,
         'manage_per_minute' => 30,

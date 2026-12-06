@@ -2,7 +2,9 @@
 
 use App\Modules\Ops\Console\Commands\DemoSeedCommand;
 use App\Modules\Ops\Support\DemoAppointments;
+use App\Modules\Ops\Support\DemoStudio;
 use Carbon\CarbonImmutable;
+use Tests\Support\Api\PublicApi;
 use Tests\Support\Schema\Seed;
 
 /*
@@ -71,6 +73,65 @@ it('requires a valid owner phone', function () {
     $this->artisan('demo:seed')->expectsOutputToContain('українським мобільним номером')->assertFailed();
 
     expect(Seed::db()->table('catalog_services')->count())->toBe(0);
+});
+
+/*
+ * --studio (задача 1.3.2): демо-студія для E2E студії (tests/e2e/studio.spec.ts) — два майстри з різними цінами, комбо зі
+ * знижкою, додаткові послуги, «будь-який вільний майстер», публічні контакти й клієнт у чорному списку.
+ */
+
+it('creates the demo studio the studio E2E relies on', function () {
+    $this->artisan('demo:seed', ['--studio' => true, '--slug' => 'demo-studio', '--name' => 'Демо-студія', '--owner-phone' => '+380501234568'])
+        ->expectsOutputToContain('Демо-студію «demo-studio» створено')
+        ->assertSuccessful();
+
+    $db = Seed::db();
+    $tenant = $db->table('tenants')->where('slug', 'demo-studio')->sole();
+    $staff = $db->table('staff')->where('tenant_id', $tenant->id)->orderBy('position')->get();
+    $services = $db->table('services')->where('tenant_id', $tenant->id)->get()->keyBy('name');
+    $id = fn (string $key): string => $services[DemoStudio::SERVICES[$key]['name']]->id;
+    $master = $staff[1]->id;
+
+    expect($tenant->mode)->toBe('studio')
+        ->and(json_decode((string) $tenant->contacts, true))->toMatchArray(['phone_public' => '+380501234568', 'instagram_username' => DemoStudio::INSTAGRAM])
+        ->and($staff->map(fn (object $s) => [$s->display_name, $s->is_bookable])->all())->toBe([[DemoStudio::OWNER_NAME, true], [DemoStudio::MASTER_NAME, true]])
+        ->and($db->table('schedule_template_intervals')->where('tenant_id', $tenant->id)->count())->toBe(10)
+        ->and($db->table('booking_rules')->where('tenant_id', $tenant->id)->whereNull('date_from')->value('allow_any_staff'))->toBeTrue()
+        ->and($services->map(fn (object $s) => [$s->kind, $s->duration_min, $s->price_amount])->all())->toEqual(array_combine(
+            array_column(DemoStudio::SERVICES, 'name'),
+            array_map(fn (array $s) => [$s['kind']->value, $s['duration'], $s['price']], array_values(DemoStudio::SERVICES)),
+        ))
+        ->and($db->table('service_combo_items')->where('combo_service_id', $id('combo'))->orderBy('position')->pluck('item_service_id')->all())->toBe([$id('manicure'), $id('pedicure')])
+        ->and($db->table('service_addons')->where('service_id', $id('manicure'))->orderBy('position')->pluck('addon_service_id')->all())->toBe([$id('french'), $id('removal')])
+        ->and($db->table('service_addons')->where('service_id', $id('combo'))->pluck('addon_service_id')->all())->toBe([$id('french')])
+        ->and($db->table('staff_services')->where('staff_id', $master)->orderBy('is_enabled')->get(['service_id', 'is_enabled', 'price_amount'])->map(fn ($r) => (array) $r)->all())->toBe([
+            ['service_id' => $id('pedicure'), 'is_enabled' => false, 'price_amount' => null],
+            ['service_id' => $id('manicure'), 'is_enabled' => true, 'price_amount' => DemoStudio::MASTER_MANICURE_PRICE],
+        ])
+        ->and($db->table('clients')->where('tenant_id', $tenant->id)->where('phone_e164', DemoStudio::BLOCKED_CLIENT_PHONE)->value('blocked_at'))->not->toBeNull();
+
+    // Сторінка запису пропонує «будь-якого вільного», а клієнт із чорного списку отримує «зв'яжіться з майстром».
+    CarbonImmutable::setTestNow(CarbonImmutable::now()->next('Monday')->setTime(6, 0));
+    PublicApi::fakeTurnstile();
+    $this->withoutVite();
+    $page = $this->get('/demo-studio/book')->assertOk();
+    $date = CarbonImmutable::now('Europe/Kyiv')->addDay()->toDateString();
+
+    expect((string) $page->getContent())->toContain('"any_staff":true');
+    $this->getJson("/api/public/v1/demo-studio/availability/slots?service={$id('combo')}&date={$date}")->assertOk()
+        ->assertJsonPath('data.staff_id', null)
+        ->assertJsonPath('data.price_amount', 135000)
+        ->assertJsonCount(2, 'data.slots');
+    $this->withHeader('Idempotency-Key', PublicApi::key())->postJson('/api/public/v1/demo-studio/bookings', [
+        'service_id' => $id('manicure'), 'staff_id' => null, 'start' => "{$date}T14:00:00+02:00", 'name' => 'Тест', 'phone' => DemoStudio::BLOCKED_CLIENT_PHONE,
+        'consent' => ['document_version' => $db->table('consent_documents')->value('version')], 'turnstile_token' => PublicApi::TOKEN,
+    ])->assertUnprocessable()->assertJsonPath('code', 'contact_master')->assertJsonPath('contacts.instagram.username', DemoStudio::INSTAGRAM);
+    CarbonImmutable::setTestNow();
+
+    $this->artisan('demo:seed', ['--studio' => true, '--slug' => 'demo-studio', '--owner-phone' => '+380501234568'])
+        ->expectsOutputToContain('уже існує')
+        ->assertSuccessful();
+    expect($db->table('staff')->where('tenant_id', $tenant->id)->count())->toBe(2);
 });
 
 /*
