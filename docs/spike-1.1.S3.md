@@ -70,3 +70,10 @@ To support newer versions, update the kotlin-metadata-jvm library.
 
 - Збірка release (R8) не перевірялась — це задача 1.4.9.
 - Запуск на пристрої/емуляторі: у середовищі спайку немає ні емулятора, ні підключеного пристрою (`adb devices` порожній).
+
+## Знайдено пізніше, у каркасі 1.1.9
+
+- **Інкрементальний KSP 2.3.15 нестабільний.** Після зміни classpath (наприклад, оновлення lock-файлів) `kspDebugKotlin` падає з `IllegalStateException: Number of loaded files in snapshots differs` (`ClasspathSnapshot.diff` у `KspAATask`) і падає далі на кожному перезапуску. `ksp.incremental.intermodule=false` не допомагає, тому в `gradle.properties` стоїть `ksp.incremental=false`: модулі малі, повна обробка KSP дешева. Перевірити знову при оновленні KSP.
+- **Dependency locking і Android Lint.** Lint створює копії classpath `*ForLint` ліниво, лише коли lint-задача є в графі, тому `resolveAndLockAll` не може записати для них стан, а потім збірка з `lint` падає з `Resolved … which is not part of the dependency lock state`. Для цих конфігурацій блокування вимкнено (`DependencyLocking.kt` у `build-logic`): вони копіюють уже заблоковані classpath і нових залежностей не додають. Граф для lock-файлів будується через `incoming.resolutionResult`, а не `resolve()`: деякі конфігурації AGP (наприклад, `debugAndroidTestCompileClasspath`) не резолвляться напряму до артефактів.
+- **Deprecated API у Compose BOM 2026.12.00:** `ListItem` із `headlineContent` (тепер заголовок — останній лямбда-параметр `content`) і `createComposeRule` з `junit4` (беремо `junit4.v2`, там `StandardTestDispatcher`).
+- **Release-збірка з R8** (`./gradlew :app:assembleRelease`) збирається, APK без підпису ≈ 3,3 МБ. На пристрої не запускалась.
