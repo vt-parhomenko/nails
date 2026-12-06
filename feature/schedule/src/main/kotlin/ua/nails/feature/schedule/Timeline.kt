@@ -1,11 +1,11 @@
 package ua.nails.feature.schedule
 
-import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CalendarDay
 import ua.nails.core.model.TimeSpan
+import ua.nails.core.model.freeTime
 
 /** Where an appointment is relative to now: past ones look different from upcoming ones (device review of 1.4.1). */
 enum class Phase { Past, Current, Upcoming }
@@ -51,10 +51,9 @@ data class DayTimeline(
 }
 
 /**
- * Builds the timeline of [day] for [staffId] (null — every master in the day). Free time is the working time minus
- * appointments with their buffers, only from now on (rounded up to [FREE_STEP]) and at least [MIN_FREE] long: the
- * calendar does not compute free windows (architecture 7.12), and exact windows for a service come from
- * GET /availability in the form. The "now" line is drawn only for [isToday].
+ * Builds the timeline of [day] for [staffId] (null — every master in the day). Free time is [freeTime] of the one
+ * shown master (the widget of plan 1.4.11 shows the same); exact windows for a service come from GET /availability
+ * in the form. The "now" line is drawn only for [isToday].
  */
 fun buildTimeline(day: CalendarDay, staffId: String?, now: Instant, isToday: Boolean): DayTimeline {
     val shown = if (staffId == null) day.staff else day.staff.filter { it.staffId == staffId }
@@ -65,7 +64,7 @@ fun buildTimeline(day: CalendarDay, staffId: String?, now: Instant, isToday: Boo
     appointments.forEach { rows += it.startsAt.toInstant() to TimelineItem.Booked(it, it.phaseAt(now)) }
     if (single != null) {
         single.breaks.forEach { rows += it.start.toInstant() to TimelineItem.Break(it.start, it.end) }
-        freeTime(single.workIntervals, single.appointments, now).forEach { (start, end) ->
+        single.freeTime(now).forEach { (start, end) ->
             rows += start.toInstant() to TimelineItem.Free(start, end, single.staffId)
         }
     }
@@ -84,40 +83,3 @@ private fun CalendarAppointment.phaseAt(now: Instant): Phase = when {
     !startsAt.toInstant().isAfter(now) -> Phase.Current
     else -> Phase.Upcoming
 }
-
-/** Working intervals minus the appointments' occupied time (with buffers), from now on. */
-private fun freeTime(
-    work: List<TimeSpan>,
-    appointments: List<CalendarAppointment>,
-    now: Instant,
-): List<Pair<OffsetDateTime, OffsetDateTime>> {
-    val busy = appointments
-        .map { it.startsAt.minusMinutes(it.bufferBeforeMin.toLong()) to it.endsAt.plusMinutes(it.bufferAfterMin.toLong()) }
-        .sortedBy { it.first.toInstant() }
-    val from = ceilToStep(now)
-    val result = mutableListOf<Pair<OffsetDateTime, OffsetDateTime>>()
-    work.sortedBy { it.start.toInstant() }.forEach { interval ->
-        var cursor = interval.start
-        if (cursor.toInstant().isBefore(from)) cursor = OffsetDateTime.ofInstant(from, interval.start.offset)
-        for ((busyStart, busyEnd) in busy) {
-            if (!busyEnd.toInstant().isAfter(cursor.toInstant())) continue
-            if (!busyStart.toInstant().isBefore(interval.end.toInstant())) break
-            if (busyStart.toInstant().isAfter(cursor.toInstant())) result += cursor to busyStart
-            if (busyEnd.toInstant().isAfter(cursor.toInstant())) cursor = busyEnd.withOffsetSameInstant(interval.start.offset)
-        }
-        if (interval.end.toInstant().isAfter(cursor.toInstant())) result += cursor to interval.end
-    }
-    return result.filter { (start, end) -> Duration.between(start, end) >= MIN_FREE }
-}
-
-private fun ceilToStep(now: Instant): Instant {
-    val step = FREE_STEP.seconds
-    val seconds = now.epochSecond + if (now.nano > 0) 1 else 0
-    return Instant.ofEpochSecond((seconds + step - 1) / step * step)
-}
-
-/** Free time shorter than this is not offered: no service fits. */
-val MIN_FREE: Duration = Duration.ofMinutes(15)
-
-/** Free time from now starts on a round time. */
-val FREE_STEP: Duration = Duration.ofMinutes(5)

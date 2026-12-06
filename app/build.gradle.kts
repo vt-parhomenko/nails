@@ -59,6 +59,8 @@ dependencies {
     implementation(project(":feature:agent"))
     implementation(project(":feature:stats"))
     implementation(project(":feature:settings"))
+    // Home screen widget of the schedule (plan 1.4.11); not a tab, `:app` gives it the links into the app.
+    implementation(project(":feature:widget"))
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
@@ -82,6 +84,9 @@ dependencies {
     testImplementation(libs.androidx.lifecycle.process)
     testImplementation(platform(libs.androidx.compose.bom))
     testImplementation(libs.androidx.compose.ui.test.junit4)
+    // ScheduleWidgetAppTest: the widget's worker and Glance drawing in the real graph (plan 1.4.11).
+    testImplementation(libs.androidx.work.testing)
+    testImplementation(libs.androidx.glance.appwidget)
     kspTest(libs.hilt.compiler)
     kspTest(libs.kotlin.metadata.jvm)
 }
