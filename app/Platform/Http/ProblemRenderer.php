@@ -24,8 +24,11 @@ use Throwable;
  */
 final class ProblemRenderer
 {
-    /** Коди помилок за HTTP-статусом для винятків без власного коду. */
-    private const array CODES = [
+    /**
+     * Коди помилок за HTTP-статусом для винятків без власного коду. Разом із CODE підкласів ApiProblem
+     * і validation_failed, server_error, http_error це каталог арх. 7.11 (тест — tests/Unit/Http/ProblemCatalogTest.php).
+     */
+    public const array CODES = [
         400 => 'bad_request',
         401 => 'unauthenticated',
         403 => 'forbidden',

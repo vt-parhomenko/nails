@@ -17,7 +17,11 @@ use Illuminate\Support\Facades\Route;
  * /api/v1 — API майстра (Android, Bearer-токен Sanctum з ability staff; хост api.example.ua, арх. 7.2):
  * - api.version — 426 для застарілих збірок (X-App-Version), раніше за автентифікацію;
  * - auth:sanctum + abilities:staff — лише токен майстра (клієнтський токен Mini App сюди не проходить, арх. 7.3);
- * - tenant.token — тенант із токена, активне членство й транзакція тенанта на весь запит (арх. 5.5).
+ * - throttle:staff-api — 300 запитів за хвилину на токен (арх. 7.10);
+ * - tenant.token — тенант із токена, активне членство й транзакція тенанта на весь запит (арх. 5.5);
+ * - idempotent:{scope} — на створенні даних з арх. 7.8 (запис майстром, відповідь у розмові, план агента);
+ *   перелік закріплено тестом tests/Feature/Api/RouteConventionsTest.php;
+ * - if.match — на PATCH: If-Match з версією ресурсу, інакше 428; розбіжність — 412 (арх. 7.1).
  *
  * /api/public/v1/{slug} — публічний API сторінки запису (хост example.ua, арх. 7.5), без автентифікації й cookies:
  * - tenant.slug — тенант за slug (tenant_id_by_slug()), транзакція тенанта на весь запит; невідомий slug — 404;
@@ -32,7 +36,7 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
         ->middleware('throttle:'.IdentityServiceProvider::AUTH_TOKEN_LIMITER)
         ->name('auth.token');
 
-    Route::middleware(['auth:sanctum', 'abilities:staff'])->group(function () {
+    Route::middleware(['auth:sanctum', 'abilities:staff', 'throttle:'.RateLimits::STAFF_API])->group(function () {
         // Без tenant.token: вийти можна й тоді, коли членство вже вимкнено.
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
 

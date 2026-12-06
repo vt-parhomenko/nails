@@ -3,6 +3,7 @@
 use App\Platform\Http\Middleware\EnsureIdempotency;
 use App\Platform\Http\Middleware\EnsureSupportedAppVersion;
 use App\Platform\Http\Middleware\PreventCaching;
+use App\Platform\Http\Middleware\RequireIfMatch;
 use App\Platform\Http\ProblemRenderer;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
 use App\Platform\Tenancy\Middleware\TenantFromToken;
@@ -56,6 +57,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'idempotent' => EnsureIdempotency::class,
             // Cache-Control: no-store на будь-якій відповіді, з будь-яким методом і статусом (арх. 7.13).
             'no.store' => PreventCaching::class,
+            // Оптимістичне блокування: If-Match з версією ресурсу, інакше 428 (арх. 7.1).
+            'if.match' => RequireIfMatch::class,
             // Abilities токенів Sanctum: abilities:staff пускає лише токен майстра (арх. 7.3).
             'abilities' => CheckAbilities::class,
             'ability' => CheckForAnyAbility::class,

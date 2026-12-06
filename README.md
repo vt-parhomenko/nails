@@ -85,8 +85,11 @@ curl -s -H 'Accept: application/json' -H 'X-App-Version: 1' -H 'Content-Type: ap
 curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' 'http://localhost:8080/api/v1/appointments?from=2026-12-07&to=2026-12-07'
 ```
 
-Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`). Мінімальна збірка Android —
-`MIN_APP_VERSION` (заголовок `X-App-Version`, інакше 426 `app_update_required`).
+Помилки — `application/problem+json` з полем `code` (`App\Platform\Http\ProblemRenderer`; каталог кодів — арх. 7.11,
+тест `tests/Unit/Http/ProblemCatalogTest.php`). Мінімальна збірка Android — `MIN_APP_VERSION` (заголовок `X-App-Version`,
+інакше 426 `app_update_required`). PATCH вимагає `If-Match: <version>` (middleware `if.match`): без нього — 428
+`precondition_required`, з чужою версією — 412 `version_mismatch`. Ліміти арх. 7.10 — `App\Platform\Http\RateLimits`
+і `config/api.php`: 300 запитів за хвилину на токен майстра, 3 створені записи за годину на телефон клієнта тощо (арх. 7.14).
 
 ## Публічний API
 
@@ -194,7 +197,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Modules/*/Contracts/` | Контракти між модулями: `TenantDirectory`, `ServiceDirectory`, `StaffOccupancy`, `MemberDirectory`, `ClientDirectory`, `StaffAppointments`, `Availability`, `BookingRules`, `ConsentTexts` (реалізації — у провайдерах модулів) |
 | `routes/api.php`, `app/Modules/*/Http/` | API майстра `/api/v1` (арх. 7.12) і публічний API `/api/public/v1/{slug}` (арх. 7.13): контролери, запити, ресурси й коди помилок модулів |
 | `app/Modules/Booking/Actions/` | `CreatePublicBooking` (публічний запис) і `CreateAppointment` (lock-и, повторна перевірка, `SAVEPOINT`, журнали) |
-| `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), публічні ліміти (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
+| `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
 | `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`); `Turnstile/TurnstileVerifier` — siteverify |
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
 | `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |

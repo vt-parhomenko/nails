@@ -9,7 +9,10 @@
   з RLS. Нова таблиця — макросами `tenantId()`/`tenantForeign()`/`tenantRls()` і має пройти `RlsCatalogTest` (арх. 5.4, 5.7).
 - Глобальна таблиця (без RLS) — лише свідомо: додати в allowlist `tests/Support/Tenancy/RlsCatalog.php`; `tenant_id` у глобальній
   таблиці дозволено тільки `tenant_memberships` і `personal_access_tokens` (арх. 4.12).
-- Модуль не чіпає моделей іншого модуля (`tests/Arch/ModulesTest.php`); переліки значень — PHP-enum у `Modules/*/Enums`,
+- Модуль бере з іншого модуля лише `Contracts`, `Actions`, `Events` і їхні типи (`Data`, `Enums`, `Exceptions`) —
+  `tests/Arch/ModulesTest.php`; там само: контракти — інтерфейси, Actions — `final` з `handle()` без HTTP-шару,
+  доменні події — `final readonly` + `ShouldDispatchAfterCommit` без моделей, слухачі синхронні (роботу в черзі —
+  окремою `TenantJob`/`#[SystemJob]`, арх. 3.2). Переліки значень — PHP-enum у `Modules/*/Enums`,
   і кожен звірено з CHECK-обмеженням колонки (`SliceSchemaTest`). Поліморфні зв'язки — лише через аліаси morph map.
 - Токени — лише `User::createTenantToken()` (тенант і строк дії обов'язкові); jsonb-об'єкти — каст `JsonObject`, text[] — `PostgresTextArray`.
 - Feature-тести не використовують `RefreshDatabase`/`DatabaseTransactions`: стан БД дає `Tests\Support\RefreshTestDatabase`.
@@ -21,7 +24,10 @@
 - У `$signature` команд не пишіть фігурних дужок в описах опцій: парсер Laravel сприйме `{x}` як ще один аргумент.
 - API: маршрути — `routes/api.php`, HTTP-шар модуля — `Modules/<Модуль>/Http/{Controllers,Requests,Resources,Problems}`; ресурси обгортають
   типізовані DTO. Помилки — лише `problem+json`: очікувана помилка з власним кодом — підклас `Platform\Http\Problems\ApiProblem` з
-  константами `STATUS` і `CODE` (новий код — і в каталог арх. 7.11, і заголовок у `resources/lang/uk/problems.php`).
+  константами `STATUS` і `CODE` (новий код — і в каталог арх. 7.11, і заголовок у `resources/lang/uk/problems.php`;
+  `ProblemCatalogTest` звіряє їх). PATCH API майстра — з `if.match` (версію бере `RequireIfMatch::version()`, порівнює Action
+  під `FOR UPDATE` і кидає `Platform\Support\VersionConflict` → 412). Створення даних з арх. 7.8 — з `idempotent:{scope}`,
+  ліміти — `throttle:<ім'я>` з `Platform\Http\RateLimits`; ці правила маршрутів перевіряє `RouteConventionsTest`.
 - Після зміни маршрутів, запитів чи ресурсів API — `php artisan scramble:export` (на мігрованій БД) і коміт `openapi/openapi.json`:
   CI-джоб `openapi` падає на розбіжності. Класи Scramble (dev-залежність) у рантайм-коді — лише в `Platform\Http\OpenApi` і атрибутах
   `#[Group]`; у `config/scramble.php` — лише як рядки `::class`.

@@ -4,6 +4,7 @@ namespace App\Platform\Http\Middleware;
 
 use App\Platform\Http\Idempotency\IdempotencyStatus;
 use App\Platform\Http\Problems\IdempotencyKeyReuse;
+use App\Platform\Tenancy\ActorType;
 use App\Platform\Tenancy\TenantContext;
 use App\Platform\Tenancy\TenantDb;
 use Closure;
@@ -33,7 +34,12 @@ use Symfony\Component\HttpKernel\Exception\ConflictHttpException;
  *
  * Відбиток — SHA-256 методу, шляху й канонічного JSON усіх вхідних полів, крім IGNORED_FIELDS: одноразовий токен
  * Turnstile віджет може оновити між спробами, а сам запит від цього не змінюється (повторна перевірка з тим самим
- * ключем безпечна, арх. 7.8).
+ * ключем безпечна, арх. 7.8). В API майстра (tenant.token) до відбитка додається членство актора: той самий ключ
+ * іншого учасника студії дає 422 idempotency_key_reuse, а не чужу збережену відповідь.
+ *
+ * Потрібна транзакція тенанта на весь запит (tenant.slug, tenant.token). Маршрути tenant.manual (довгі, з
+ * зовнішніми API між блоками БД) цим middleware не користуються: там ідемпотентність тримає сама Action
+ * (наприклад, UNIQUE (user_id, client_turn_id) ходів агента, арх. 7.8).
  */
 final readonly class EnsureIdempotency
 {
@@ -126,8 +132,15 @@ final readonly class EnsureIdempotency
             unset($input[$field]);
         }
 
+        $parts = [$request->method(), '/'.ltrim($request->path(), '/'), self::canonical($input)];
+        $actor = $this->context->actor();
+
+        if ($actor !== null && $actor->type === ActorType::Membership) {
+            $parts[] = 'membership:'.$actor->id;
+        }
+
         $canonical = json_encode(
-            [$request->method(), '/'.ltrim($request->path(), '/'), self::canonical($input)],
+            $parts,
             JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR,
         );
 

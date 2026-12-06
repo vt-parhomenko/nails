@@ -21,13 +21,35 @@ return [
     ],
 
     /*
-     * Публічний API сторінки запису (/api/public/v1/{slug}/…, арх. 7.5). Ліміти — стартові значення арх. 7.10 [П]:
-     * GET доступності й тексту згоди — на IP і тенант, POST запису — на IP (усі спроби, зокрема невдалі).
+     * Ліміти — стартові значення арх. 7.10 [П] (App\Platform\Http\RateLimits).
+     *
+     * Публічний API сторінки запису (/api/public/v1/{slug}/…, арх. 7.5): GET доступності й тексту згоди — на IP
+     * і тенант; POST запису — на IP (усі спроби, зокрема невдалі) і на телефон (лише створені записи);
+     * керування записом за посиланням (/b/{code}, 1.3.3) — на IP.
      */
     'public' => [
         'reads_per_minute' => 60,
         'bookings_per_window' => 5,
         'bookings_window_minutes' => 10,
+        'bookings_per_phone_per_hour' => 3,
+        'manage_per_minute' => 30,
+    ],
+
+    // API майстра (/api/v1 з токеном): на токен.
+    'staff' => [
+        'requests_per_minute' => 300,
+    ],
+
+    // POST /auth/otp (SMS-код входу): на телефон і на IP.
+    'auth_otp' => [
+        'per_phone_per_minute' => 1,
+        'per_phone_per_hour' => 5,
+        'per_ip_per_hour' => 20,
+    ],
+
+    // POST /agent/turns (1.5): на користувача; кредити — окремо (арх. 8.9).
+    'agent' => [
+        'turns_per_minute' => 20,
     ],
 
 ];
