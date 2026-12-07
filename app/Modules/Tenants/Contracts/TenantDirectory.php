@@ -23,6 +23,12 @@ interface TenantDirectory
     public function profile(string $tenantId): ?TenantProfile;
 
     /**
+     * Публічне посилання на сторінку запису тенанта з міткою джерела link (TenantLinks, арх. 7.4) або null, якщо тенанта
+     * не видно — для тексту розсилки агента («{посилання}», задача 1.5.6, арх. 8.5.3).
+     */
+    public function bookingUrl(string $tenantId): ?string;
+
+    /**
      * Статус тенанта (active / suspended, tenant:suspend|resume) або null, якщо тенанта не видно (задача 1.2.9).
      */
     public function status(string $tenantId): ?TenantStatus;

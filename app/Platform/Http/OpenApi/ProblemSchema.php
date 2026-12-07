@@ -86,6 +86,12 @@ final class ProblemSchema
             'min_app_version' => (new IntegerType)->setDescription(
                 'Лише `app_update_required`: найменший `versionCode` застосунку, з яким працює API.',
             ),
+            'card' => (new ObjectType)->setDescription(
+                'Лише `plan_stale`, `plan_expired` і `undo_conflict`: свіжа картка плану (card_schema 1, як `data.card` у `GET /agent/plans/{id}`).',
+            ),
+            'undo_reason' => (new StringType)->enum(['not_last', 'expired', 'already_reverted', 'undo_of_undo', 'not_executed', 'nothing', 'conflict'])->setDescription(
+                'Лише `undo_conflict`: чому відкат не виконано; пояснення для майстра — `detail`, пункти — `card`.',
+            ),
         ];
     }
 

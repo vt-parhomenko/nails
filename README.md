@@ -294,7 +294,12 @@ dc exec app php artisan ai:prune-voice-audio                   # простро�
   модель з 10 інструментами читання (день, розклад, вільний час, перевірка слота, клієнтки, записи, послуги, правила, статистика),
   картка відповіді. Перебіг — події `turn.*` у топік користувача Mercure, результат — також `GET /api/v1/agent/turns/{id}`.
   Нова команда скасовує попередню, що ще триває; `POST /api/v1/agent/turns/{id}/cancel` — скасувати свою.
-- Змінювати дані агент поки не вміє (пропозиції з підтвердженням — задача 1.5.6): відповідає й показує картку.
+- Змінювати дані агент може лише через план дій (арх. 8.15, задача 1.5.6): пропозиції (`propose_*`, `draft_broadcast`)
+  нічого не змінюють, а складають план із пробним прогоном тих самих Actions; після ходу — подія `turn.plan` з карткою
+  (`GET /api/v1/agent/plans/{id}`). Майстер править пункти (`PATCH …/items/{seq}` з `If-Match`), підтверджує
+  (`POST …/confirm` з `Idempotency-Key`: lock-и, повторна перевірка, 409 `plan_stale` з оновленою карткою), відхиляє
+  (`…/reject`) чи відкочує останній план (`…/undo`, ≤ 24 год). Розсилка на етапі 1 — ручні дії в картці
+  (SMS зі свого телефона, поділитися, скопіювати), outbox не пишеться.
 - **Dev без ключа** (`AI_DRIVER=stub`): п'ять фраз ТЗ проходять наскрізно на заглушці — для голосу спершу
   `ai:stub-transcript --phrase=…`, або фраза текстом. Хід з консолі (кроки, виклики інструментів, картка):
 
@@ -302,6 +307,8 @@ dc exec app php artisan ai:prune-voice-audio                   # простро�
 dc exec app php artisan ai:stub-transcript --phrase=free_slots          # голос «розпізнається» як фраза ТЗ
 dc exec app php artisan ai:master-turn demo --phrase=free_slots         # хід від імені власниці без черги й застосунку
 dc exec app php artisan ai:master-turn demo "що в мене завтра?"         # довільна команда
+dc exec app php artisan ai:master-turn demo --phrase=sick_day --confirm # план дій і його підтвердження
+dc exec app php artisan ai:master-turn demo --phrase=undo --confirm     # «верни як було» — відкат останнього плану
 curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
   -d "{\"client_turn_id\":\"$(uuidgen | tr A-Z a-z)\",\"input\":\"text\",\"text\":\"який доступний час є на манікюр післязавтра після обіду?\"}" \
   http://localhost:8080/api/v1/agent/turns
@@ -310,7 +317,8 @@ curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' http://
 
 Після змін у `app/Modules/Ai` Horizon у dev треба перезапустити (`dc restart horizon`). Справжніх ходів моделі ще не було
 (ключа немає, Z5): хід перевірено тестами на фейковому транспорті OpenRouter і на заглушці (`tests/Feature/Ai/MasterTurnTest.php`,
-`MasterToolsTest.php`, `MasterStubScenariosTest.php`); зі справжнім ключем — `ai:master-turn <slug> --phrase=…` на staging.
+`MasterToolsTest.php`, `MasterStubScenariosTest.php`; плани — `ActionPlanTest.php`, `PlanToolsTest.php`, `PlanRaceTest.php`);
+зі справжнім ключем — `ai:master-turn <slug> --phrase=… [--confirm]` на staging.
 
 ## Realtime
 
@@ -513,7 +521,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/OctaneIsolation/` | E2E арх. 5.7 п. 7 проти FrankenPHP з `--workers=1` (CI-джоб `octane-isolation-e2e`, `deploy/compose.ci.yaml`, profile `isolation`); без `OCTANE_ISOLATION_URL` пропускається |
 | `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Billing`, `Notifications`, `Ops` |
 | `app/Modules/Billing/` | Облік витрат (арх. 8.11): `CostMeter` (`Support/DatabaseCostMeter`, баланс — `Support/CreditBalances`), `CostEstimator`, `ModelCatalog`, `CreditUsage`; Actions ліміту, поповнення, факту, корекції, повернення, переходу періоду й довідників; `GET usage`; команди `credits:rollover`, `reports:usage-staff`, `fx:sync-nbu`, `openrouter:sync-models` (`Console/`) |
-| `app/Modules/Ai/` | AI (арх. 8.12–8.14): агент майстра `Agent/` (хід `MasterTurn`, промпт `MasterPrompt`, інструменти `Tools/`, `ToolRefGuard`, `RelativeDateResolver`, картка `AnswerCard`, події `TurnEvents`), задача `Jobs/RunMasterTurn`, прийом команди `Actions/StartMasterTurn`; шлюзи `AgentGateway`/`SttGateway` (`Support/OpenRouter*Gateway`, спільний запит STT — `Support/SttTranscriber`), заглушка `Stub/`, словник STT `Support/VocabularyBuilder`, голосові входи (`Actions/StoreVoiceInput`, `Support/VoiceRecognition`, диск `voice`), бенч `Bench/` і `Console/SttBenchCommand`, команди каталогу, ключів і звірки |
+| `app/Modules/Ai/` | AI (арх. 8.12–8.15): агент майстра `Agent/` (хід `MasterTurn`, промпт `MasterPrompt`, інструменти `Tools/` — читання й пропозиції, чернетка плану `PlanDraft`, `ToolRefGuard`, `RelativeDateResolver`, картка `AnswerCard`, події `TurnEvents`), план дій `Plan/` (пункти й обробники типів `Items/`, пробний прогін і виконання `PlanRunner`, картка `CardRenderer`, відкат `PlanUndo`/`Inverses`) з Actions `UpdatePlanItem`, `ConfirmPlan`, `RejectPlan`, `UndoPlan`, задача `Jobs/RunMasterTurn`, прийом команди `Actions/StartMasterTurn`; шлюзи `AgentGateway`/`SttGateway` (`Support/OpenRouter*Gateway`, спільний запит STT — `Support/SttTranscriber`), заглушка `Stub/`, словник STT `Support/VocabularyBuilder`, голосові входи (`Actions/StoreVoiceInput`, `Support/VoiceRecognition`, диск `voice`), бенч `Bench/` і `Console/SttBenchCommand`, команди каталогу, ключів і звірки |
 | `app/Modules/Notifications/` | Стрічка майстра `staff_notifications` (`Actions/NotifyTenantOwners`), push (`Contracts/StaffPush`, до FCM — `Support/LogStaffPush`), алерти власнику системи (`Support/OwnerAlerts`), сповіщення про кредити (`Listeners/CreditAlerts`) |
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |

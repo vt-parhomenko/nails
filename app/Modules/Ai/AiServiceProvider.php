@@ -15,6 +15,8 @@ use App\Modules\Ai\Console\StubTranscriptCommand;
 use App\Modules\Ai\Console\SyncKeyUsageCommand;
 use App\Modules\Ai\Contracts\AgentGateway;
 use App\Modules\Ai\Contracts\SttGateway;
+use App\Modules\Ai\Events\ActionPlanChanged;
+use App\Modules\Ai\Listeners\PublishPlanChanged;
 use App\Modules\Ai\Listeners\ResetVocabulary;
 use App\Modules\Ai\OpenRouter\NailsOpenRouterGateway;
 use App\Modules\Ai\Stub\StubTextGateway;
@@ -37,7 +39,8 @@ use Laravel\Ai\Providers\OpenRouterProvider;
  * ними, драйвери SDK nails-openrouter (без власних повторів SDK, таймаут з'єднання) і nails-stub (детермінована
  * заглушка для dev без ключа), команди каталогу, ключів і звірки витрат. Розпізнавання мовлення (1.5.3): словник
  * VocabularyBuilder зі скиданням за подіями клієнтів, послуг і записів, голосові входи voice_inputs з аудіо на диску
- * voice, бенч ai:stt-bench. Агент майстра, клієнтський агент і охоронець — задачі 1.5.5+, 2.5, 2.6.
+ * voice, бенч ai:stt-bench. Агент майстра (1.5.5) і план дій з карткою, підтвердженням і відкатом (1.5.6); клієнтський
+ * агент і охоронець — задачі 2.5, 2.6.
  */
 final class AiServiceProvider extends ServiceProvider
 {
@@ -52,6 +55,8 @@ final class AiServiceProvider extends ServiceProvider
     {
         // Словник розпізнавання мовлення тенанта застаріває після змін клієнтів, послуг і записів (арх. 8.3).
         Event::listen([ClientsChanged::class, ServicesChanged::class, AppointmentChanged::class], ResetVocabulary::class);
+        // Правка, відхилення, виконання й відкат плану агента — на інші пристрої майстра (арх. 7.7; задача 1.5.6).
+        Event::listen(ActionPlanChanged::class, PublishPlanChanged::class);
 
         $this->callAfterResolving(AiManager::class, function (AiManager $manager): void {
             $manager->extend('nails-openrouter', function (Application $app, array $config): OpenRouterProvider {

@@ -3,6 +3,9 @@
 namespace App\Modules\Ai\Agent;
 
 use App\Modules\Ai\Enums\AgentRefType;
+use App\Modules\Ai\Enums\PlanStatus;
+use App\Modules\Ai\Plan\CardRenderer;
+use App\Modules\Ai\Plan\PlanRows;
 use App\Modules\Booking\Contracts\StaffAppointments;
 use App\Modules\Catalog\Data\ServiceDetails;
 use App\Modules\Catalog\Enums\ServiceKind;
@@ -22,7 +25,8 @@ use RuntimeException;
  *   назви, тривалість, ціна, склад комбо, додаткові). Змінюється лише разом із каталогом чи складом майстрів.
  * - Динамічна частина — у повідомленні користувача перед командою, щоб не ламати кеш системного: «зараз» з поясом і днем
  *   тижня, календар на 14 днів з мітками, стислий розклад майстра на 7 днів, дата за замовчуванням, контекст екрана
- *   (запис, клієнтка, майстер, дата — ref, а не uuid), примітка про голос.
+ *   (запис, клієнтка, майстер, дата — ref, а не uuid), відкритий план сесії (1.5.6: пункти з seq — команда його
+ *   уточнює), примітка про голос.
  * - Останні обміни сесії (10 хв) — окремими повідомленнями до команди (MasterTurn).
  *
  * Список клієнтів у контекст не потрапляє (лише через інструменти), телефонів — лише останні цифри.
@@ -38,6 +42,7 @@ final readonly class MasterPrompt
         private StaffCalendars $calendars,
         private StaffAppointments $appointments,
         private ClientDirectory $clients,
+        private CardRenderer $cards,
     ) {}
 
     /** Версія промпту (agent_turns.prompt_version): назва й хеш шаблону. */
@@ -101,6 +106,10 @@ final readonly class MasterPrompt
             $lines[] = $line;
         }
 
+        foreach ($this->openPlan($db, $ctx) as $line) {
+            $lines[] = $line;
+        }
+
         if ($voice) {
             $lines[] = (string) __('agent.prompt.voice_note');
         }
@@ -109,6 +118,29 @@ final readonly class MasterPrompt
         $lines[] = (string) __('agent.prompt.command', ['command' => trim($command)]);
 
         return implode("\n", $lines);
+    }
+
+    /**
+     * Відкритий план сесії (арх. 8.5.2): нова команда його уточнює — модель бачить пункти з seq (remove_plan_item).
+     *
+     * @return list<string>
+     */
+    private function openPlan(Connection $db, MasterContext $ctx): array
+    {
+        $id = $db->table('agent_sessions')->where('id', $ctx->sessionId)->value('open_plan_id');
+        $plan = is_string($id) ? PlanRows::find($db, $id) : null;
+
+        if ($plan === null || $plan->userId !== $ctx->member->userId || $plan->effectiveStatus($ctx->now) !== PlanStatus::Proposed) {
+            return [];
+        }
+
+        $lines = [(string) __('agent.prompt.open_plan')];
+
+        foreach ($this->cards->overview($plan) as $row) {
+            $lines[] = '- '.$row['seq'].' · '.$row['status'].(($row['enabled'] ?? true) === true ? '' : ' · '.__('agent.prompt.plan_item_off')).' · '.$row['summary_uk'];
+        }
+
+        return $lines;
     }
 
     private function daySummary(MasterContext $ctx, StaffDay $day): string

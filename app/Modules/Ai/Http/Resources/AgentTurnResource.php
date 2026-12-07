@@ -43,8 +43,13 @@ final class AgentTurnResource extends JsonResource
              * кожного fallback_text (невідомий блок застосунок показує цим текстом). null — картки немає.
              */
             'answer' => $turn->answer === null ? null : $this->answer($turn->answer),
-            /** План дій для підтвердження (з’явиться із задачею 1.5.6). */
+            /** План дій для підтвердження (turn.plan): картка — GET /agent/plans/{plan_id}. null — хід плану не дав. */
             'plan_id' => $turn->planId,
+            /** Уточнювальне питання агента (turn.clarification): відповідь — нова команда, варіанти — готові відповіді. */
+            'clarification' => $turn->clarification === null ? null : [
+                'question' => (string) ($turn->clarification['question'] ?? ''),
+                'options' => array_values(array_map('strval', (array) ($turn->clarification['options'] ?? []))),
+            ],
             /** Чому хід не дав результату: код (stt_failed, turn_budget_exceeded, turn_timeout, …) і текст для майстра. */
             'error' => $turn->error === null ? null : [
                 'code' => $turn->error->value,

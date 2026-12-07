@@ -9,7 +9,7 @@ use Illuminate\Contracts\Cache\Factory as CacheFactory;
 /**
  * ai:stub-transcript — що «розпізнає» заглушка STT у dev без ключа (AI_DRIVER=stub, задача 1.5.3): будь-яке аудіо з
  * застосунку дасть цей текст, доки його не змінять чи не скинуть. Так Android проходить голосові сценарії, зокрема п'ять
- * фраз ТЗ (--phrase=schedule|free_slots|book|cancel_rebook|sick_day з resources/ai/stub-scenarios.json), без
+ * фраз ТЗ (--phrase=schedule|free_slots|book|cancel_rebook|sick_day, а також undo — «верни як було» з resources/ai/stub-scenarios.json), без
  * перезапуску контейнерів. Текст лежить у кеші (redis-cache) і перекриває AI_STUB_TRANSCRIPT і сценарій. Лише local і
  * testing: на staging і продакшні заглушки немає.
  */
@@ -17,7 +17,7 @@ final class StubTranscriptCommand extends Command
 {
     protected $signature = 'ai:stub-transcript
         {text? : Стенограма, яку поверне заглушка STT}
-        {--phrase= : Фраза ТЗ зі сценаріїв: schedule, free_slots, book, cancel_rebook, sick_day}
+        {--phrase= : Фраза зі сценаріїв: schedule, free_slots, book, cancel_rebook, sick_day (ТЗ), undo}
         {--clear : Скинути: знову AI_STUB_TRANSCRIPT або сценарій}';
 
     protected $description = 'Choose what the dev speech recognition stub returns for any audio';

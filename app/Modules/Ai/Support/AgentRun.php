@@ -26,6 +26,7 @@ final class AgentRun
      * @param  list<string>  $models
      * @param  array<string, mixed>  $body  поля OpenRouter понад повідомлення (для ai_payloads)
      * @param  (Closure(): bool)|null  $cancelled  чи скасовано хід (перевіряє BudgetMiddleware перед кроком)
+     * @param  (Closure(): bool)|null  $escalate  чи зупинити спробу для ескалації (перевіряє BudgetMiddleware перед кроком)
      */
     public function __construct(
         public readonly string $tenantId,
@@ -39,6 +40,7 @@ final class AgentRun
         public readonly ?string $turnId,
         public readonly int $toolBytes,
         private readonly ?Closure $cancelled = null,
+        private readonly ?Closure $escalate = null,
     ) {
         $this->deadline = microtime(true) + $timeoutSeconds;
     }
@@ -46,6 +48,11 @@ final class AgentRun
     public function cancelled(): bool
     {
         return $this->cancelled !== null && ($this->cancelled)() === true;
+    }
+
+    public function shouldEscalate(): bool
+    {
+        return $this->escalate !== null && ($this->escalate)() === true;
     }
 
     public function remainingSeconds(): float

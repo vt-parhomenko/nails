@@ -12,7 +12,8 @@ use Illuminate\Support\Str;
  * пережити відкат запиту (спроба запису від клієнта з чорного списку), пишеться так само, але через
  * TenantDb::audit() на з'єднанні pgsql_audit (арх. 5.4).
  *
- * Поля відкату й планів агента (plan_id, item_id, inverse, reversible) з'являться з AI-віхою (арх. 4.12).
+ * Поля плану агента й відкату (plan_id, item_id, inverse, reversible, undoes_log_id; задача 1.5.6) заповнює
+ * ActionLogScope, якщо зміну виконує пункт плану (PlanExecutor): журнал append-only, тож лише під час вставки.
  * У before/after — стан сутності без зайвих ПД: імена й телефони клієнтів сюди не кладемо.
  */
 final class ActionLog
@@ -35,6 +36,7 @@ final class ActionLog
         ?string $userId = null,
     ): string {
         $id = (string) Str::uuid7();
+        $plan = app(ActionLogScope::class)->columns(new LoggedChange($id, $entityType, $entityId, $operation, $before, $after, $versionAfter));
 
         $db->table('action_log')->insert([
             'id' => $id,
@@ -49,6 +51,7 @@ final class ActionLog
             'before' => $before === null ? null : json_encode($before, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             'after' => $after === null ? null : json_encode($after, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
             'version_after' => $versionAfter,
+            ...$plan,
         ]);
 
         return $id;

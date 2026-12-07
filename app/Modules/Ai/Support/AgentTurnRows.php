@@ -80,6 +80,7 @@ final class AgentTurnRows
             createdAt: CarbonImmutable::parse((string) $row->created_at),
             startedAt: $row->started_at === null ? null : CarbonImmutable::parse((string) $row->started_at),
             finishedAt: $row->finished_at === null ? null : CarbonImmutable::parse((string) $row->finished_at),
+            clarification: $row->clarification === null ? null : self::object($row->clarification),
         );
     }
 

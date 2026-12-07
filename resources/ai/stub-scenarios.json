@@ -1,12 +1,13 @@
 {
-  "_comment": "Заглушка AI для dev без ключа OpenRouter (AI_DRIVER=stub, App\\Modules\\Ai\\Stub). transcript — що «розпізнає» будь-яке аудіо; його перекривають AI_STUB_TRANSCRIPT і, ще сильніше, ai:stub-transcript (стенограма в кеші: довільний текст або --phrase=<ключ transcripts>). transcripts — п'ять фраз ТЗ дослівно (арх. 8.5.7): ai:stub-transcript --phrase=book. agent — правила за командою майстра (для агента майстра — текст після «Команда майстра:»): match — регулярний вираз (без урахування регістру), правило береться, лише якщо його перший інструмент є в запиті; steps — по кроку на кожну відповідь моделі: {tool, arguments} викликає інструмент, {text} — відповідь. Підстановки в аргументах: {date:today+2}, {date:next_monday+6} (пояс ai.stub.timezone), {catalog:N:вираз} — N-й ref послуги з каталогу в промпті, чий рядок містить вираз, {result:інструмент.шлях} — значення з останнього результату інструмента. Перші п'ять правил — п'ять фраз ТЗ на інструментах читання агента майстра (задача 1.5.5): Android проходить їх у dev з подіями turn.* і карткою відповіді; пропозиції змін (propose_*) додасть 1.5.6.",
+  "_comment": "Заглушка AI для dev без ключа OpenRouter (AI_DRIVER=stub, App\\Modules\\Ai\\Stub). transcript — що «розпізнає» будь-яке аудіо; його перекривають AI_STUB_TRANSCRIPT і, ще сильніше, ai:stub-transcript (стенограма в кеші: довільний текст або --phrase=<ключ transcripts>). transcripts — п'ять фраз ТЗ дослівно (арх. 8.5.7): ai:stub-transcript --phrase=book. agent — правила за командою майстра (для агента майстра — текст після «Команда майстра:»): match — регулярний вираз (без урахування регістру), правило береться, лише якщо його перший інструмент є в запиті; steps — по кроку на кожну відповідь моделі: {tool, arguments} викликає інструмент, {text} — відповідь. Підстановки в аргументах: {date:today+2}, {date:next_monday+6} (пояс ai.stub.timezone), {catalog:N:вираз} — N-й ref послуги з каталогу в промпті, чий рядок містить вираз, {result:інструмент.шлях} — значення з останнього результату інструмента («*» — список з усіх елементів: find_clients.candidates.*.c_ref). Перші п'ять правил — п'ять фраз ТЗ (арх. 8.5.7): інструменти читання (1.5.5) і пропозиції (propose_*, draft_broadcast — 1.5.6), тож Android проходить їх у dev з подіями turn.*, карткою плану (turn.plan) чи відповіді (turn.answer), підтвердженням і відкатом.",
   "transcript": "Який доступний час на післязавтра після обіду?",
   "transcripts": {
     "schedule": "наступний тиждень я працює в понеділок середу четверг за 10 до 6 вечора а в тятницю з обіду до пяти",
     "free_slots": "який доступний час є на манікюр післязавтра після обіду?",
     "book": "запиши Лену на пятнадцяту годину нігті",
     "cancel_rebook": "завтра на дванадцяту відміна - запиши іншу клієнту Надю, вона вже була вже була в нас",
-    "sick_day": "відміни всі мої записи на завтра, я захворіла"
+    "sick_day": "відміни всі мої записи на завтра, я захворіла",
+    "undo": "верни як було"
   },
   "default_text": "Це відповідь заглушки AI: у dev немає ключа OpenRouter, тож модель не викликалась.",
   "structured": {
@@ -17,6 +18,18 @@
   },
   "agent": [
     {
+      "match": "верни|як було|відкоти",
+      "steps": [
+        {
+          "tool": "propose_undo_last",
+          "arguments": {}
+        },
+        {
+          "text": "Пропоную повернути останню дію як було — перевірте картку."
+        }
+      ]
+    },
+    {
       "match": "захвор|всі (мої )?записи",
       "steps": [
         {
@@ -26,7 +39,33 @@
           }
         },
         {
-          "text": "Ось ваші записи на завтра. Скасувати їх і закрити день голосом можна буде після підтвердження в картці (наступна версія), поки — вручну в розкладі."
+          "tool": "propose_bulk_cancel",
+          "arguments": {
+            "date_from": "{date:today+1}",
+            "reason": "master_unavailable",
+            "notify_clients": true
+          }
+        },
+        {
+          "tool": "propose_day_off",
+          "arguments": {
+            "date_from": "{date:today+1}"
+          }
+        },
+        {
+          "tool": "draft_broadcast",
+          "arguments": {
+            "recipients": {
+              "appointment_refs": "{result:get_appointments.appointments.*.a_ref}"
+            },
+            "purpose": "cancellation_apology",
+            "text": "Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}",
+            "sms_text": "{ім'я}, я захворіла: запис {дата} о {час} скасовано, вибачте. Інший час: {посилання}",
+            "include_booking_link": true
+          }
+        },
+        {
+          "text": "Пропоную скасувати записи на завтра, закрити день і написати клієнткам — перевірте картку й підтвердьте."
         }
       ]
     },
@@ -41,7 +80,55 @@
           }
         },
         {
-          "text": "Подивилася розклад на наступний тиждень. Змінити графік голосом можна буде після підтвердження в картці (наступна версія), поки — вручну в розкладі."
+          "tool": "propose_schedule_override",
+          "arguments": {
+            "days": [
+              {
+                "date": "{date:next_monday}",
+                "intervals": [
+                  {
+                    "start": "10:00",
+                    "end": "18:00"
+                  }
+                ]
+              },
+              {
+                "date": "{date:next_monday+1}",
+                "day_off": true,
+                "inferred": true
+              },
+              {
+                "date": "{date:next_monday+2}",
+                "intervals": [
+                  {
+                    "start": "10:00",
+                    "end": "18:00"
+                  }
+                ]
+              },
+              {
+                "date": "{date:next_monday+3}",
+                "intervals": [
+                  {
+                    "start": "10:00",
+                    "end": "18:00"
+                  }
+                ]
+              },
+              {
+                "date": "{date:next_monday+4}",
+                "intervals": [
+                  {
+                    "start": "14:00",
+                    "end": "17:00"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "text": "Пропоную розклад на наступний тиждень — перевірте картку: вівторок не згадано, вважаю вихідним."
         }
       ]
     },
@@ -63,7 +150,28 @@
           }
         },
         {
-          "text": "Знайшла запис на завтра о 12:00 і клієнток на ім'я Надя, які вже були. Замінити запис поки можна вручну в розкладі."
+          "tool": "propose_cancel",
+          "arguments": {
+            "appointment_ref": "{result:get_appointments.appointments.0.a_ref}",
+            "reason": "client_cancelled",
+            "notify_client": false
+          }
+        },
+        {
+          "tool": "propose_booking",
+          "arguments": {
+            "client": {
+              "candidates": "{result:find_clients.candidates.*.c_ref}"
+            },
+            "date": "{date:today+1}",
+            "time": "12:00",
+            "service_refs": "{result:get_appointments.appointments.0.service_refs}",
+            "replaces_appointment_ref": "{result:get_appointments.appointments.0.a_ref}",
+            "spoken_name": "Надя"
+          }
+        },
+        {
+          "text": "Пропоную замінити запис на завтра о 12:00 — оберіть у картці, яку Надію записати."
         }
       ]
     },
@@ -115,13 +223,24 @@
           "arguments": {
             "date": "{date:today}",
             "time": "15:00",
-            "service_refs": [
-              "{catalog:1:манікюр}"
-            ]
+            "service_refs": "{result:get_client.recent.0.service_refs}"
           }
         },
         {
-          "text": "Перевірила 15:00 сьогодні. Записати клієнтку голосом можна буде після підтвердження в картці (наступна версія), поки — вручну в розкладі."
+          "tool": "propose_booking",
+          "arguments": {
+            "client": {
+              "ref": "{result:find_clients.candidates.0.c_ref}",
+              "candidates": "{result:find_clients.candidates.*.c_ref}"
+            },
+            "date": "{date:today}",
+            "time": "15:00",
+            "service_refs": "{result:get_client.recent.0.service_refs}",
+            "spoken_name": "Лена"
+          }
+        },
+        {
+          "text": "Пропоную записати Олену на 15:00 — перевірте картку й підтвердьте."
         }
       ]
     },

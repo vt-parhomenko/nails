@@ -197,6 +197,16 @@ it('keeps the credit ledger and the allowance history append-only and lets nails
         expect(sqlStateAsApp("update {$table} set {$column} = {$column}"))->toBe('42501');
     }
 
+    // Плани дій (1.5.6): плани й пункти не видаляються застосунком (строк — окремий retention), відгуки append-only, а
+    // журнал змін і далі append-only — поля плану й відкату заповнюються лише під час вставки.
+    foreach (['action_plans', 'action_items', 'ai_feedback', 'action_log'] as $table) {
+        expect(sqlStateAsApp("delete from {$table}"))->toBe('42501');
+    }
+
+    foreach (['ai_feedback' => 'kind', 'action_log' => 'inverse'] as $table => $column) {
+        expect(sqlStateAsApp("update {$table} set {$column} = {$column}"))->toBe('42501');
+    }
+
     $privileges = Probe::migrator()->selectOne(<<<'SQL'
         select has_table_privilege('nails_app', 'ai_models', 'INSERT, UPDATE') as models,
                has_table_privilege('nails_app', 'fx_rates', 'INSERT, UPDATE') as rates,

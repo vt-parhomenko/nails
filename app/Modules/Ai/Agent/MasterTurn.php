@@ -4,6 +4,7 @@ namespace App\Modules\Ai\Agent;
 
 use App\Modules\Ai\Actions\FinishAgentTurn;
 use App\Modules\Ai\Actions\RecordAgentSteps;
+use App\Modules\Ai\Agent\Tools\MasterTool;
 use App\Modules\Ai\Agent\Tools\ToolKit;
 use App\Modules\Ai\Contracts\AgentGateway;
 use App\Modules\Ai\Data\AgentMessage;
@@ -15,12 +16,15 @@ use App\Modules\Ai\Enums\AgentTurnError;
 use App\Modules\Ai\Enums\AgentTurnInput;
 use App\Modules\Ai\Enums\AgentTurnStatus;
 use App\Modules\Ai\Enums\AiRole;
+use App\Modules\Ai\Enums\PlanStatus;
 use App\Modules\Ai\Enums\StopReason;
 use App\Modules\Ai\Enums\VoiceSttMode;
 use App\Modules\Ai\Exceptions\AiUnavailable;
 use App\Modules\Ai\Exceptions\ModelChainUnavailable;
 use App\Modules\Ai\Exceptions\SttFailed;
 use App\Modules\Ai\Exceptions\VoiceInputRejected;
+use App\Modules\Ai\Plan\ActionPlan;
+use App\Modules\Ai\Plan\Plans;
 use App\Modules\Ai\Support\AgentTurnRows;
 use App\Modules\Ai\Support\VoiceRecognition;
 use App\Modules\Billing\Contracts\CostMeter;
@@ -50,9 +54,13 @@ use Throwable;
  * 4. AgentGateway::run ролі master_agent з межею часу 45 с мінус час розпізнавання (45 + 2 × 15 с STT не вміщаються в
  *    70 с Horizon) і перевіркою скасування перед кожним кроком; вичерпано кроки — ескалація тим самим ходом на
  *    master_agent_escalation із рештою часу й бюджету ходу (арх. 8.4);
- * 5. кроки — agent_steps; completed → turn.answer (картка з даних інструментів, AnswerCard) і turn.message (текст
- *    моделі), turn.completed; бюджет — turn_budget_exceeded, час — turn_timeout, кроки після ескалації —
- *    turn_steps_exceeded. Скасований хід нічого не публікує.
+ * 5. кроки — agent_steps; completed → turn.plan (план з пропозицій propose_*, картка CardRenderer; задача 1.5.6) або
+ *    turn.answer (картка з даних інструментів читання, AnswerCard), turn.clarification (питання ask_clarification),
+ *    turn.message (текст моделі), turn.completed; бюджет — turn_budget_exceeded, час — turn_timeout, кроки після
+ *    ескалації — turn_steps_exceeded. Скасований хід нічого не публікує. Хід без результату відкидає чернетку плану.
+ *
+ * Ескалація (арх. 8.4): вичерпано кроки без результату або два невалідні виклики propose_* поспіль (PlanDraft) — той
+ * самий хід ще раз сильнішою моделлю з чистою чернеткою плану.
  *
  * Хід не повторюється (tries = 1, арх. 8.2): майстер повторює команду сам, розпізнаний текст зберігається.
  */
@@ -70,6 +78,7 @@ final readonly class MasterTurn
         private CostMeter $meter,
         private RecordAgentSteps $recordSteps,
         private FinishAgentTurn $finish,
+        private Plans $plans,
         private RealtimePublisher $publisher,
         private RealtimeTopics $topics,
         private LoggerInterface $log,
@@ -120,6 +129,11 @@ final readonly class MasterTurn
             $events = new TurnEvents($this->publisher, $this->topics, $this->log, $tenantId, $turn->userId, $turnId);
             $this->fail($turn, $events, AgentTurnError::TurnTimeout, [], microtime(true));
         }
+
+        $this->db->run($tenantId, fn (Connection $db): int => $db->table('action_plans')
+            ->where('turn_id', $turnId)
+            ->where('status', PlanStatus::Draft->value)
+            ->update(['status' => PlanStatus::Discarded->value, 'updated_at' => AgentTurnRows::at(CarbonImmutable::now())]));
     }
 
     /**
@@ -226,7 +240,25 @@ final readonly class MasterTurn
             ];
         });
         [$ctx, $instructions, $prompt, $history] = $prepared;
-        $tools = $this->toolset->make(new ToolKit($ctx, $this->db, $events, $log, $catalog));
+        $draft = new PlanDraft($ctx, $this->plans);
+        $tools = $this->toolset->make(new ToolKit($ctx, $this->db, $events, $log, $catalog, $draft));
+
+        try {
+            $this->decide($turn, $draft, $tools, $instructions, $prompt, $history, $log, $events, $latencies, $started, $deadline);
+        } catch (Throwable $e) {
+            $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
+
+            throw $e;
+        }
+    }
+
+    /**
+     * @param  list<MasterTool>  $tools
+     * @param  list<AgentMessage>  $history
+     * @param  array<string, int>  $latencies
+     */
+    private function decide(AgentTurn $turn, PlanDraft $draft, array $tools, string $instructions, string $prompt, array $history, ToolCallLog $log, TurnEvents $events, array $latencies, float $started, float $deadline): void
+    {
         $cancelled = fn (): bool => $this->db->run($turn->tenantId, fn (Connection $db): ?AgentTurnStatus => AgentTurnRows::status($db, $turn->id)) === AgentTurnStatus::Cancelled;
         $events->status((string) __('agent.status.thinking'));
         $agentStarted = microtime(true);
@@ -244,11 +276,13 @@ final readonly class MasterTurn
                 turnId: $turn->id,
                 timeoutSeconds: (int) floor($deadline - microtime(true)),
                 cancelled: $cancelled,
+                escalate: $draft->shouldEscalate(...),
             ));
             $results[] = [$result, false];
 
-            if ($result->stopReason === StopReason::MaxSteps) {
+            if ($result->stopReason === StopReason::MaxSteps || $result->stopReason === StopReason::Escalate) {
                 $escalated = true;
+                $this->db->run($turn->tenantId, fn (Connection $db) => $draft->restart($db));
                 $events->status((string) __('agent.status.escalated'));
                 $budget = $this->meter->runBudget($turn->tenantId, AiRole::MasterAgentEscalation->runBudget());
                 $result = $this->gateway->run(new AgentRequest(
@@ -267,16 +301,19 @@ final readonly class MasterTurn
             }
         } catch (InsufficientCredits) {
             $this->recordSteps($turn, $results, $log);
+            $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
             $this->fail($turn, $events, AgentTurnError::CreditsExhausted, $latencies, $started, $escalated);
 
             return;
         } catch (DailyAiLimitExceeded) {
             $this->recordSteps($turn, $results, $log);
+            $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
             $this->fail($turn, $events, AgentTurnError::AiDailyLimit, $latencies, $started, $escalated);
 
             return;
         } catch (AiUnavailable|ModelChainUnavailable|UsageCostUnknown) {
             $this->recordSteps($turn, $results, $log);
+            $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
             $this->fail($turn, $events, AgentTurnError::AiUnavailable, $latencies, $started, $escalated);
 
             return;
@@ -290,41 +327,66 @@ final readonly class MasterTurn
             StopReason::Completed, StopReason::Cancelled => null,
             StopReason::Budget => AgentTurnError::TurnBudgetExceeded,
             StopReason::Timeout => AgentTurnError::TurnTimeout,
-            StopReason::MaxSteps => AgentTurnError::TurnStepsExceeded,
+            StopReason::MaxSteps, StopReason::Escalate => AgentTurnError::TurnStepsExceeded,
         };
 
         if ($result->stopReason === StopReason::Cancelled) {
+            $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
             $this->finishCancelled($turn, $result, $escalated, $latencies, $started);
 
             return;
         }
 
         if ($error !== null) {
+            $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
             $this->fail($turn, $events, $error, $latencies, $started, $escalated, $result->model(), $versions);
 
             return;
         }
 
+        $clarification = $draft->clarification();
         $text = trim($result->text);
-        $card = AnswerCard::from($log);
+        $text = $text === '' && $clarification !== null ? $clarification['question'] : $text;
         $latencies['total_ms'] = (int) round((microtime(true) - $started) * 1000);
-        $finished = $this->db->run($turn->tenantId, fn (Connection $db): bool => $this->finish->handle(
-            $db, $turn->id, AgentTurnStatus::Completed, CarbonImmutable::now(),
-            responseText: $text === '' ? null : $text,
-            answer: $card,
-            model: $result->model(),
-            escalated: $escalated,
-            stageLatencies: $latencies,
-            promptVersion: $versions[0],
-            toolsVersion: $versions[1],
-        ));
+        $now = CarbonImmutable::now();
+
+        /** @var array{bool, ActionPlan|null, array<string, mixed>|null} $outcome */
+        $outcome = $this->db->run($turn->tenantId, function (Connection $db) use ($turn, $draft, $log, $text, $clarification, $result, $escalated, $latencies, $versions, $now): array {
+            // Хід уже скасовано (нова команда) — план не пропонуємо; чернетку відкинуто нижче.
+            if (AgentTurnRows::status($db, $turn->id) !== AgentTurnStatus::Running) {
+                $draft->discard($db);
+            }
+
+            $plan = $draft->finalize($db, $now);
+            $card = $plan === null ? AnswerCard::from($log) : null;
+            $finished = $this->finish->handle(
+                $db, $turn->id, AgentTurnStatus::Completed, $now,
+                responseText: $text === '' ? null : $text,
+                answer: $card,
+                model: $result->model(),
+                escalated: $escalated,
+                stageLatencies: $latencies,
+                promptVersion: $versions[0],
+                toolsVersion: $versions[1],
+                clarification: $clarification,
+            );
+
+            return [$finished, $plan, $card];
+        });
+        [$finished, $plan, $card] = $outcome;
 
         if (! $finished) {
             return;
         }
 
-        if ($card !== null) {
+        if ($plan !== null) {
+            $events->publish('turn.plan', ['plan_id' => $plan->id, 'version' => $plan->version, 'card' => $plan->card]);
+        } elseif ($card !== null) {
             $events->publish('turn.answer', ['card' => $card]);
+        }
+
+        if ($clarification !== null) {
+            $events->publish('turn.clarification', $clarification);
         }
 
         if ($text !== '') {
@@ -374,13 +436,18 @@ final readonly class MasterTurn
             ->whereNotNull('transcript')
             ->orderByDesc('created_at')
             ->limit(max(0, (int) config('ai.master.history_exchanges', 3)))
-            ->get(['transcript', 'response_text', 'answer']);
+            ->get(['transcript', 'response_text', 'answer', 'plan_id']);
 
         $messages = [];
 
         foreach (array_reverse($rows->all()) as $row) {
             $answer = is_string($row->answer) ? json_decode($row->answer, true) : null;
-            $card = is_array($answer) && is_string($answer['title'] ?? null) ? ' '.__('agent.prompt.history_card', ['title' => $answer['title']]) : '';
+            $planTitle = is_string($row->plan_id) ? $db->table('action_plans')->where('id', $row->plan_id)->value('title') : null;
+            $card = match (true) {
+                is_string($planTitle) => ' '.__('agent.prompt.history_plan', ['title' => $planTitle]),
+                is_array($answer) && is_string($answer['title'] ?? null) => ' '.__('agent.prompt.history_card', ['title' => $answer['title']]),
+                default => '',
+            };
             $messages[] = new AgentMessage(AgentMessage::USER, (string) $row->transcript);
             $messages[] = new AgentMessage(AgentMessage::ASSISTANT, trim(($row->response_text ?? '').$card) ?: '—');
         }

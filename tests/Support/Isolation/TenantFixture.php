@@ -8,6 +8,9 @@ use App\Modules\Ai\Actions\StoreAiPayload;
 use App\Modules\Ai\Actions\StoreVoiceInput;
 use App\Modules\Ai\Data\NewVoiceInput;
 use App\Modules\Ai\Data\Transcript;
+use App\Modules\Ai\Enums\PlanItemType;
+use App\Modules\Ai\Plan\ActionPlan;
+use App\Modules\Ai\Plan\PlanItem;
 use App\Modules\Billing\Actions\RecordUsage;
 use App\Modules\Billing\Actions\SetCreditAllowance;
 use App\Modules\Billing\Data\AllowanceSettings;
@@ -27,6 +30,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
+use Tests\Support\Ai\MasterScenario;
 use Tests\Support\Ai\OpenRouterFake;
 use Tests\Support\Api\MasterApi;
 use Tests\Support\Api\PublicApi;
@@ -87,6 +91,8 @@ final readonly class TenantFixture
         public string $monday,
         /** Хід агента майстра власниці (завершений, з кроками й ref сесії; задача 1.5.5). */
         public string $agentTurn,
+        /** План дій агента (1.5.6): виконаний і відкочений (є й план відкату). */
+        public string $agentPlan,
     ) {}
 
     public static function create(TestCase $test, string $label): self
@@ -167,6 +173,7 @@ final readonly class TenantFixture
 
         self::credits($tenant);
         $agentTurn = self::agentTurn($test, $ownerToken);
+        $agentPlan = self::agentPlan($test, $ownerToken, $owner, $agentTurn, $monday->addDays(56)->toDateString());
 
         PublicApi::fakeTurnstile();
         app('auth')->forgetGuards();
@@ -214,6 +221,7 @@ final readonly class TenantFixture
             portfolioItem: $portfolioItem,
             monday: $monday->toDateString(),
             agentTurn: $agentTurn,
+            agentPlan: $agentPlan,
         );
     }
 
@@ -279,6 +287,33 @@ final readonly class TenantFixture
         ])->assertStatus(202)->json('data.id');
 
         return is_string($turn) ? $turn : throw new RuntimeException('POST /agent/turns returned no turn id.');
+    }
+
+    /**
+     * План дій агента (1.5.6): чернетка ходу фікстури з двома пунктами (вихідний і перерва на далеку дату) → пропозиція →
+     * правка (вимкнути перерву, ai_feedback) → підтвердження (виняток розкладу й action_log з планом) → відкат (план
+     * відкату, виняток видалено). Тож у action_plans, action_items, ai_feedback і action_log є рядки обох тенантів.
+     *
+     * @param  array{tenant: string, user: string, staff: string, membership: string}  $owner
+     */
+    private static function agentPlan(TestCase $test, string $token, array $owner, string $turn, string $date): string
+    {
+        $session = (string) Seed::db()->table('agent_turns')->where('id', $turn)->value('session_id');
+        $kit = MasterScenario::kit($owner, session: $session, turn: $turn);
+        $plan = $kit->db->run($owner['tenant'], function (Connection $db) use ($kit, $owner, $date): ?ActionPlan {
+            $kit->plan->add($db, [
+                new PlanItem(null, 0, '', PlanItemType::SetDayOff, ['staff_id' => $owner['staff'], 'date' => $date]),
+                new PlanItem(null, 0, '', PlanItemType::BlockTime, ['staff_id' => $owner['staff'], 'date' => $date, 'work' => [['start' => '12:00', 'end' => '13:00']]]),
+            ]);
+
+            return $kit->plan->finalize($db, CarbonImmutable::now());
+        }) ?? throw new RuntimeException('The fixture plan was not proposed.');
+
+        self::call($test, $token, 'PATCH', "/api/v1/agent/plans/{$plan->id}/items/2", ['toggle' => ['key' => 'enabled', 'value' => false]], ['If-Match' => '1'])->assertOk();
+        self::call($test, $token, 'POST', "/api/v1/agent/plans/{$plan->id}/confirm", ['version' => 2], ['Idempotency-Key' => (string) Str::uuid()])->assertOk();
+        self::call($test, $token, 'POST', "/api/v1/agent/plans/{$plan->id}/undo")->assertOk();
+
+        return $plan->id;
     }
 
     /**

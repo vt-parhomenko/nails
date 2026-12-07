@@ -23,6 +23,8 @@ final readonly class AgentRequest
      * @param  int|null  $budgetMicros  скільки лишилося з бюджету ходу (менше за CostMeter::runBudget(), коли частину вже
      *                                  витратила попередня спроба: ескалація ділить бюджет ходу з першою, арх. 8.4, 8.9)
      * @param  (Closure(): bool)|null  $cancelled  чи скасовано хід: перевіряється перед кожним кроком (StopReason::Cancelled)
+     * @param  (Closure(): bool)|null  $escalate  чи зупинити спробу для ескалації (два невалідні propose_* поспіль, арх. 8.4):
+     *                                            перевіряється перед кожним кроком (StopReason::Escalate)
      */
     public function __construct(
         public string $tenantId,
@@ -36,5 +38,6 @@ final readonly class AgentRequest
         public ?int $timeoutSeconds = null,
         public ?int $budgetMicros = null,
         public ?Closure $cancelled = null,
+        public ?Closure $escalate = null,
     ) {}
 }

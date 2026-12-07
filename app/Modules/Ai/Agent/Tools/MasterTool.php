@@ -9,6 +9,8 @@ use App\Modules\Ai\Agent\ToolCallLog;
 use App\Modules\Ai\Agent\ToolError;
 use App\Modules\Ai\Contracts\AgentTool;
 use App\Modules\Ai\Enums\AgentRefType;
+use App\Modules\Ai\Plan\ActionPlan;
+use App\Modules\Ai\Plan\CardRenderer;
 use App\Modules\Ai\Support\Redact;
 use App\Platform\Support\LocalDateRange;
 use App\Platform\Tenancy\TenantDb;
@@ -77,8 +79,26 @@ abstract class MasterTool implements AgentTool
         /** @var array<string, mixed> $result */
         $result = Redact::deep($result);
         $this->kit->log->record($this->name(), $arguments, $result, $this->card, $this->title);
+        $this->recorded($result);
 
         return $result;
+    }
+
+    /**
+     * Після виклику (задача 1.5.6): пропозиції рахують невалідні виклики поспіль для ескалації (арх. 8.4).
+     *
+     * @param  array<string, mixed>  $result
+     */
+    protected function recorded(array $result): void {}
+
+    /**
+     * Пункти плану для моделі: [{seq, type, status, enabled, summary_uk, …}] (задача 1.5.6).
+     *
+     * @return list<array<string, mixed>>
+     */
+    protected function overview(ActionPlan $plan): array
+    {
+        return app(CardRenderer::class)->overview($plan);
     }
 
     protected function ctx(): MasterContext

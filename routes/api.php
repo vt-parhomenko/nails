@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Ai\Http\Controllers\AgentPlanController;
 use App\Modules\Ai\Http\Controllers\AgentTurnController;
 use App\Modules\Ai\Http\Controllers\VocabularyController;
 use App\Modules\Billing\Http\Controllers\UsageController;
@@ -118,6 +119,14 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::prefix('agent/turns/{turn}')->where(['turn' => RoutePatterns::UUID])->name('agent.turns.')->group(function () {
                 Route::get('/', [AgentTurnController::class, 'show'])->name('show');
                 Route::post('cancel', [AgentTurnController::class, 'cancel'])->name('cancel');
+            });
+            // План дій агента: картка, правки, підтвердження, відхилення, відкат (задача 1.5.6, арх. 8.5.4, 8.5.6).
+            Route::prefix('agent/plans/{plan}')->where(['plan' => RoutePatterns::UUID])->name('agent.plans.')->group(function () {
+                Route::get('/', [AgentPlanController::class, 'show'])->name('show');
+                Route::patch('items/{seq}', [AgentPlanController::class, 'updateItem'])->where('seq', '[1-9][0-9]{0,2}')->middleware('if.match')->name('items.update');
+                Route::post('confirm', [AgentPlanController::class, 'confirm'])->middleware('idempotent:agent_plan_confirm')->name('confirm');
+                Route::post('reject', [AgentPlanController::class, 'reject'])->name('reject');
+                Route::post('undo', [AgentPlanController::class, 'undo'])->name('undo');
             });
 
             // Лендінг і портфоліо (арх. 7.4, 11.7, задача 1.3.1).

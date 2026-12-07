@@ -4,11 +4,13 @@ namespace Tests\Support\Ai;
 
 use App\Modules\Ai\Agent\AgentCatalog;
 use App\Modules\Ai\Agent\MasterContext;
+use App\Modules\Ai\Agent\PlanDraft;
 use App\Modules\Ai\Agent\RelativeDateResolver;
 use App\Modules\Ai\Agent\ToolCallLog;
 use App\Modules\Ai\Agent\ToolRefGuard;
 use App\Modules\Ai\Agent\Tools\ToolKit;
 use App\Modules\Ai\Agent\TurnEvents;
+use App\Modules\Ai\Plan\Plans;
 use App\Modules\Catalog\Contracts\ServiceDirectory;
 use App\Modules\Clients\Actions\SeedNameVariants;
 use App\Modules\Identity\Data\Member;
@@ -151,7 +153,7 @@ final class MasterScenario
      *
      * @param  array{tenant: string, user: string, staff: string, membership: string}  $member
      */
-    public static function kit(array $member, MembershipRole $role = MembershipRole::Owner, ?string $session = null): ToolKit
+    public static function kit(array $member, MembershipRole $role = MembershipRole::Owner, ?string $session = null, ?string $turn = null): ToolKit
     {
         $tenant = $member['tenant'];
         $session ??= self::session($member);
@@ -172,7 +174,7 @@ final class MasterScenario
             tenant: $profile,
             now: $now,
             sessionId: $session,
-            turnId: (string) Str::uuid7(),
+            turnId: $turn ?? (string) Str::uuid7(),
             refs: new ToolRefGuard($tenant, $session, $now->addDay()),
             dates: new RelativeDateResolver(self::TZ),
             afterLunchStartsAt: '13:00',
@@ -180,7 +182,7 @@ final class MasterScenario
         );
         $events = new TurnEvents(app(RealtimePublisher::class), app(RealtimeTopics::class), app(LoggerInterface::class), $tenant, $member['user'], $ctx->turnId);
 
-        return new ToolKit($ctx, $db, $events, new ToolCallLog, new AgentCatalog(app(ServiceDirectory::class)));
+        return new ToolKit($ctx, $db, $events, new ToolCallLog, new AgentCatalog(app(ServiceDirectory::class)), new PlanDraft($ctx, app(Plans::class)));
     }
 
     /**

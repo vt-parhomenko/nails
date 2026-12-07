@@ -28,7 +28,8 @@ use Laravel\Ai\Tools\ToolNameResolver;
  * Детермінована заглушка LLM для dev без ключа OpenRouter (AI_DRIVER=stub, лише local/testing): за останньою реплікою
  * користувача (для агента майстра — за самою командою) обирає правило StubScenarios, крок правила — за кількістю
  * відповідей агента після цієї репліки: виклик інструмента (якщо такий інструмент є в запиті; аргументи — з
- * підстановками дат, ref каталогу й результатів попередніх інструментів) або текст; охоронцю — структурована відповідь. Відповідь має форму
+ * підстановками дат, ref каталогу й результатів попередніх інструментів, «*» — список з усіх елементів) або текст;
+ * охоронцю — структурована відповідь. Відповідь має форму
  * відповіді OpenRouter (id, model, usage.cost за цінами каталогу), тож облік, бюджет і ai_payloads працюють так само.
  */
 final readonly class StubTextGateway implements StepTextGateway
@@ -210,15 +211,29 @@ final readonly class StubTextGateway implements StepTextGateway
 
                 $value = is_string($result->result) ? json_decode($result->result, true) : $result->result;
 
-                foreach ($path === '' ? [] : explode('.', $path) as $segment) {
-                    $value = is_array($value) ? ($value[$segment] ?? null) : null;
-                }
-
-                return $value;
+                return self::dig($value, $path === '' ? [] : explode('.', $path));
             }
         }
 
         return null;
+    }
+
+    /**
+     * Значення за шляхом: ключі й індекси, «*» — кожен елемент списку (find_clients.candidates.*.c_ref → список ref).
+     *
+     * @param  list<string>  $segments
+     */
+    private static function dig(mixed $value, array $segments): mixed
+    {
+        foreach ($segments as $i => $segment) {
+            if ($segment === '*') {
+                return is_array($value) ? array_values(array_map(static fn (mixed $item): mixed => self::dig($item, array_slice($segments, $i + 1)), $value)) : null;
+            }
+
+            $value = is_array($value) ? ($value[$segment] ?? null) : null;
+        }
+
+        return $value;
     }
 
     private function costMicros(string $model, int $promptTokens, int $completionTokens): int

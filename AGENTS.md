@@ -181,6 +181,14 @@
   змінює `prompt_version`/`tools_version` ходу. Нова фраза для dev — правило в `resources/ai/stub-scenarios.json` (підстановки дат, ref
   каталогу й результатів); перевірити хід з консолі — `ai:master-turn {slug} --phrase=…`. Тести — кабінет `Tests\Support\Ai\MasterScenario`
   (арх. 8.5.7) і `OpenRouterFake`; jsonb переставляє ключі — у порівняннях з `agent_steps` порядок ключів не важить.
+- План дій агента (арх. 8.15, задача 1.5.6): агент змінює дані лише пропозиціями — підклас `Agent\Tools\ProposalTool` додає пункти в
+  чернетку ходу (`PlanDraft`) і нічого не змінює; новий тип пункту — випадок `PlanItemType` (і CHECK), обробник
+  `Plan\Items\*Handler` (scope для lock-ів, preview для картки, apply через доменну Action, blocks) у `Plan\ItemHandlers`, а зворотна
+  операція його рядків журналу — у `Plan\Inverses`. Виконує пункти лише `Plan\PlanRunner`: пробний прогін — ті самі Actions у
+  точці збереження з відкатом (`dryRun` в Actions немає), виконання — групами в точках збереження під `TenantLocks::forPlan()`
+  (усі lock-и до повторної перевірки). Поля плану в `action_log` пише `Platform\Audit\ActionLogScope` під час вставки (журнал
+  append-only). Картка — лише `CardRenderer` з `validation.preview` пунктів (текст моделі — лише в чернетці розсилки), кожен блок
+  з `fallback_text`. Розсилка етапу 1 outbox не пише (ручні `contact_action`).
 - Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (стрічка `staff_notifications` у транзакції тенанта,
   push через `StaffPush` після коміту); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
   (журнал і пошта), без ПД.

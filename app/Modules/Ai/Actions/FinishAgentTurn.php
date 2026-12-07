@@ -10,7 +10,8 @@ use Illuminate\Database\Connection;
 use LogicException;
 
 /**
- * Завершити хід агента майстра (задача 1.5.5): completed з відповіддю (текст і картка) або failed з кодом; модель, чи
+ * Завершити хід агента майстра (задача 1.5.5): completed з відповіддю (текст, картка, уточнювальне питання 1.5.6) або
+ * failed з кодом; модель, чи
  * була ескалація, собівартість ходу (сума usage_events ходу: STT і кроки LLM), затримки етапів. Лише активний хід:
  * скасований майстром посеред роботи лишається скасованим (false — результат не публікується).
  */
@@ -19,6 +20,7 @@ final class FinishAgentTurn
     /**
      * @param  array<string, mixed>|null  $answer
      * @param  array<string, int>  $stageLatencies
+     * @param  array{question: string, options: list<string>}|null  $clarification  уточнювальне питання ходу (1.5.6)
      */
     public function handle(
         Connection $db,
@@ -33,6 +35,7 @@ final class FinishAgentTurn
         array $stageLatencies = [],
         ?string $promptVersion = null,
         ?string $toolsVersion = null,
+        ?array $clarification = null,
     ): bool {
         if (! in_array($status, [AgentTurnStatus::Completed, AgentTurnStatus::Failed], true) || ($status === AgentTurnStatus::Failed) !== ($error !== null)) {
             throw new LogicException('A turn finishes completed without an error or failed with one.');
@@ -43,6 +46,7 @@ final class FinishAgentTurn
             'status' => $status->value,
             'response_text' => $responseText === null ? null : mb_substr($responseText, 0, 2000),
             'answer' => $answer === null ? null : json_encode($answer, JSON_UNESCAPED_UNICODE),
+            'clarification' => $clarification === null ? null : json_encode($clarification, JSON_UNESCAPED_UNICODE),
             'error_code' => $error?->value,
             'escalated' => $escalated,
             'cost_micros' => $cost,

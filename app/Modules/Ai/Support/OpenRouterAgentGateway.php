@@ -61,6 +61,7 @@ final readonly class OpenRouterAgentGateway implements AgentGateway
             turnId: $request->turnId,
             toolBytes: self::toolBytes($request->tools),
             cancelled: $request->cancelled,
+            escalate: $request->escalate,
         );
         $middleware = [
             new BudgetMiddleware($run, $this->estimator),

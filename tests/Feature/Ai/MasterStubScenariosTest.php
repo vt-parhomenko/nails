@@ -11,10 +11,10 @@ use Tests\Support\Ai\OpenRouterFake;
 use Tests\Support\Realtime\RecordingRealtimePublisher;
 
 /*
- * П'ять фраз ТЗ на заглушці AI (AI_DRIVER=stub, задача 1.5.5): у dev без ключа OpenRouter Android проходить їх наскрізно —
- * POST /agent/turns → розпізнавання (ai:stub-transcript) → інструменти читання агента майстра за сценаріями
- * resources/ai/stub-scenarios.json → turn.* і картка відповіді. Перевіряє, що сценарії заглушки справді працюють з
- * інструментами цієї задачі: дати й ref з підстановок розв'язуються, жоден виклик не дає помилки.
+ * П'ять фраз ТЗ на заглушці AI (AI_DRIVER=stub, задачі 1.5.5–1.5.6): у dev без ключа OpenRouter Android проходить їх
+ * наскрізно — POST /agent/turns → розпізнавання (ai:stub-transcript) → інструменти читання й пропозиції агента майстра
+ * за сценаріями resources/ai/stub-scenarios.json → turn.* і картка відповіді чи плану. Перевіряє, що сценарії заглушки
+ * справді працюють з інструментами: дати й ref з підстановок розв'язуються, жоден виклик не дає помилки.
  */
 
 beforeEach(function () {
@@ -56,23 +56,25 @@ function stubTurn(object $test, string $text): array
     return [$turn, $calls];
 }
 
-it('walks through the five phrases of the spec with the read tools', function (string $key, array $tools, ?string $title) {
+it('walks through the five phrases of the spec with the read tools and the proposals', function (string $key, array $tools, ?string $answer, ?string $plan) {
     $phrase = json_decode((string) file_get_contents(resource_path('ai/stub-scenarios.json')), true)['transcripts'][$key];
 
     [$turn, $calls] = stubTurn($this, $phrase);
+    $card = $turn['plan_id'] === null ? null : DB::connection('pgsql_migrator')->table('action_plans')->where('id', $turn['plan_id'])->value('card');
 
     expect($turn['status'])->toBe('completed')
         ->and($turn['transcript'])->toBe($phrase)
         ->and($turn['message'])->not->toBeEmpty()
         ->and(array_column($calls, 0))->toBe($tools)
         ->and(array_filter($calls, fn (array $call): bool => ($call[2]['ok'] ?? false) !== true))->toBe([])
-        ->and($turn['answer']['title'] ?? null)->toBe($title);
+        ->and($turn['answer']['title'] ?? null)->toBe($answer)
+        ->and($card === null ? null : json_decode($card, true)['title'])->toBe($plan);
 })->with([
-    'schedule' => ['schedule', ['get_schedule'], 'Пн, 7 грудня — нд, 13 грудня'],
-    'free_slots' => ['free_slots', ['find_free_slots', 'find_free_slots'], 'Вт, 8 грудня, після 14:00'],
-    'book' => ['book', ['find_clients', 'get_client', 'check_slot'], 'Нд, 6 грудня, 15:00'],
-    'cancel_rebook' => ['cancel_rebook', ['get_appointments', 'find_clients'], 'Записи: пн, 7 грудня, 12:00'],
-    'sick_day' => ['sick_day', ['get_appointments'], 'Записи: пн, 7 грудня'],
+    'schedule' => ['schedule', ['get_schedule', 'propose_schedule_override'], null, 'Розклад на пн, 7 грудня — пт, 11 грудня'],
+    'free_slots' => ['free_slots', ['find_free_slots', 'find_free_slots'], 'Вт, 8 грудня, після 14:00', null],
+    'book' => ['book', ['find_clients', 'get_client', 'check_slot', 'propose_booking'], null, 'Новий запис: нд, 6 грудня, 15:00'],
+    'cancel_rebook' => ['cancel_rebook', ['get_appointments', 'find_clients', 'propose_cancel', 'propose_booking'], null, 'Заміна запису: пн, 7 грудня, 12:00'],
+    'sick_day' => ['sick_day', ['get_appointments', 'propose_bulk_cancel', 'propose_day_off', 'draft_broadcast'], null, 'Пн, 7 грудня: скасувати 1 запис і закрити день'],
 ]);
 
 it('resolves the refs and dates of the stub steps against the real data', function () {
@@ -110,7 +112,7 @@ it('takes the phrase from ai:stub-transcript for a voice command', function () {
 
     expect($turn['status'])->toBe('completed')
         ->and($turn['transcript'])->toBe('відміни всі мої записи на завтра, я захворіла')
-        ->and($types)->toBe(['turn.accepted', 'turn.status', 'turn.transcript', 'turn.status', 'turn.status', 'turn.answer', 'turn.message', 'turn.completed'])
+        ->and($types)->toBe(['turn.accepted', 'turn.status', 'turn.transcript', 'turn.status', 'turn.status', 'turn.status', 'turn.status', 'turn.status', 'turn.plan', 'turn.message', 'turn.completed'])
         ->and(DB::connection('pgsql_migrator')->table('usage_events')->where('turn_id', $id)->pluck('provider')->unique()->all())->toBe(['stub']);
 
     Http::assertNothingSent();

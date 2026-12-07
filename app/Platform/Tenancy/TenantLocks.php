@@ -50,6 +50,39 @@ final readonly class TenantLocks
         }
     }
 
+    /**
+     * Підтвердження плану агента (PlanExecutor, арх. 6.5, 8.5.4; задача 1.5.6): усі lock-и зачеплених майстрів і дат —
+     * одразу, до повторної перевірки пунктів, у тому самому порядку, що forBooking: спільний key(tenant, 'rules') → для
+     * кожного майстра за staff_id key(tenant, staff, 'schedule') — ексклюзивний, якщо план змінює його розклад (вихідний,
+     * виняток, шаблон), інакше спільний → ексклюзивні key(tenant, staff, date) за зростанням дат. Тож клієнтський запис і
+     * «вихідний» плану на ту саму дату серіалізуються, а підвищення спільного lock розкладу до ексклюзивного посеред
+     * транзакції (дедлок із записом, що вже тримає спільний) не потрібне.
+     *
+     * @param  array<string, list<string>>  $datesByStaff  майстер → локальні дати Y-m-d
+     * @param  list<string>  $scheduleStaffIds  майстри, чий розклад змінює план
+     */
+    public function forPlan(Connection $db, array $datesByStaff, array $scheduleStaffIds): void
+    {
+        $this->assertInTransaction($db);
+
+        foreach ($scheduleStaffIds as $staffId) {
+            $datesByStaff[$staffId] ??= [];
+        }
+
+        ksort($datesByStaff, SORT_STRING);
+        $this->lock($db, $this->key(null, 'rules'), shared: true);
+
+        foreach ($datesByStaff as $staffId => $dates) {
+            $this->lock($db, $this->key((string) $staffId, 'schedule'), shared: ! in_array($staffId, $scheduleStaffIds, true));
+            $dates = array_values(array_unique($dates));
+            sort($dates, SORT_STRING);
+
+            foreach ($dates as $date) {
+                $this->lock($db, $this->key((string) $staffId, $date), shared: false);
+            }
+        }
+    }
+
     /** Будь-яка мутація розкладу майстра: тижневий шаблон, винятки всіх режимів (арх. 6.5; задача 1.2.2). */
     public function scheduleExclusive(Connection $db, string $staffId): void
     {

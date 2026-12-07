@@ -160,6 +160,20 @@ final class IsolationProbes
             new P('GET api/v1/agent/turns/{}', 'owner turn by the master', $master, 'GET', "/api/v1/agent/turns/{$s->agentTurn}", expect: [404]),
             new P('POST api/v1/agent/turns/{}/cancel', 'own finished', $owner, 'POST', "/api/v1/agent/turns/{$s->agentTurn}/cancel"),
             new P('POST api/v1/agent/turns/{}/cancel', 'other', $owner, 'POST', "/api/v1/agent/turns/{$o->agentTurn}/cancel", expect: [404]),
+
+            // План дій агента (1.5.6): план бачить і змінює лише той, хто його отримав; план фікстури виконано й відкочено,
+            // тож свої зміни — 409 (plan_stale, undo_conflict), чужі — 404.
+            new P('GET api/v1/agent/plans/{}', 'own', $owner, 'GET', "/api/v1/agent/plans/{$s->agentPlan}"),
+            new P('GET api/v1/agent/plans/{}', 'other', $owner, 'GET', "/api/v1/agent/plans/{$o->agentPlan}", expect: [404]),
+            new P('GET api/v1/agent/plans/{}', 'owner plan by the master', $master, 'GET', "/api/v1/agent/plans/{$s->agentPlan}", expect: [404]),
+            new P('PATCH api/v1/agent/plans/{}/items/{}', 'own executed', $owner, 'PATCH', "/api/v1/agent/plans/{$s->agentPlan}/items/1", ['toggle' => ['key' => 'enabled', 'value' => false]], ['If-Match' => '2'], [409]),
+            new P('PATCH api/v1/agent/plans/{}/items/{}', 'other', $owner, 'PATCH', "/api/v1/agent/plans/{$o->agentPlan}/items/1", ['toggle' => ['key' => 'enabled', 'value' => false]], ['If-Match' => '2'], [404]),
+            new P('POST api/v1/agent/plans/{}/confirm', 'own executed', $owner, 'POST', "/api/v1/agent/plans/{$s->agentPlan}/confirm", ['version' => 2], $key, [409]),
+            new P('POST api/v1/agent/plans/{}/confirm', 'other', $owner, 'POST', "/api/v1/agent/plans/{$o->agentPlan}/confirm", ['version' => 2], $key, [404]),
+            new P('POST api/v1/agent/plans/{}/reject', 'own executed', $owner, 'POST', "/api/v1/agent/plans/{$s->agentPlan}/reject", expect: [409]),
+            new P('POST api/v1/agent/plans/{}/reject', 'other', $owner, 'POST', "/api/v1/agent/plans/{$o->agentPlan}/reject", expect: [404]),
+            new P('POST api/v1/agent/plans/{}/undo', 'own reverted', $owner, 'POST', "/api/v1/agent/plans/{$s->agentPlan}/undo", expect: [409]),
+            new P('POST api/v1/agent/plans/{}/undo', 'other', $owner, 'POST', "/api/v1/agent/plans/{$o->agentPlan}/undo", expect: [404]),
             new P('PATCH api/v1/tenant', 'slug of the other tenant', $owner, 'PATCH', '/api/v1/tenant', ['slug' => $o->slug], ['If-Match' => '2'], [412, 422]),
 
             // Лендінг і портфоліо.

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Tenants\Support;
 
+use App\Modules\Booking\Enums\ReferralSource;
 use App\Modules\Tenants\Contracts\TenantDirectory;
 use App\Modules\Tenants\Data\PublicContacts;
 use App\Modules\Tenants\Data\StaffMember;
@@ -17,6 +18,13 @@ final class EloquentTenantDirectory implements TenantDirectory
         $timezone = Tenant::query()->whereKey($tenantId)->value('timezone');
 
         return is_string($timezone) ? $timezone : null;
+    }
+
+    public function bookingUrl(string $tenantId): ?string
+    {
+        $slug = Tenant::query()->whereKey($tenantId)->value('slug');
+
+        return is_string($slug) ? TenantLinks::booking($slug, ReferralSource::Link) : null;
     }
 
     public function profile(string $tenantId): ?TenantProfile

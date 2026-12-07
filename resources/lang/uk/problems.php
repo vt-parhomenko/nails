@@ -41,6 +41,9 @@ return [
     'invalid_status_transition' => 'Дію не можна виконати із записом у цьому статусі.',
     'credits_exhausted' => 'Кредити AI вичерпано.',
     'ai_daily_limit' => 'Денний ліміт AI вичерпано.',
+    'plan_stale' => 'План уже змінився.',
+    'plan_expired' => 'Строк плану минув.',
+    'undo_conflict' => 'Відкотити не вдалося.',
 
     // Тексти detail (не коди).
     'details' => [

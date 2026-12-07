@@ -179,9 +179,13 @@ describe('scenario 2 of the spec', function () {
             ->toContain('Дата, якщо її не названо: 2026-12-07 (найближчий робочий день).')
             ->toContain('Команда майстра: «'.$question.'»')
             ->and($first['session_id'])->toBe($turnId)
+            // Читання (1.5.5) і пропозиції плану (1.5.6).
             ->and(collect($first['tools'])->pluck('function.name')->sort()->values()->all())->toBe([
-                'check_slot', 'find_clients', 'find_free_slots', 'get_appointments', 'get_booking_rules',
-                'get_client', 'get_day', 'get_schedule', 'get_services', 'get_stats',
+                'ask_clarification', 'check_slot', 'draft_broadcast', 'find_clients', 'find_free_slots', 'get_appointments',
+                'get_booking_rules', 'get_client', 'get_day', 'get_recent_actions', 'get_schedule', 'get_services', 'get_stats',
+                'propose_block_client', 'propose_block_time', 'propose_booking', 'propose_bulk_cancel', 'propose_cancel',
+                'propose_create_client', 'propose_day_off', 'propose_reschedule', 'propose_schedule_override', 'propose_undo_last',
+                'propose_weekly_template', 'remove_plan_item',
             ])
             // Результати інструментів у другому кроці — з ref, без uuid.
             ->and(json_encode(turnRequests()[1]['messages']))->not->toContain($this->s['services']['plain']);

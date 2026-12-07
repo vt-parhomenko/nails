@@ -9,6 +9,7 @@ use App\Modules\Ai\Enums\AgentActor;
 use App\Modules\Ai\Enums\AgentSurface;
 use App\Modules\Ai\Enums\AgentTurnInput;
 use App\Modules\Ai\Enums\AgentTurnStatus;
+use App\Modules\Ai\Enums\AiFeedbackKind;
 use App\Modules\Ai\Exceptions\VoiceInputRejected;
 use App\Modules\Ai\Support\AgentTurnRows;
 use App\Modules\Identity\Data\Member;
@@ -22,13 +23,15 @@ use LogicException;
  * Прийняти команду агенту майстра (POST /agent/turns, арх. 8.5.1 крок 3; задача 1.5.5) — у транзакції тенанта, під
  * lock-ом користувача (TenantLocks::agentTurns):
  * 1. той самий client_turn_id цього користувача — повертаємо наявний хід (повтор при обриві не створює дублів, арх. 7.8);
- * 2. активний хід користувача скасовується: один активний хід на користувача («нова команда скасовує попередню», поки
- *    планів немає — будь-яку; з 1.5.6 — лише ту, що ще не дала план);
+ * 2. активний хід користувача скасовується: один активний хід на користувача («нова команда скасовує попередню, якщо та
+ *    ще не дала план», арх. 8.5.1). Хід дає план лише завершившись (plan_id ставить фіналізація, 1.5.6), тож активний —
+ *    ще без плану: його чернетку відкидає сама задача ходу. Хід, що вже дав план, не скасовується: план лишається
+ *    відкритим, і нова команда в тій самій сесії його уточнює;
  * 3. сесія — остання сесія користувача, якщо пауза менша за ai.master.session_minutes (10 хв [П]), інакше нова;
  * 4. хід зі status = queued; аудіо — StoreVoiceInput (приватний диск, voice_inputs; відмова — VoiceInputRejected, відкат
  *    транзакції видаляє файл), текст вбудованого розпізнавання — RecordDeviceTranscript;
- * 5. «Виправити» (corrects_turn_id): виправлений текст — у voice_inputs.corrected_text того ходу (пара «було → стало»;
- *    ai_feedback — 1.5.6).
+ * 5. «Виправити» (corrects_turn_id): виправлений текст — у voice_inputs.corrected_text того ходу й ai_feedback
+ *    (transcript_corrected: «було → стало», 1.5.6).
  *
  * Задачу RunMasterTurn ставить викликач після коміту. Кредити й денний ліміт AI перевіряє викликач до транзакції
  * (CostMeter::check поза транзакцією).
@@ -39,6 +42,7 @@ final readonly class StartMasterTurn
         private TenantLocks $locks,
         private StoreVoiceInput $storeVoice,
         private RecordDeviceTranscript $recordDevice,
+        private RecordAiFeedback $feedback,
     ) {}
 
     /**
@@ -64,6 +68,7 @@ final readonly class StartMasterTurn
             ->where('user_id', $member->userId)
             ->where('actor', AgentActor::MasterAgent->value)
             ->whereIn('status', array_map(static fn (AgentTurnStatus $s): string => $s->value, AgentTurnStatus::active()))
+            ->whereNull('plan_id')
             ->update(['status' => AgentTurnStatus::Cancelled->value, 'finished_at' => $at, 'updated_at' => $at]);
 
         $sessionId = $this->session($db, $member, $now);
@@ -142,14 +147,18 @@ final readonly class StartMasterTurn
      */
     private function correct(Connection $db, Member $member, string $turnId, string $text, CarbonImmutable $now): void
     {
-        $ownTurn = $db->table('agent_turns')->where('id', $turnId)->where('user_id', $member->userId)->exists();
+        $transcript = $db->table('agent_turns')->where('id', $turnId)->where('user_id', $member->userId)->first(['transcript']);
 
-        if (! $ownTurn) {
+        if ($transcript === null) {
             return;
         }
 
         $db->table('voice_inputs')
             ->where('turn_id', $turnId)
             ->update(['corrected_text' => mb_substr($text, 0, 5000), 'updated_at' => AgentTurnRows::at($now)]);
+        $this->feedback->handle($db, $member->tenantId, AiFeedbackKind::TranscriptCorrected, [
+            'before' => $transcript->transcript,
+            'after' => mb_substr($text, 0, 5000),
+        ], turnId: $turnId, userId: $member->userId);
     }
 }

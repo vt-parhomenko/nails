@@ -2,17 +2,32 @@
 
 namespace App\Modules\Ai\Agent;
 
+use App\Modules\Ai\Agent\Tools\AskClarificationTool;
 use App\Modules\Ai\Agent\Tools\CheckSlotTool;
+use App\Modules\Ai\Agent\Tools\DraftBroadcastTool;
 use App\Modules\Ai\Agent\Tools\FindClientsTool;
 use App\Modules\Ai\Agent\Tools\FindFreeSlotsTool;
 use App\Modules\Ai\Agent\Tools\GetAppointmentsTool;
 use App\Modules\Ai\Agent\Tools\GetBookingRulesTool;
 use App\Modules\Ai\Agent\Tools\GetClientTool;
 use App\Modules\Ai\Agent\Tools\GetDayTool;
+use App\Modules\Ai\Agent\Tools\GetRecentActionsTool;
 use App\Modules\Ai\Agent\Tools\GetScheduleTool;
 use App\Modules\Ai\Agent\Tools\GetServicesTool;
 use App\Modules\Ai\Agent\Tools\GetStatsTool;
 use App\Modules\Ai\Agent\Tools\MasterTool;
+use App\Modules\Ai\Agent\Tools\ProposeBlockClientTool;
+use App\Modules\Ai\Agent\Tools\ProposeBlockTimeTool;
+use App\Modules\Ai\Agent\Tools\ProposeBookingTool;
+use App\Modules\Ai\Agent\Tools\ProposeBulkCancelTool;
+use App\Modules\Ai\Agent\Tools\ProposeCancelTool;
+use App\Modules\Ai\Agent\Tools\ProposeCreateClientTool;
+use App\Modules\Ai\Agent\Tools\ProposeDayOffTool;
+use App\Modules\Ai\Agent\Tools\ProposeRescheduleTool;
+use App\Modules\Ai\Agent\Tools\ProposeScheduleOverrideTool;
+use App\Modules\Ai\Agent\Tools\ProposeUndoLastTool;
+use App\Modules\Ai\Agent\Tools\ProposeWeeklyTemplateTool;
+use App\Modules\Ai\Agent\Tools\RemovePlanItemTool;
 use App\Modules\Ai\Agent\Tools\ToolKit;
 use App\Modules\Ai\Support\PromptSize;
 use Illuminate\Contracts\Container\Container;
@@ -20,9 +35,10 @@ use Illuminate\JsonSchema\JsonSchemaTypeFactory;
 use Laravel\Ai\ObjectSchema;
 
 /**
- * Інструменти агента майстра на один хід (арх. 8.5.3; задача 1.5.5): читання — виконуються одразу. Пропозиції
- * (propose_*, draft_broadcast, remove_plan_item, ask_clarification) додає 1.5.6, get_recent_actions — разом із планами
- * (1.5.6). Кожен інструмент отримує ToolKit ходу; залежності — контракти модулів із контейнера.
+ * Інструменти агента майстра на один хід (арх. 8.5.3): читання (1.5.5, get_recent_actions — 1.5.6) виконуються одразу;
+ * пропозиції (propose_*, draft_broadcast, remove_plan_item — 1.5.6) лише додають пункти в чернетку плану з пробним
+ * прогоном, а ask_clarification ставить уточнювальне питання. Кожен інструмент отримує ToolKit ходу; залежності —
+ * контракти й Actions модулів із контейнера.
  */
 final readonly class MasterToolset
 {
@@ -38,6 +54,21 @@ final readonly class MasterToolset
         GetServicesTool::class,
         GetBookingRulesTool::class,
         GetStatsTool::class,
+        GetRecentActionsTool::class,
+        ProposeBookingTool::class,
+        ProposeRescheduleTool::class,
+        ProposeCancelTool::class,
+        ProposeBulkCancelTool::class,
+        ProposeScheduleOverrideTool::class,
+        ProposeDayOffTool::class,
+        ProposeBlockTimeTool::class,
+        ProposeWeeklyTemplateTool::class,
+        ProposeCreateClientTool::class,
+        ProposeBlockClientTool::class,
+        DraftBroadcastTool::class,
+        ProposeUndoLastTool::class,
+        RemovePlanItemTool::class,
+        AskClarificationTool::class,
     ];
 
     public function __construct(private Container $container) {}

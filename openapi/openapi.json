@@ -395,6 +395,528 @@
                 }
             }
         },
+        "/v1/agent/plans/{plan}": {
+            "get": {
+                "operationId": "v1.agent.plans.show",
+                "description": "\u0421\u0442\u0430\u043d \u0456 \u043a\u0430\u0440\u0442\u043a\u0430 \u043f\u043b\u0430\u043d\u0443 \u2014 \u0434\u043b\u044f \u0432\u0456\u0434\u043d\u043e\u0432\u043b\u0435\u043d\u043d\u044f \u043f\u0456\u0441\u043b\u044f \u043f\u0435\u0440\u0435\u043f\u0456\u0434\u043a\u043b\u044e\u0447\u0435\u043d\u043d\u044f \u0447\u0438 \u043f\u043e\u0432\u0435\u0440\u043d\u0435\u043d\u043d\u044f \u0437 \u0444\u043e\u043d\u0443.",
+                "summary": "\u041f\u043b\u0430\u043d \u0434\u0456\u0439",
+                "tags": [
+                    "Agent"
+                ],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`AgentPlanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AgentPlanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/agent/plans/{plan}/items/{seq}": {
+            "patch": {
+                "operationId": "v1.agent.plans.items.update",
+                "description": "\u0420\u0456\u0432\u043d\u043e \u043e\u0434\u043d\u0430 \u0437 `select` (\u043e\u0431\u0440\u0430\u0442\u0438 \u043a\u043b\u0456\u0454\u043d\u0442\u043a\u0443 `client` \u0447\u0438 \u0456\u043d\u0448\u0438\u0439 \u0447\u0430\u0441 `start`), `toggle` (`enabled`, `notify_client`),\n`edit` (`text`, `sms_text` \u0440\u043e\u0437\u0441\u0438\u043b\u043a\u0438; `work`, `breaks` \u0434\u043d\u044f), `exclude` (`recipient` \u0440\u043e\u0437\u0441\u0438\u043b\u043a\u0438). \u0412\u0435\u0440\u0441\u0456\u044f \u043f\u043b\u0430\u043d\u0443 \u2014 \u0432\n`If-Match`. \u0421\u0435\u0440\u0432\u0435\u0440 \u0449\u0435 \u0440\u0430\u0437 \u043f\u0435\u0440\u0435\u0432\u0456\u0440\u044f\u0454 \u0432\u0435\u0441\u044c \u043f\u043b\u0430\u043d \u0456 \u043f\u043e\u0432\u0435\u0440\u0442\u0430\u0454 \u043d\u043e\u0432\u0443 \u0432\u0435\u0440\u0441\u0456\u044e \u043a\u0430\u0440\u0442\u043a\u0438 (\u0456 `plan.updated`). \u0417\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u2014\n409 `plan_stale` \u0437\u0456 \u0441\u0432\u0456\u0436\u043e\u044e \u043a\u0430\u0440\u0442\u043a\u043e\u044e, \u043f\u0440\u043e\u0441\u0442\u0440\u043e\u0447\u0435\u043d\u0438\u0439 \u043f\u043b\u0430\u043d \u2014 409 `plan_expired`.",
+                "summary": "\u041f\u0440\u0430\u0432\u043a\u0430 \u043f\u0443\u043d\u043a\u0442\u0443 \u043a\u0430\u0440\u0442\u043a\u0438",
+                "tags": [
+                    "Agent"
+                ],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "seq",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "If-Match",
+                        "in": "header",
+                        "required": true,
+                        "description": "\u041f\u043e\u043b\u0435 `version` \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0457 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456 \u0437 \u0446\u0438\u043c \u0440\u0435\u0441\u0443\u0440\u0441\u043e\u043c. \u042f\u043a\u0449\u043e \u0440\u0435\u0441\u0443\u0440\u0441 \u0442\u0438\u043c \u0447\u0430\u0441\u043e\u043c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u2014 412 `version_mismatch`: \u043f\u0435\u0440\u0435\u0447\u0438\u0442\u0430\u0439\u0442\u0435 \u0439\u043e\u0433\u043e.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/UpdatePlanItemRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AgentPlanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AgentPlanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "409": {
+                        "description": "\u041f\u043b\u0430\u043d \u0443\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u0432\u0441\u044f. / \u0421\u0442\u0440\u043e\u043a \u043f\u043b\u0430\u043d\u0443 \u043c\u0438\u043d\u0443\u0432. / \u0412\u0456\u0434\u043a\u043e\u0442\u0438\u0442\u0438 \u043d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f. (`code`: `plan_stale`, `plan_expired`, `undo_conflict`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "428": {
+                        "description": "\u041f\u043e\u0442\u0440\u0456\u0431\u043d\u0430 \u0432\u0435\u0440\u0441\u0456\u044f \u0440\u0435\u0441\u0443\u0440\u0441\u0443. \u041d\u0435\u043c\u0430\u0454 \u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043a\u0430 If-Match \u0430\u0431\u043e \u0432\u0456\u043d \u043d\u0435 \u0447\u0438\u0441\u043b\u043e (`code`: `precondition_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "412": {
+                        "description": "\u0414\u0430\u043d\u0456 \u0432\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u043b\u0438\u0441\u044f. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0435\u043a\u0440\u0430\u043d \u0456 \u0441\u043f\u0440\u043e\u0431\u0443\u0439\u0442\u0435 \u0449\u0435 \u0440\u0430\u0437. (`code`: `version_mismatch`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/agent/plans/{plan}/confirm": {
+            "post": {
+                "operationId": "v1.agent.plans.confirm",
+                "description": "`version` \u2014 \u0432\u0435\u0440\u0441\u0456\u044f \u043a\u0430\u0440\u0442\u043a\u0438, \u044f\u043a\u0443 \u0431\u0430\u0447\u0438\u0432 \u043c\u0430\u0439\u0441\u0442\u0435\u0440, `item_seqs` \u2014 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u0456 \u043f\u0443\u043d\u043a\u0442\u0438 (\u0431\u0435\u0437 \u043f\u043e\u043b\u044f \u2014 \u0443\u0441\u0456 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u0456).\n\u0421\u0435\u0440\u0432\u0435\u0440 \u0431\u0435\u0440\u0435 lock-\u0438 \u0437\u0430\u0447\u0435\u043f\u043b\u0435\u043d\u0438\u0445 \u043c\u0430\u0439\u0441\u0442\u0440\u0456\u0432 \u0456 \u0434\u0430\u0442, \u043f\u0435\u0440\u0435\u0432\u0456\u0440\u044f\u0454 \u043a\u043e\u0436\u0435\u043d \u043f\u0443\u043d\u043a\u0442 \u0449\u0435 \u0440\u0430\u0437 \u0431\u0435\u0437 \u043a\u0435\u0448\u0443 \u0439 \u0432\u0438\u043a\u043e\u043d\u0443\u0454 \u0433\u0440\u0443\u043f\u0430\u043c\u0438 \u0442\u0438\u043c\u0438 \u0441\u0430\u043c\u0438\u043c\u0438\n\u0434\u0456\u044f\u043c\u0438, \u0449\u043e \u0439 \u0440\u0443\u0447\u043d\u0438\u0439 \u0456\u043d\u0442\u0435\u0440\u0444\u0435\u0439\u0441. \u042f\u043a\u0449\u043e \u0449\u043e\u0441\u044c \u0437\u043c\u0456\u043d\u0438\u043b\u043e\u0441\u044f \u0432\u0456\u0434 \u043f\u043e\u043a\u0430\u0437\u0443 \u043a\u0430\u0440\u0442\u043a\u0438 (\u0441\u043b\u043e\u0442 \u0449\u043e\u0439\u043d\u043e \u0437\u0430\u0439\u043d\u044f\u043b\u0438, \u043d\u0430 \u0437\u0430\u043a\u0440\u0438\u0442\u0438\u0439 \u0434\u0435\u043d\u044c\n\u0437'\u044f\u0432\u0438\u0432\u0441\u044f \u0437\u0430\u043f\u0438\u0441) \u2014 409 `plan_stale` \u0437 \u043e\u043d\u043e\u0432\u043b\u0435\u043d\u043e\u044e \u043a\u0430\u0440\u0442\u043a\u043e\u044e (\u043d\u043e\u0432\u0430 \u0432\u0435\u0440\u0441\u0456\u044f), \u043d\u0456\u0447\u043e\u0433\u043e \u043d\u0435 \u0437\u043c\u0456\u043d\u0435\u043d\u043e. \u0412\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c \u2014 \u043a\u0430\u0440\u0442\u043a\u0430\n\u0440\u0435\u0437\u0443\u043b\u044c\u0442\u0430\u0442\u0443 (`status` executed \u0447\u0438 partially_executed, `exec_status` \u043f\u0443\u043d\u043a\u0442\u0456\u0432). \u041f\u043e\u0432\u0442\u043e\u0440 \u0437 \u0442\u0438\u043c \u0441\u0430\u043c\u0438\u043c\n`Idempotency-Key` \u2014 \u0442\u0430 \u0441\u0430\u043c\u0430 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c; \u043d\u043e\u0432\u0430 \u0441\u043f\u0440\u043e\u0431\u0430 \u043f\u0456\u0441\u043b\u044f 409 \u2014 \u0437 \u043d\u043e\u0432\u0438\u043c \u043a\u043b\u044e\u0447\u0435\u043c.",
+                "summary": "\u041f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0438\u0442\u0438 \u043f\u043b\u0430\u043d",
+                "tags": [
+                    "Agent"
+                ],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    },
+                    {
+                        "name": "Idempotency-Key",
+                        "in": "header",
+                        "required": true,
+                        "description": "\u041d\u043e\u0432\u0438\u0439 UUID \u0434\u043b\u044f \u043a\u043e\u0436\u043d\u043e\u0433\u043e \u043d\u043e\u0432\u043e\u0433\u043e \u0437\u0430\u043f\u0438\u0442\u0443; \u0442\u043e\u0439 \u0441\u0430\u043c\u0438\u0439 \u2014 \u0434\u043b\u044f \u043f\u043e\u0432\u0442\u043e\u0440\u0443 (\u043e\u0442\u0440\u0438\u043c\u0430\u0454\u0442\u0435 \u0437\u0431\u0435\u0440\u0435\u0436\u0435\u043d\u0443 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c \u0437 `Idempotent-Replayed: true`).",
+                        "schema": {
+                            "type": "string",
+                            "format": "uuid"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/ConfirmPlanRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`AgentPlanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AgentPlanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "422": {
+                        "description": "\u041f\u0435\u0440\u0435\u0432\u0456\u0440\u0442\u0435 \u0432\u0432\u0435\u0434\u0435\u043d\u0456 \u0434\u0430\u043d\u0456. / \u0426\u0435\u0439 \u043a\u043b\u044e\u0447 Idempotency-Key \u0443\u0436\u0435 \u0432\u0438\u043a\u043e\u0440\u0438\u0441\u0442\u0430\u043d\u043e \u0437 \u0456\u043d\u0448\u0438\u043c \u0437\u0430\u043f\u0438\u0442\u043e\u043c. (`code`: `validation_failed`, `idempotency_key_reuse`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "409": {
+                        "description": "\u041f\u043b\u0430\u043d \u0443\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u0432\u0441\u044f. / \u0421\u0442\u0440\u043e\u043a \u043f\u043b\u0430\u043d\u0443 \u043c\u0438\u043d\u0443\u0432. / \u0412\u0456\u0434\u043a\u043e\u0442\u0438\u0442\u0438 \u043d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f. (`code`: `plan_stale`, `plan_expired`, `undo_conflict`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/agent/plans/{plan}/reject": {
+            "post": {
+                "operationId": "v1.agent.plans.reject",
+                "description": "\u041d\u0456\u0447\u043e\u0433\u043e \u043d\u0435 \u0437\u043c\u0456\u043d\u044e\u0454\u0442\u044c\u0441\u044f; \u043f\u043b\u0430\u043d \u0441\u0442\u0430\u0454 `rejected`. \u041f\u043e\u0432\u0442\u043e\u0440 \u2014 \u0442\u043e\u0439 \u0441\u0430\u043c\u0438\u0439 \u043f\u043b\u0430\u043d.",
+                "summary": "\u0412\u0456\u0434\u0445\u0438\u043b\u0438\u0442\u0438 \u043f\u043b\u0430\u043d",
+                "tags": [
+                    "Agent"
+                ],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`AgentPlanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AgentPlanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "409": {
+                        "description": "\u041f\u043b\u0430\u043d \u0443\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u0432\u0441\u044f. / \u0421\u0442\u0440\u043e\u043a \u043f\u043b\u0430\u043d\u0443 \u043c\u0438\u043d\u0443\u0432. / \u0412\u0456\u0434\u043a\u043e\u0442\u0438\u0442\u0438 \u043d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f. (`code`: `plan_stale`, `plan_expired`, `undo_conflict`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/agent/plans/{plan}/undo": {
+            "post": {
+                "operationId": "v1.agent.plans.undo",
+                "description": "Snackbar \u00ab\u0412\u0456\u0434\u043c\u0456\u043d\u0438\u0442\u0438\u00bb \u0447\u0438 \u0436\u0443\u0440\u043d\u0430\u043b: \u0437\u0432\u043e\u0440\u043e\u0442\u043d\u0456 \u0434\u0456\u0457 \u043e\u0441\u0442\u0430\u043d\u043d\u044c\u043e\u0433\u043e \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u043e\u0433\u043e \u043f\u043b\u0430\u043d\u0443 \u043a\u043e\u0440\u0438\u0441\u0442\u0443\u0432\u0430\u0447\u0430 (\u043d\u0435 \u0441\u0442\u0430\u0440\u0448\u043e\u0433\u043e \u0437\u0430 24 \u0433\u043e\u0434)\n\u0432\u0438\u043a\u043e\u043d\u0443\u044e\u0442\u044c\u0441\u044f \u043e\u0434\u0440\u0430\u0437\u0443. \u0421\u0442\u0432\u043e\u0440\u0435\u043d\u0438\u0439 \u0437\u0430\u043f\u0438\u0441 \u0441\u043a\u0430\u0441\u043e\u0432\u0443\u0454\u0442\u044c\u0441\u044f, \u0441\u043a\u0430\u0441\u043e\u0432\u0430\u043d\u0438\u0439 \u2014 \u043f\u043e\u0432\u0435\u0440\u0442\u0430\u0454\u0442\u044c\u0441\u044f \u0432 \u043f\u043e\u043f\u0435\u0440\u0435\u0434\u043d\u0456\u0439 \u0441\u0442\u0430\u0442\u0443\u0441, \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u0435\u043d\u0438\u0439 \u2014\n\u043d\u0430 \u0441\u0442\u0430\u0440\u0438\u0439 \u0447\u0430\u0441, \u0437\u043c\u0456\u043d\u0430 \u0440\u043e\u0437\u043a\u043b\u0430\u0434\u0443 \u043f\u0440\u0438\u0431\u0438\u0440\u0430\u0454\u0442\u044c\u0441\u044f. \u042f\u043a\u0449\u043e \u0449\u043e\u0441\u044c \u0437\u043c\u0456\u043d\u0438\u043b\u0438 \u043f\u0456\u0441\u043b\u044f \u0434\u0456\u0457 (\u0437\u0430\u043f\u0438\u0441 \u043f\u0435\u0440\u0435\u043d\u0435\u0441\u043b\u0438, \u0441\u043b\u043e\u0442 \u0437\u0430\u0439\u043d\u044f\u043b\u0438) \u2014 409\n`undo_conflict` \u0437 \u043f\u043e\u044f\u0441\u043d\u0435\u043d\u043d\u044f\u043c, \u043d\u0456\u0447\u043e\u0433\u043e \u043d\u0435 \u0437\u043c\u0456\u043d\u0435\u043d\u043e. \u0412\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c \u2014 \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u0438\u0439 \u043f\u043b\u0430\u043d \u0432\u0456\u0434\u043a\u0430\u0442\u0443.",
+                "summary": "\u0412\u0456\u0434\u043a\u043e\u0442\u0438\u0442\u0438 \u043f\u043b\u0430\u043d",
+                "tags": [
+                    "Agent"
+                ],
+                "parameters": [
+                    {
+                        "name": "plan",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`AgentPlanResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/AgentPlanResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "409": {
+                        "description": "\u0412\u0456\u0434\u043a\u043e\u0442\u0438\u0442\u0438 \u043d\u0435 \u0432\u0434\u0430\u043b\u043e\u0441\u044f. / \u041f\u043b\u0430\u043d \u0443\u0436\u0435 \u0437\u043c\u0456\u043d\u0438\u0432\u0441\u044f. / \u0421\u0442\u0440\u043e\u043a \u043f\u043b\u0430\u043d\u0443 \u043c\u0438\u043d\u0443\u0432. (`code`: `undo_conflict`, `plan_stale`, `plan_expired`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
         "/v1/appointments": {
             "get": {
                 "operationId": "v1.appointments.index",
@@ -7543,6 +8065,96 @@
                 ],
                 "title": "AddressPrecision"
             },
+            "AgentPlanResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string",
+                        "description": "proposed \u2014 \u0447\u0435\u043a\u0430\u0454 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f; executed / partially_executed; rejected; expired; superseded \u2014 \u0437\u0430\u043c\u0456\u043d\u0435\u043d\u043e \u0443\u0442\u043e\u0447\u043d\u0435\u043d\u043d\u044f\u043c; reverted \u2014 \u0432\u0456\u0434\u043a\u043e\u0447\u0435\u043d\u043e.",
+                        "enum": [
+                            "draft",
+                            "proposed",
+                            "confirmed",
+                            "executing",
+                            "executed",
+                            "partially_executed",
+                            "rejected",
+                            "expired",
+                            "superseded",
+                            "reverted",
+                            "discarded"
+                        ]
+                    },
+                    "version": {
+                        "type": "integer",
+                        "description": "\u0412\u0435\u0440\u0441\u0456\u044f \u043a\u0430\u0440\u0442\u043a\u0438: \u0457\u0457 \u043f\u0435\u0440\u0435\u0434\u0430\u0454 confirm, \u0430 PATCH \u2014 \u0443 If-Match."
+                    },
+                    "origin": {
+                        "type": "string",
+                        "description": "master_agent \u2014 \u0437 \u043a\u043e\u043c\u0430\u043d\u0434\u0438; undo \u2014 \u0432\u0456\u0434\u043a\u0430\u0442 \u0456\u043d\u0448\u043e\u0433\u043e \u043f\u043b\u0430\u043d\u0443.",
+                        "enum": [
+                            "master_agent",
+                            "client_agent",
+                            "manual",
+                            "undo"
+                        ]
+                    },
+                    "turn_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u0425\u0456\u0434, \u0449\u043e \u0434\u0430\u0432 \u043f\u043b\u0430\u043d (null \u2014 \u043f\u043b\u0430\u043d \u0432\u0456\u0434\u043a\u0430\u0442\u0443 \u0437\u0456 snackbar)."
+                    },
+                    "undoes_plan_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u041f\u043b\u0430\u043d, \u044f\u043a\u0438\u0439 \u0446\u0435\u0439 \u0432\u0456\u0434\u043a\u043e\u0447\u0443\u0454."
+                    },
+                    "reverted_by_plan_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u041f\u043b\u0430\u043d \u0432\u0456\u0434\u043a\u0430\u0442\u0443, \u0449\u043e \u0432\u0456\u0434\u043a\u043e\u0442\u0438\u0432 \u0446\u0435\u0439."
+                    },
+                    "expires_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "executed_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ]
+                    },
+                    "card": {
+                        "type": "object",
+                        "description": "\u041a\u0430\u0440\u0442\u043a\u0430 card_schema 1: {kind: plan, plan_id, version, status, title, items: [{seq, group, type, status,\nenabled, exec_status, blocks}], actions: {confirm_enabled, confirm_label, reject_label}, result}. \u0411\u043b\u043e\u043a\u0438 \u2014\nheader, lines, diff_row, toggle, choice, slot_chips, text_editable, warning, contact_action (\u0430\u0440\u0445. 8.5.4), \u0443\n\u043a\u043e\u0436\u043d\u043e\u0433\u043e fallback_text: \u043d\u0435\u0432\u0456\u0434\u043e\u043c\u0438\u0439 \u0431\u043b\u043e\u043a \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a \u043f\u043e\u043a\u0430\u0437\u0443\u0454 \u0446\u0438\u043c \u0442\u0435\u043a\u0441\u0442\u043e\u043c.",
+                        "additionalProperties": {}
+                    }
+                },
+                "required": [
+                    "id",
+                    "status",
+                    "version",
+                    "origin",
+                    "turn_id",
+                    "undoes_plan_id",
+                    "reverted_by_plan_id",
+                    "expires_at",
+                    "executed_at",
+                    "card"
+                ],
+                "title": "AgentPlanResource"
+            },
             "AgentTurnInput": {
                 "type": "string",
                 "description": "\u042f\u043a \u043d\u0430\u0434\u0456\u0439\u0448\u043b\u0430 \u043a\u043e\u043c\u0430\u043d\u0434\u0430 (POST /agent/turns `input`, agent_turns.input_type, \u0430\u0440\u0445. 8.5.1): \u0430\u0443\u0434\u0456\u043e, \u044f\u043a\u0435 \u0440\u043e\u0437\u043f\u0456\u0437\u043d\u0430\u0454 \u0441\u0435\u0440\u0432\u0435\u0440 (voice_server), \u0442\u0435\u043a\u0441\u0442 \u0432\u0431\u0443\u0434\u043e\u0432\u0430\u043d\u043e\u0433\u043e \u0440\u043e\u0437\u043f\u0456\u0437\u043d\u0430\u0432\u0430\u043d\u043d\u044f Android (voice_device) \u0447\u0438 \u043d\u0430\u0431\u0440\u0430\u043d\u0438\u0439 \u0442\u0435\u043a\u0441\u0442 (text).\n",
@@ -7729,7 +8341,27 @@
                             "string",
                             "null"
                         ],
-                        "description": "\u041f\u043b\u0430\u043d \u0434\u0456\u0439 \u0434\u043b\u044f \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f (\u0437\u2019\u044f\u0432\u0438\u0442\u044c\u0441\u044f \u0456\u0437 \u0437\u0430\u0434\u0430\u0447\u0435\u044e 1.5.6)."
+                        "description": "\u041f\u043b\u0430\u043d \u0434\u0456\u0439 \u0434\u043b\u044f \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043d\u044f (turn.plan): \u043a\u0430\u0440\u0442\u043a\u0430 \u2014 GET /agent/plans/{plan_id}. null \u2014 \u0445\u0456\u0434 \u043f\u043b\u0430\u043d\u0443 \u043d\u0435 \u0434\u0430\u0432."
+                    },
+                    "clarification": {
+                        "type": [
+                            "object",
+                            "null"
+                        ],
+                        "description": "\u0423\u0442\u043e\u0447\u043d\u044e\u0432\u0430\u043b\u044c\u043d\u0435 \u043f\u0438\u0442\u0430\u043d\u043d\u044f \u0430\u0433\u0435\u043d\u0442\u0430 (turn.clarification): \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u044c \u2014 \u043d\u043e\u0432\u0430 \u043a\u043e\u043c\u0430\u043d\u0434\u0430, \u0432\u0430\u0440\u0456\u0430\u043d\u0442\u0438 \u2014 \u0433\u043e\u0442\u043e\u0432\u0456 \u0432\u0456\u0434\u043f\u043e\u0432\u0456\u0434\u0456.",
+                        "properties": {
+                            "question": {
+                                "type": "string"
+                            },
+                            "options": {
+                                "type": "array",
+                                "items": {}
+                            }
+                        },
+                        "required": [
+                            "question",
+                            "options"
+                        ]
                     },
                     "error": {
                         "type": [
@@ -7780,6 +8412,7 @@
                     "message",
                     "answer",
                     "plan_id",
+                    "clarification",
                     "error",
                     "created_at",
                     "finished_at"
@@ -9051,6 +9684,34 @@
                     }
                 },
                 "title": "CompleteAppointmentRequest"
+            },
+            "ConfirmPlanRequest": {
+                "type": "object",
+                "description": "POST /api/v1/agent/plans/{id}/confirm (\u0430\u0440\u0445. 8.5.4; \u0437\u0430\u0434\u0430\u0447\u0430 1.5.6): \u0432\u0435\u0440\u0441\u0456\u044f \u043a\u0430\u0440\u0442\u043a\u0438, \u044f\u043a\u0443 \u0431\u0430\u0447\u0438\u0432 \u043c\u0430\u0439\u0441\u0442\u0435\u0440, \u0456 \u043f\u0443\u043d\u043a\u0442\u0438, \u044f\u043a\u0456 \u0432\u0456\u043d\n\u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0443\u0454 (\u0431\u0435\u0437 item_seqs \u2014 \u0443\u0441\u0456 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u0456). \u0417\u0430\u0433\u043e\u043b\u043e\u0432\u043e\u043a Idempotency-Key \u043e\u0431\u043e\u0432'\u044f\u0437\u043a\u043e\u0432\u0438\u0439 (\u0430\u0440\u0445. 7.8).",
+                "properties": {
+                    "version": {
+                        "type": "integer",
+                        "description": "\u0412\u0435\u0440\u0441\u0456\u044f \u043a\u0430\u0440\u0442\u043a\u0438 (`card.version`).",
+                        "minimum": 1
+                    },
+                    "item_seqs": {
+                        "type": [
+                            "array",
+                            "null"
+                        ],
+                        "description": "\u041f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u0456 \u043f\u0443\u043d\u043a\u0442\u0438 (`items[].seq`); \u0431\u0435\u0437 \u043f\u043e\u043b\u044f \u2014 \u0443\u0441\u0456 \u0443\u0432\u0456\u043c\u043a\u043d\u0435\u043d\u0456.",
+                        "items": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 200
+                        },
+                        "maxItems": 200
+                    }
+                },
+                "required": [
+                    "version"
+                ],
+                "title": "ConfirmPlanRequest"
             },
             "ConfirmationMode": {
                 "type": "string",
@@ -10545,6 +11206,23 @@
                     "min_app_version": {
                         "type": "integer",
                         "description": "\u041b\u0438\u0448\u0435 `app_update_required`: \u043d\u0430\u0439\u043c\u0435\u043d\u0448\u0438\u0439 `versionCode` \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443, \u0437 \u044f\u043a\u0438\u043c \u043f\u0440\u0430\u0446\u044e\u0454 API."
+                    },
+                    "card": {
+                        "type": "object",
+                        "description": "\u041b\u0438\u0448\u0435 `plan_stale`, `plan_expired` \u0456 `undo_conflict`: \u0441\u0432\u0456\u0436\u0430 \u043a\u0430\u0440\u0442\u043a\u0430 \u043f\u043b\u0430\u043d\u0443 (card_schema 1, \u044f\u043a `data.card` \u0443 `GET /agent/plans/{id}`)."
+                    },
+                    "undo_reason": {
+                        "type": "string",
+                        "description": "\u041b\u0438\u0448\u0435 `undo_conflict`: \u0447\u043e\u043c\u0443 \u0432\u0456\u0434\u043a\u0430\u0442 \u043d\u0435 \u0432\u0438\u043a\u043e\u043d\u0430\u043d\u043e; \u043f\u043e\u044f\u0441\u043d\u0435\u043d\u043d\u044f \u0434\u043b\u044f \u043c\u0430\u0439\u0441\u0442\u0440\u0430 \u2014 `detail`, \u043f\u0443\u043d\u043a\u0442\u0438 \u2014 `card`.",
+                        "enum": [
+                            "not_last",
+                            "expired",
+                            "already_reverted",
+                            "undo_of_undo",
+                            "not_executed",
+                            "nothing",
+                            "conflict"
+                        ]
                     }
                 },
                 "required": [
@@ -12144,6 +12822,65 @@
                     "indexable"
                 ],
                 "title": "UpdateLandingRequest"
+            },
+            "UpdatePlanItemRequest": {
+                "type": "object",
+                "description": "PATCH /api/v1/agent/plans/{id}/items/{seq} (\u0430\u0440\u0445. 8.5.1 \u043a\u0440\u043e\u043a 8; \u0437\u0430\u0434\u0430\u0447\u0430 1.5.6): \u0440\u0456\u0432\u043d\u043e \u043e\u0434\u043d\u0430 \u043f\u0440\u0430\u0432\u043a\u0430 \u2014 select, toggle, edit\n\u0447\u0438 exclude \u2014 \u0437 \u043a\u043b\u044e\u0447\u0435\u043c \u0431\u043b\u043e\u043a\u0443 \u043a\u0430\u0440\u0442\u043a\u0438 (key) \u0456 \u0437\u043d\u0430\u0447\u0435\u043d\u043d\u044f\u043c. \u0412\u0435\u0440\u0441\u0456\u044f \u043f\u043b\u0430\u043d\u0443 \u2014 \u0443 \u0437\u0430\u0433\u043e\u043b\u043e\u0432\u043a\u0443 If-Match.",
+                "properties": {
+                    "select": {
+                        "type": "object",
+                        "description": "\u0412\u0438\u0431\u0456\u0440 \u0443 \u0431\u043b\u043e\u0446\u0456 choice (key `client`, value \u2014 id \u043a\u043b\u0456\u0454\u043d\u0442\u043a\u0438) \u0447\u0438 slot_chips (key `start`, value \u2014 `start` \u0447\u0438\u043f\u0430).",
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "value": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "toggle": {
+                        "type": "object",
+                        "description": "\u041f\u0435\u0440\u0435\u043c\u0438\u043a\u0430\u0447 toggle: key `enabled` (\u043f\u0443\u043d\u043a\u0442) \u0447\u0438 `notify_client`, value \u2014 true/false.",
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "value": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "edit": {
+                        "type": "object",
+                        "description": "\u0420\u0435\u0434\u0430\u0433\u0443\u0432\u0430\u043d\u043d\u044f: text / sms_text \u0440\u043e\u0437\u0441\u0438\u043b\u043a\u0438 (\u0440\u044f\u0434\u043e\u043a) \u0447\u0438 work / breaks \u0434\u043d\u044f \u0440\u043e\u0437\u043a\u043b\u0430\u0434\u0443 ([{start, end}]).",
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "value": {
+                                "type": "string"
+                            }
+                        }
+                    },
+                    "exclude": {
+                        "type": "object",
+                        "description": "\u041f\u0440\u0438\u0431\u0440\u0430\u0442\u0438 \u043e\u0442\u0440\u0438\u043c\u0443\u0432\u0430\u0447\u043a\u0443 \u0440\u043e\u0437\u0441\u0438\u043b\u043a\u0438: key `recipient`, value \u2014 client_id \u0431\u043b\u043e\u043a\u0443 contact_action.",
+                        "properties": {
+                            "key": {
+                                "type": "string",
+                                "maxLength": 40
+                            },
+                            "value": {
+                                "type": "string"
+                            }
+                        }
+                    }
+                },
+                "title": "UpdatePlanItemRequest"
             },
             "UpdatePortfolioItemRequest": {
                 "type": "object",

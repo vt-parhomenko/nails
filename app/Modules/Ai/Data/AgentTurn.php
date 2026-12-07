@@ -18,6 +18,7 @@ final readonly class AgentTurn
      * @param  array<string, mixed>  $context  екран застосунку: screen, date, appointment_id, client_id, staff_id, client_now
      * @param  array<string, mixed>|null  $answer  картка відповіді (card_schema 1)
      * @param  array<string, int>  $stageLatencies
+     * @param  array<string, mixed>|null  $clarification  уточнювальне питання ходу {question, options} (задача 1.5.6)
      */
     public function __construct(
         public string $id,
@@ -42,5 +43,6 @@ final readonly class AgentTurn
         public CarbonImmutable $createdAt,
         public ?CarbonImmutable $startedAt,
         public ?CarbonImmutable $finishedAt,
+        public ?array $clarification = null,
     ) {}
 }

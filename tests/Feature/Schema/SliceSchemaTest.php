@@ -5,7 +5,14 @@ use App\Modules\Ai\Enums\AgentRefType;
 use App\Modules\Ai\Enums\AgentSurface;
 use App\Modules\Ai\Enums\AgentTurnInput;
 use App\Modules\Ai\Enums\AgentTurnStatus;
+use App\Modules\Ai\Enums\AiFeedbackKind;
+use App\Modules\Ai\Enums\ItemExecStatus;
+use App\Modules\Ai\Enums\ItemValidation;
 use App\Modules\Ai\Enums\OpenRouterKey;
+use App\Modules\Ai\Enums\PlanConfirmedVia;
+use App\Modules\Ai\Enums\PlanItemType;
+use App\Modules\Ai\Enums\PlanOrigin;
+use App\Modules\Ai\Enums\PlanStatus;
 use App\Modules\Ai\Enums\VoiceInputStatus;
 use App\Modules\Ai\Enums\VoiceSttMode;
 use App\Modules\Billing\Enums\AiModelKind;
@@ -418,4 +425,11 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [AgentTurnInput::class, 'agent_turns', 'agent_turns_input_type_check'],
     [AgentTurnStatus::class, 'agent_turns', 'agent_turns_status_check'],
     [AgentRefType::class, 'agent_refs', 'agent_refs_entity_type_check'],
+    [PlanOrigin::class, 'action_plans', 'action_plans_origin_check'],
+    [PlanStatus::class, 'action_plans', 'action_plans_status_check'],
+    [PlanConfirmedVia::class, 'action_plans', 'action_plans_confirmed_via_check'],
+    [PlanItemType::class, 'action_items', 'action_items_type_check'],
+    [ItemValidation::class, 'action_items', 'action_items_validation_status_check'],
+    [ItemExecStatus::class, 'action_items', 'action_items_exec_status_check'],
+    [AiFeedbackKind::class, 'ai_feedback', 'ai_feedback_kind_check'],
 ]);
