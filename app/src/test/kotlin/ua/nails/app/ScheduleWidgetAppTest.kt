@@ -19,6 +19,7 @@ import dagger.hilt.android.testing.HiltAndroidRule
 import dagger.hilt.android.testing.HiltAndroidTest
 import dagger.hilt.android.testing.HiltTestApplication
 import java.time.LocalDate
+import java.time.LocalTime
 import java.util.concurrent.CopyOnWriteArrayList
 import javax.inject.Inject
 import kotlinx.coroutines.runBlocking
@@ -71,6 +72,7 @@ class ScheduleWidgetAppTest {
     private val context = ApplicationProvider.getApplicationContext<Context>()
     private val server = MockWebServer()
     private val calendarRequests = CopyOnWriteArrayList<String>()
+    private val slotRequests = CopyOnWriteArrayList<String>()
 
     @Volatile
     private var booked = false
@@ -110,6 +112,21 @@ class ScheduleWidgetAppTest {
     }
 
     @Test
+    fun theStripOfTheDayShowsTheSeatsOpenForClientsFromWhatTheWorkerKept() = runBlocking {
+        // Plan 1.4.13: the worker keeps GET /calendar/slots next to the calendar; the widget draws only from caches.
+        runWorker()
+        val drawn = drawWidget()
+
+        assertEquals(listOf("$TODAY..2026-12-13"), slotRequests)
+        assertTrue("$drawn", drawn.any { it == "Відкрито для клієнтів: 1" })
+        assertTrue("the seats' times: $drawn", drawn.containsAll(listOf("14:00", "16:00")))
+
+        sessionRepository.logout()
+        val signedOut = drawWidget()
+        assertTrue("$signedOut", signedOut.none { "Відкрито для клієнтів" in it || it == "14:00" })
+    }
+
+    @Test
     fun signOutLeavesNoPersonalDataInTheWidget() = runBlocking {
         runWorker()
         val signedIn = drawWidget()
@@ -132,6 +149,10 @@ class ScheduleWidgetAppTest {
         assertEquals(AppLink.Appointment(APPOINTMENT), AppLink.fromIntent(links.appointment(context, APPOINTMENT)))
         assertEquals(AppLink.Day(day), AppLink.fromIntent(links.day(context, day)))
         assertEquals(AppLink.Week(day), AppLink.fromIntent(links.week(context, day)))
+        assertEquals(
+            AppLink.Book(day, LocalTime.of(11, 30), STAFF),
+            AppLink.fromIntent(links.book(context, day, LocalTime.of(11, 30), STAFF)),
+        )
         assertEquals(null, AppLink.fromIntent(links.app(context)))
         for (intent in listOf(links.app(context), links.appointment(context, APPOINTMENT), links.day(context, day))) {
             assertEquals(ComponentName(context, MainActivity::class.java), intent.component)
@@ -178,6 +199,12 @@ class ScheduleWidgetAppTest {
                 calendarRequests += "$from..$to"
                 json(200, calendar(from, to))
             }
+            "/api/v1/calendar/slots" -> {
+                val from = request.url.queryParameter("from")!!
+                val to = request.url.queryParameter("to")!!
+                slotRequests += "$from..$to"
+                json(200, slots(from, to))
+            }
             "/api/v1/auth/logout", "/api/v1/auth/token" -> MockResponse(code = 204)
             else -> MockResponse(code = 404, headers = headersOf("Content-Type", "application/problem+json"), body = """{"status":404,"code":"not_found"}""")
         }
@@ -201,6 +228,17 @@ class ScheduleWidgetAppTest {
                     """"breaks":[],"appointments":[$appointments]}]}"""
             }
         return """{"data":{"from":"$from","to":"$to","timezone":"Europe/Kyiv","calendar_version":1,"days":[$days]}}"""
+    }
+
+    /** Today: 14:00 open for clients, 16:00 held back; the same calendar version as [calendar], computed "now". */
+    private fun slots(from: String, to: String): String {
+        fun slot(start: String, end: String, reason: String?): String =
+            """{"start":"${TODAY}T$start:00+02:00","end":"${TODAY}T$end:00+02:00","offered":${reason == null},""" +
+                """"not_offered_reason":${if (reason == null) "null" else "\"$reason\""}}"""
+        val day = """{"date":"$TODAY","slot_step_min":60,"slots":[${slot("14:00", "15:00", null)},${slot("16:00", "17:00", "compaction")}]}"""
+        return """{"data":{"from":"$from","to":"$to","timezone":"Europe/Kyiv","calendar_version":1,"as_of":"${TODAY}T10:00:00+02:00",""" +
+            """"service_id":null,"addon_ids":[],"staff":[{"staff_id":"$STAFF","online_booking":"enabled",""" +
+            """"service":{"id":"01a24a0a-0036-748b-8976-e406f40afcb9","name":"Манікюр","duration_min":60},"days":[$day]}]}}"""
     }
 
     private fun appointment(id: String, status: String, start: String, end: String, client: String, service: String) =

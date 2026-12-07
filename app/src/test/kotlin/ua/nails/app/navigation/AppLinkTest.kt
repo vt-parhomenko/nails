@@ -3,9 +3,11 @@ package ua.nails.app.navigation
 import androidx.compose.runtime.mutableStateOf
 import androidx.navigation3.runtime.NavBackStack
 import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
+import ua.nails.core.ui.navigation.AppointmentFormKey
 import ua.nails.core.ui.navigation.AppointmentKey
 import ua.nails.feature.schedule.DayKey
 import ua.nails.feature.schedule.TodayKey
@@ -27,6 +29,16 @@ class AppLinkTest {
     }
 
     @Test
+    fun aSeatOfTheWidgetStripBooksItsTimeForItsMaster() {
+        val date = LocalDate.of(2026, 12, 10)
+        assertEquals(AppLink.Book(date, LocalTime.of(11, 30), id), AppLink.parse("book", null, "2026-12-10", "11:30", id.uppercase()))
+        assertNull(AppLink.parse("book", null, "2026-12-10", "25:00", id))
+        assertNull(AppLink.parse("book", null, "2026-12-10", "11:30", "../staff"))
+        assertNull(AppLink.parse("book", null, null, "11:30", id))
+        assertNull(AppLink.parse("book", null, "2026-12-10", null, id))
+    }
+
+    @Test
     fun linkOpensOnTheStartTabOverItsRoot() {
         val state = AppNavigationState(
             stacks = mapOf(
@@ -43,5 +55,12 @@ class AppLinkTest {
         state.open(AppLink.Day(LocalDate.of(2026, 12, 9)))
         assertEquals(listOf(TodayKey, DayKey("2026-12-09")), state.stacks.getValue(TopLevelDestination.Today).toList())
         assertEquals("other tabs keep their stacks", listOf(MoreKey), state.stacks.getValue(TopLevelDestination.More).toList())
+
+        state.open(AppLink.Book(LocalDate.of(2026, 12, 10), LocalTime.of(11, 30), id))
+        assertEquals(
+            "the form over the day it books",
+            listOf(TodayKey, DayKey("2026-12-10"), AppointmentFormKey(date = "2026-12-10", time = "11:30", staffId = id)),
+            state.stacks.getValue(TopLevelDestination.Today).toList(),
+        )
     }
 }

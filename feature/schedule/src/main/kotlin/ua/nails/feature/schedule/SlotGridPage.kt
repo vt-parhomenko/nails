@@ -69,9 +69,16 @@ import ua.nails.core.model.SeatState
 import ua.nails.core.model.Service
 import ua.nails.core.model.TenantUi
 import ua.nails.core.model.TimeSpan
+import ua.nails.core.ui.R as UiR
 import ua.nails.core.ui.appointment.labelRes
 import ua.nails.core.ui.error.text
 import ua.nails.core.ui.format.UkFormats
+import ua.nails.core.ui.grid.TileColors
+import ua.nails.core.ui.grid.TileLook
+import ua.nails.core.ui.grid.colors
+import ua.nails.core.ui.grid.look
+import ua.nails.core.ui.grid.shortLabel
+import ua.nails.core.ui.grid.stateLabel
 import ua.nails.core.ui.format.durationText
 import ua.nails.core.ui.tenant.LocalTenantUi
 
@@ -244,18 +251,7 @@ private fun GridTileView(segment: GridSegment, staffId: String, zone: ZoneId, ca
         free -> ({ actions.onBook(tile.start, staffId) })
         else -> null
     }
-    val state = when (tile) {
-        is GridTile.Seat -> when (tile.state) {
-            SeatState.Open -> stringResource(R.string.grid_legend_open)
-            SeatState.NotOpen -> stringResource(tile.reason.fullLabel())
-            SeatState.Past -> stringResource(R.string.grid_legend_past)
-            SeatState.Unknown -> stringResource(R.string.grid_legend_free)
-        }
-        is GridTile.Gap -> stringResource(if (tile.past) R.string.grid_legend_past else R.string.grid_legend_gap)
-        is GridTile.Booked -> stringResource(R.string.grid_legend_booked)
-        is GridTile.Break -> stringResource(R.string.grid_legend_break)
-        is GridTile.Off -> stringResource(R.string.grid_legend_off)
-    }
+    val state = stringResource(tile.stateLabel())
     val tag = when (tile) {
         is GridTile.Booked -> TAG_APPOINTMENT_PREFIX + tile.appointment.id
         is GridTile.Seat -> TAG_SEAT_PREFIX + staffId + "_" + time
@@ -319,7 +315,7 @@ private fun TileContent(tile: GridTile, cells: Int, time: String, colors: TileCo
                     SeatState.Open -> Icons.Filled.CheckCircle to stringResource(R.string.grid_seat_open)
                     SeatState.NotOpen -> Icons.Filled.Lock to stringResource(tile.reason.shortLabel())
                     SeatState.Unknown -> Icons.Filled.Add to stringResource(R.string.grid_seat_free)
-                    SeatState.Past -> null to stringResource(R.string.grid_seat_past)
+                    SeatState.Past -> null to stringResource(UiR.string.grid_seat_past)
                 }
                 TitleWithIcon(time, icon, colors)
                 Supporting(label, colors)

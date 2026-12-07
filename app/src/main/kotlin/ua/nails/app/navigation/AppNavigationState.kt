@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
+import ua.nails.core.ui.navigation.AppointmentFormKey
 import ua.nails.core.ui.navigation.AppointmentKey
 import ua.nails.core.ui.navigation.Navigator
 import ua.nails.feature.schedule.DayKey
@@ -54,13 +55,16 @@ internal class AppNavigationState(
     fun open(link: AppLink) {
         currentTab = TopLevelDestination.Start
         while (currentStack.size > 1) currentStack.removeAt(currentStack.lastIndex)
-        currentStack.add(
-            when (link) {
-                is AppLink.Appointment -> AppointmentKey(link.id)
-                is AppLink.Day -> DayKey(link.date.toString())
-                is AppLink.Week -> WeekKey(link.date.toString())
-            },
-        )
+        when (link) {
+            is AppLink.Appointment -> currentStack.add(AppointmentKey(link.id))
+            is AppLink.Day -> currentStack.add(DayKey(link.date.toString()))
+            is AppLink.Week -> currentStack.add(WeekKey(link.date.toString()))
+            // The day under the form: closing it shows the day the seat was in.
+            is AppLink.Book -> {
+                currentStack.add(DayKey(link.date.toString()))
+                currentStack.add(AppointmentFormKey(date = link.date.toString(), time = link.time.toString(), staffId = link.staffId))
+            }
+        }
     }
 
     override fun goBack(): Boolean = when {

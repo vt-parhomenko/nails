@@ -1,4 +1,4 @@
-package ua.nails.feature.schedule
+package ua.nails.core.ui.grid
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
@@ -10,8 +10,9 @@ import ua.nails.core.model.ColorSchemeName
 /**
  * Contrast of the day grid's states (plan 1.4.13): in every color scheme and mode the text of each tile on its
  * container is at least 4.5:1 (WCAG AA), the outline of a free tile at least 3:1 against the screen (WCAG 1.4.11).
+ * The same looks draw the day screen and the widget's strip of the day.
  */
-class SlotGridLooksTest {
+class TileLooksTest {
     @Test
     fun everyStateIsReadableInEverySchemeAndMode() {
         val failures = mutableListOf<String>()

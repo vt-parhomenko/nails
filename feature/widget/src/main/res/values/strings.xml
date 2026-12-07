@@ -2,7 +2,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
     <!-- Home screen widget of the schedule (plan 1.4.11, architecture 10.21). -->
     <string name="widget_name">Розклад</string>
-    <string name="widget_description">Записи й вільний час на сьогодні, завтра і тиждень</string>
+    <string name="widget_description">Записи, вільні вікна й перерви на сьогодні, завтра і тиждень</string>
     <string name="widget_title">Розклад</string>
     <string name="widget_signed_out_hint">Увійдіть у застосунок, щоб бачити записи</string>
     <string name="widget_sign_in">Увійдіть</string>
@@ -23,6 +23,12 @@
         <item quantity="other">%d запису</item>
     </plurals>
     <string name="widget_week_occupancy">%1$d%%</string>
+    <!-- The strip of the day (plan 1.4.13): the day screen's grid in small tiles. -->
+    <string name="widget_strip_off">—</string>
+    <string name="widget_strip_open_count">Відкрито для клієнтів: %1$d</string>
+    <string name="widget_strip_open_none">Зараз клієнтам нічого не відкрито</string>
+    <string name="widget_strip_states_unknown">Які вікна відкриті для клієнтів, видно в застосунку</string>
+    <string name="widget_master_unnamed">Майстер без імені</string>
     <string name="widget_updated_at_time">Оновлено о %1$s</string>
     <string name="widget_updated_at_date">Оновлено %1$s о %2$s</string>
 </resources>

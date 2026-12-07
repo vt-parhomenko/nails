@@ -46,7 +46,7 @@ import ua.nails.core.data.SessionTokenProvider
 import ua.nails.core.data.calendar.CalendarRepository
 import ua.nails.core.data.calendar.CalendarSlotsRepository
 import ua.nails.core.data.calendar.OfflineFirstCalendarRepository
-import ua.nails.core.data.calendar.OnlineCalendarSlotsRepository
+import ua.nails.core.data.calendar.CachedCalendarSlotsRepository
 import ua.nails.core.data.DeviceSchedulePreferencesRepository
 import ua.nails.core.data.SchedulePreferencesRepository
 import ua.nails.core.data.connectivity.AndroidNetworkAvailability
@@ -72,7 +72,7 @@ internal interface DataBindings {
     fun calendarRepository(impl: OfflineFirstCalendarRepository): CalendarRepository
 
     @Binds
-    fun calendarSlotsRepository(impl: OnlineCalendarSlotsRepository): CalendarSlotsRepository
+    fun calendarSlotsRepository(impl: CachedCalendarSlotsRepository): CalendarSlotsRepository
 
     @Binds
     fun schedulePreferencesRepository(impl: DeviceSchedulePreferencesRepository): SchedulePreferencesRepository

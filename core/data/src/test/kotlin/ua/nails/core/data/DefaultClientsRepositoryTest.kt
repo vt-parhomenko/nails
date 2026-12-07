@@ -28,6 +28,8 @@ import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.Problem
 import ua.nails.core.network.ProblemCode
+import ua.nails.core.data.calendar.InMemorySlotsStore
+import ua.nails.core.datastore.StoredSlotsState
 
 /**
  * Merges done on this device are kept (real Room 3 in memory, Robolectric SDK 36) so the card of the client that
@@ -94,9 +96,12 @@ class DefaultClientsRepositoryTest {
         repository.merge(lena, "c1")
         val shareLinks = InMemoryShareLinksStore()
         shareLinks.save(StoredShareLinks("k1", "https://example.ua/demo/book?src=link", "q", "i", "l", "c"))
-        CacheAccountDataCleaner(db.calendarCacheDao(), db.clientMergeDao(), shareLinks).clear()
+        val slots = InMemorySlotsStore()
+        slots.update { StoredSlotsState(owner = "k1") }
+        CacheAccountDataCleaner(db.calendarCacheDao(), db.clientMergeDao(), shareLinks, slots).clear()
         assertTrue(repository.observeMergesInto("c1").first().isEmpty())
         assertNull("the last links of «Поділитись» go with the account (plan 1.4.10)", shareLinks.links.first())
+        assertNull("the widget's slots go with the account (plan 1.4.13)", slots.state.first().owner)
     }
 
     @Test

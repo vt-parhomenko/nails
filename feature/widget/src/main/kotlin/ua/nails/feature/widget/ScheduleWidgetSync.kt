@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
 import ua.nails.core.data.ApplicationScope
 import ua.nails.core.data.SessionRepository
 import ua.nails.core.data.calendar.CalendarRepository
+import ua.nails.core.data.calendar.CalendarSlotsRepository
 import ua.nails.core.data.refresh.RefreshCoordinator
 import ua.nails.core.data.refresh.RefreshReason
 import ua.nails.core.data.refresh.RefreshScope
@@ -61,24 +62,39 @@ interface ScheduleWidgetScheduler {
 }
 
 /**
- * Loads the days the widget shows (today and six more, one GET /calendar) into the calendar cache of the app. The
- * widget redraws from the cache change ([ScheduleWidgetSync]); the worker also redraws explicitly, because "today"
- * and "now" move even when the data does not.
+ * Loads the days the widget shows (today and six more, one GET /calendar) into the calendar cache of the app, then
+ * their free slots (one GET /calendar/slots, kept for the strip of the day, plan 1.4.13). The widget redraws from the
+ * cache change ([ScheduleWidgetSync]); the worker also redraws explicitly, because "today" and "now" move even when
+ * the data does not.
  */
 @Singleton
 class ScheduleWidgetRefresher @Inject constructor(
     private val sessions: SessionRepository,
     private val calendar: CalendarRepository,
+    private val slots: CalendarSlotsRepository,
     private val updater: ScheduleWidgetUpdater,
     private val clock: Clock,
 ) {
     /** Null — nothing to load: signed out, or the change does not touch the widget's days. */
     suspend fun refresh(scope: RefreshScope = RefreshScope.Everything): ApiResult<Unit>? {
+        val (today, last) = widgetDays() ?: return null
+        if (!scope.affectsCalendar(today, last)) return null
+        val result = calendar.refresh(today, last)
+        // After the calendar, so that both answers carry the same calendar version; a failure keeps what was kept.
+        if (result is ApiResult.Success) slots.slots(today, last)
+        return result
+    }
+
+    /** Only the free slots: the kept ones are for an older version of the cached days (a change made in the app). */
+    suspend fun refreshSlots() {
+        val (today, last) = widgetDays() ?: return
+        slots.slots(today, last)
+    }
+
+    private suspend fun widgetDays(): Pair<LocalDate, LocalDate>? {
         val session = sessions.session.first() ?: return null
         val today = LocalDate.now(clock.withZone(session.timeZone))
-        val last = today.plusDays(WIDGET_DAYS - 1)
-        if (!scope.affectsCalendar(today, last)) return null
-        return calendar.refresh(today, last)
+        return today to today.plusDays(WIDGET_DAYS - 1)
     }
 
     /** The periodic and the one-off work: reload, then redraw whatever came of it (a failure keeps the cache). */
@@ -94,6 +110,8 @@ class ScheduleWidgetRefresher @Inject constructor(
  *   worker), sign-out or a 401 (the data must leave the widget at once), another color scheme or mode;
  * - reloads the widget's days on `calendar.changed` from realtime and on FCM `refresh` (plan 1.4.6), even when the
  *   open screen is not a calendar one, and right after a sign-in;
+ * - reloads the kept free slots of today and tomorrow when they are for another version of the calendar than the
+ *   cached days (the app changed them), once for each such pair — newer slots than the days reload the days too;
  * - makes sure the periodic refresh is scheduled while widgets exist (after an app update too).
  * Nothing runs for the widget while none is placed.
  */
@@ -123,6 +141,18 @@ class ScheduleWidgetSync @Inject constructor(
                 .collect { if (updater.hasWidgets()) updater.updateAll() }
         }
         scope.launch {
+            data.inputs()
+                .map { it.slotsBehindCalendar(data.clock) }
+                // A reload of both answers passes through a moment when only the days are new.
+                .debounce(SLOTS_RECONCILE_DEBOUNCE_MS)
+                .distinctUntilChanged()
+                .filterNotNull()
+                .collect { behind ->
+                    if (!updater.hasWidgets()) return@collect
+                    if (behind.slotsNewer) refresher.refresh() else refresher.refreshSlots()
+                }
+        }
+        scope.launch {
             val calendarEvents = refreshes.signals
                 .filter { it.reason == RefreshReason.Realtime || it.reason == RefreshReason.Push }
                 .map { it.scope }
@@ -137,6 +167,23 @@ class ScheduleWidgetSync @Inject constructor(
 
     internal companion object {
         const val REDRAW_DEBOUNCE_MS = 300L
+        const val SLOTS_RECONCILE_DEBOUNCE_MS = 2_000L
+    }
+}
+
+/** The kept slots of [date] do not match its cached day: versions [dayVersion] and [slotsVersion] (null — none kept). */
+internal data class SlotsBehind(val date: LocalDate, val dayVersion: Long, val slotsVersion: Long?) {
+    val slotsNewer: Boolean get() = slotsVersion != null && slotsVersion > dayVersion
+}
+
+/** Today and tomorrow — the days with a strip — whose kept slots do not match the cached day; null — all match. */
+internal fun WidgetInputs.slotsBehindCalendar(clock: Clock): SlotsBehind? {
+    val session = session ?: return null
+    val today = LocalDate.now(clock.withZone(session.timeZone))
+    return listOf(today, today.plusDays(1)).firstNotNullOfOrNull { date ->
+        val day = days[date]?.value ?: return@firstNotNullOfOrNull null
+        val kept = slots[date]
+        if (kept != null && kept.calendarVersion == day.calendarVersion) null else SlotsBehind(date, day.calendarVersion, kept?.calendarVersion)
     }
 }
 

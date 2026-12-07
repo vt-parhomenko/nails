@@ -3,6 +3,7 @@ package ua.nails.feature.widget
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.TestScope
@@ -17,11 +18,13 @@ import ua.nails.core.data.refresh.RefreshReason
 import ua.nails.core.data.refresh.RefreshScope
 import ua.nails.core.data.refresh.RefreshSignal
 import ua.nails.core.model.Appearance
+import ua.nails.core.model.CalendarSlots
 import ua.nails.core.model.ColorSchemeName
 import ua.nails.core.model.Session
 import ua.nails.core.network.ApiError
 import ua.nails.core.testing.FakeAppearanceRepository
 import ua.nails.core.testing.FakeCalendarRepository
+import ua.nails.core.testing.FakeCalendarSlotsRepository
 import ua.nails.core.testing.FakeRefreshCoordinator
 import ua.nails.core.testing.FakeSessionRepository
 import ua.nails.core.testing.TestCalendar
@@ -38,6 +41,7 @@ class ScheduleWidgetSyncTest {
 
     private val sessions = FakeSessionRepository(signedIn)
     private val calendar = FakeCalendarRepository { now }
+    private val slots = FakeCalendarSlotsRepository()
     private val appearance = FakeAppearanceRepository()
     private val refreshes = FakeRefreshCoordinator()
     private val updater = FakeUpdater()
@@ -48,8 +52,10 @@ class ScheduleWidgetSyncTest {
         override val clock: Clock = this@ScheduleWidgetSyncTest.clock
 
         override fun cachedDays(from: LocalDate, to: LocalDate) = calendar.observeCached(from, to)
+
+        override fun cachedSlots(from: LocalDate, to: LocalDate) = slots.observeCached(from, to)
     }
-    private val refresher = ScheduleWidgetRefresher(sessions, calendar, updater, clock)
+    private val refresher = ScheduleWidgetRefresher(sessions, calendar, slots, updater, clock)
 
     private fun TestScope.started(): ScheduleWidgetSync =
         ScheduleWidgetSync(sessions, data, refreshes, refresher, updater, scheduler, backgroundScope).also {
@@ -184,6 +190,68 @@ class ScheduleWidgetSyncTest {
         assertTrue(calendar.refreshCalls.isEmpty())
         assertEquals(1, updater.redraws)
     }
+
+    @Test
+    fun theWorkerAlsoKeepsTheFreeSlotsOfTheWidgetDays() = runTest {
+        slots.server = mapOf(today to keptSlots(today, version = 0))
+
+        refresher.refresh()
+
+        assertEquals("one GET /calendar/slots for the same seven days", listOf(today to null), slots.calls)
+        assertEquals(setOf(today), slots.cached.value.keys)
+    }
+
+    @Test
+    fun slotsOlderThanTheCachedDaysAreReloadedOncePerChange() = runTest {
+        calendar.seed(TestCalendar.day(today).copy(calendarVersion = 5))
+        slots.cached.value = mapOf(today to keptSlots(today, version = 4))
+        started()
+        reconcile()
+
+        assertEquals("the slots only", listOf(today to null), slots.calls)
+        assertTrue(calendar.refreshCalls.isEmpty())
+
+        // The reload failed (offline): the same pair is not retried until something changes.
+        reconcile()
+        assertEquals(1, slots.calls.size)
+    }
+
+    @Test
+    fun slotsNewerThanTheCachedDaysReloadTheDaysToo() = runTest {
+        calendar.seed(TestCalendar.day(today).copy(calendarVersion = 5))
+        slots.cached.value = mapOf(today to keptSlots(today, version = 6))
+        started()
+        reconcile()
+
+        assertEquals(listOf(week), calendar.refreshCalls)
+    }
+
+    @Test
+    fun matchingSlotsLoadNothing() = runTest {
+        calendar.seed(TestCalendar.day(today).copy(calendarVersion = 5), TestCalendar.day(today.plusDays(1)).copy(calendarVersion = 5))
+        slots.cached.value = mapOf(today to keptSlots(today, version = 5), today.plusDays(1) to keptSlots(today.plusDays(1), version = 5))
+        started()
+        reconcile()
+
+        assertTrue(slots.calls.isEmpty())
+        assertTrue(calendar.refreshCalls.isEmpty())
+    }
+
+    private fun TestScope.reconcile() {
+        advanceTimeBy(ScheduleWidgetSync.SLOTS_RECONCILE_DEBOUNCE_MS + 1)
+        runCurrent()
+    }
+
+    private fun keptSlots(date: LocalDate, version: Long) = CalendarSlots(
+        from = date,
+        to = date,
+        timeZone = KYIV,
+        calendarVersion = version,
+        asOf = OffsetDateTime.parse("2026-12-07T09:55:00+02:00"),
+        serviceId = null,
+        addonIds = emptyList(),
+        staff = emptyList(),
+    )
 
     private class FakeUpdater : ScheduleWidgetUpdater {
         var placed = true

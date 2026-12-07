@@ -55,33 +55,14 @@
     <string name="grid_states_failed">Не вдалося дізнатися, які вікна бачать клієнти: %1$s</string>
     <string name="grid_day_off">Вихідний: робочого часу цього дня немає</string>
     <string name="grid_open_schedule">Графік роботи</string>
-    <string name="grid_legend_open">Відкритий для клієнтів</string>
-    <string name="grid_legend_not_open">Ще не відкритий</string>
-    <string name="grid_legend_free">Вільно</string>
-    <string name="grid_legend_gap">Коротке вікно</string>
-    <string name="grid_legend_booked">Зайнято</string>
-    <string name="grid_legend_break">Перерва</string>
-    <string name="grid_legend_past">Минув</string>
-    <string name="grid_legend_off">Не працюю</string>
     <string name="grid_seat_open">відкритий</string>
     <string name="grid_seat_free">вільно</string>
-    <string name="grid_seat_past">минув</string>
     <string name="grid_gap">%1$s, коротко</string>
     <string name="grid_break">Перерва</string>
     <string name="grid_off">Не працюю</string>
     <string name="grid_outside_hours">поза графіком</string>
     <string name="grid_time_range">%1$s–%2$s</string>
     <string name="grid_until">до %1$s</string>
-    <string name="reason_short_compaction">притримано</string>
-    <string name="reason_short_min_lead">мін. час</string>
-    <string name="reason_short_beyond_horizon">за горизонтом</string>
-    <string name="reason_short_online_off">онлайн вимк.</string>
-    <string name="reason_short_unknown">ще ні</string>
-    <string name="reason_compaction">Притримано ущільненням: клієнти бачать лише кілька вікон, найближчих до записів</string>
-    <string name="reason_min_lead">До запису менше мінімального часу</string>
-    <string name="reason_beyond_horizon">За горизонтом запису: клієнти ще не бачать цей день</string>
-    <string name="reason_online_off">Онлайн-запис вимкнено</string>
-    <string name="reason_unknown">Ще не відкритий для клієнтів</string>
 
     <!-- "Тиждень". -->
     <string name="week_title">Тиждень</string>

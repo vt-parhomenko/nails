@@ -21,6 +21,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import ua.nails.core.datastore.AppearanceStore
+import ua.nails.core.datastore.CalendarSlotsStore
+import ua.nails.core.datastore.DataStoreCalendarSlotsStore
 import ua.nails.core.datastore.DataStoreAppearanceStore
 import ua.nails.core.datastore.DataStoreShareLinksStore
 import ua.nails.core.datastore.EncryptedSessionStore
@@ -30,6 +32,7 @@ import ua.nails.core.datastore.SessionStore
 import ua.nails.core.datastore.ShareLinksStore
 import ua.nails.core.datastore.StoredAppearance
 import ua.nails.core.datastore.StoredShareState
+import ua.nails.core.datastore.StoredSlotsState
 import ua.nails.core.datastore.StoredState
 import ua.nails.core.datastore.StoredVoicePreferences
 import ua.nails.core.datastore.DataStoreVoicePreferencesStore
@@ -99,6 +102,20 @@ internal object DataStoreModule {
             produceFile = { context.dataStoreFile("schedule.json") },
         )
 
+    /**
+     * The last GET /calendar/slots of the reference services for the widget's strip of the day (plan 1.4.13): free
+     * times only, plain JSON; cleared with the account's data.
+     */
+    @Provides
+    @Singleton
+    fun calendarSlotsDataStore(@ApplicationContext context: Context): DataStore<StoredSlotsState> =
+        DataStoreFactory.create(
+            serializer = JsonSerializer(StoredSlotsState.serializer(), StoredSlotsState()),
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredSlotsState() },
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            produceFile = { context.dataStoreFile("calendar_slots.json") },
+        )
+
     /** Tink AEAD whose keyset is wrapped by a key in Android Keystore (architecture 10.9). */
     private fun keystoreAead(context: Context): Aead {
         AeadConfig.register()
@@ -129,4 +146,7 @@ internal interface DataStoreBindings {
 
     @Binds
     fun schedulePreferencesStore(impl: DataStoreSchedulePreferencesStore): SchedulePreferencesStore
+
+    @Binds
+    fun calendarSlotsStore(impl: DataStoreCalendarSlotsStore): CalendarSlotsStore
 }

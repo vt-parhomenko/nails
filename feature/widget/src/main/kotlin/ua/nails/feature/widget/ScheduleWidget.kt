@@ -21,11 +21,11 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import ua.nails.core.designsystem.theme.NailsWidgetTokens
 import ua.nails.core.model.Appearance
 import ua.nails.core.model.Cached
 import ua.nails.core.model.CalendarDay
+import ua.nails.core.model.CalendarSlots
 import ua.nails.core.model.Session
 
 /**
@@ -36,7 +36,9 @@ import ua.nails.core.model.Session
 class ScheduleWidget internal constructor(private val graph: (Context) -> WidgetGraph) : GlanceAppWidget() {
     constructor() : this(::appWidgetGraph)
 
-    override val sizeMode: SizeMode = SizeMode.Responsive(setOf(NailsWidgetTokens.compactSize, NailsWidgetTokens.regularSize))
+    override val sizeMode: SizeMode = SizeMode.Responsive(
+        setOf(NailsWidgetTokens.compactSize, NailsWidgetTokens.regularSize, NailsWidgetTokens.wideSize, NailsWidgetTokens.widestSize),
+    )
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val (source, links) = graph(context).let { it.data to it.links }
@@ -46,9 +48,9 @@ class ScheduleWidget internal constructor(private val graph: (Context) -> Widget
         provideContent {
             val mode = ScheduleWidgetMode.fromKey(currentState(MODE_KEY))
             val current by inputs.collectAsState(initial)
-            val state = scheduleWidgetState(current.session, mode, current.days, source.clock.instant())
+            val state = scheduleWidgetState(current.session, mode, current.days, source.clock.instant(), current.slots)
             GlanceTheme(colors = widgetColors(current.appearance)) {
-                ScheduleWidgetContent(state, links)
+                ScheduleWidgetContent(state, links, tilePalette(current.appearance))
             }
         }
     }
@@ -59,9 +61,13 @@ internal data class WidgetInputs(
     val session: Session?,
     val appearance: Appearance,
     val days: Map<LocalDate, Cached<CalendarDay>>,
+    val slots: Map<LocalDate, CalendarSlots> = emptyMap(),
 )
 
-/** Signed out — no cache is read at all; signed in — the cached days the widget shows ([WIDGET_DAYS] from today). */
+/**
+ * Signed out — no cache is read at all; signed in — the cached days the widget shows ([WIDGET_DAYS] from today) and
+ * the kept free slots of those days (the strip of the day, plan 1.4.13).
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 internal fun ScheduleWidgetData.inputs(): Flow<WidgetInputs> =
     combine(session, appearance) { session, appearance -> session to appearance }
@@ -70,7 +76,8 @@ internal fun ScheduleWidgetData.inputs(): Flow<WidgetInputs> =
                 flowOf(WidgetInputs(null, appearance, emptyMap()))
             } else {
                 val today = LocalDate.now(clock.withZone(session.timeZone))
-                cachedDays(today, today.plusDays(WIDGET_DAYS - 1)).map { WidgetInputs(session, appearance, it) }
+                val last = today.plusDays(WIDGET_DAYS - 1)
+                combine(cachedDays(today, last), cachedSlots(today, last)) { days, slots -> WidgetInputs(session, appearance, days, slots) }
             }
         }
 

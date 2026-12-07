@@ -8,11 +8,15 @@ import java.time.ZoneId
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Cached
 import ua.nails.core.model.CalendarDay
+import ua.nails.core.model.CalendarSlots
 import ua.nails.core.model.Session
+import ua.nails.core.model.SlotGrid
 import ua.nails.core.model.StaffDay
 import ua.nails.core.model.TenantUi
 import ua.nails.core.model.TimeSpan
+import ua.nails.core.model.daySummary
 import ua.nails.core.model.freeTime
+import ua.nails.core.model.slotGrid
 
 /** What the widget shows; switched right in the widget and kept per widget (only this key is stored). */
 enum class ScheduleWidgetMode(val key: String) {
@@ -36,13 +40,23 @@ sealed interface ScheduleWidgetState {
     /** Nobody is signed in: «Увійдіть» and nothing else — no names, no times. */
     data object SignedOut : ScheduleWidgetState
 
-    /** «Сьогодні» or «Завтра»: appointments (time, client, services) and free time of [date]. */
+    /**
+     * «Сьогодні» or «Завтра»: the strip of the day (plan 1.4.13) — the day grid's tiles of every shown master — then
+     * appointments (time, client, services) and free time of [date].
+     */
     data class Day(
         val mode: ScheduleWidgetMode,
         val date: LocalDate,
         val today: LocalDate,
         val zone: ZoneId,
         val rows: List<DayRow>,
+        /** One per shown master with anything that day; empty when the day is not loaded or wholly off. */
+        val strips: List<DayStrip> = emptyList(),
+        /**
+         * Seats clients can book right now, from a fresh kept GET /calendar/slots that matches the cached day; null —
+         * not known (none kept, older than [WIDGET_SLOTS_MAX_AGE] or for another version of the day): seats without states.
+         */
+        val openForClients: Int? = null,
         /** The day is in the cache; otherwise there is nothing to show yet. */
         val loaded: Boolean,
         /** No working time of the shown master(s) that day. */
@@ -60,6 +74,14 @@ sealed interface ScheduleWidgetState {
         val updatedAt: Instant?,
     ) : ScheduleWidgetState
 }
+
+/** The strip of one master's day: the tiles of the day screen's grid ([SlotGrid]), folded into rows by the widget. */
+data class DayStrip(
+    val staffId: String,
+    /** Above the strip when the widget shows several masters (a studio owner without a schedule of their own). */
+    val masterName: String?,
+    val grid: SlotGrid,
+)
 
 sealed interface DayRow {
     val start: OffsetDateTime
@@ -94,8 +116,15 @@ data class WeekDay(
         get() = if (!loaded || workMinutes <= 0) null else (bookedMinutes.toFloat() / workMinutes).coerceIn(0f, 1f)
 }
 
-/** Days the widget shows and keeps fresh: today and six more (one GET /calendar). */
+/** Days the widget shows and keeps fresh: today and six more (one GET /calendar, one GET /calendar/slots). */
 const val WIDGET_DAYS = 7L
+
+/**
+ * How long a kept GET /calendar/slots still tells which seats are open for clients: "open" moves with time (minimum
+ * lead, compaction), and the widget reloads every [ScheduleWidgetWork.PERIOD] — two periods, so that a late run of
+ * the background work does not blank the states. Older — the strip shows free seats without states.
+ */
+val WIDGET_SLOTS_MAX_AGE: Duration = Duration.ofMinutes(60)
 
 /**
  * Builds the widget content from the [session] (null — signed out) and the cached calendar days. Pure, so the
@@ -106,6 +135,7 @@ fun scheduleWidgetState(
     mode: ScheduleWidgetMode,
     cache: Map<LocalDate, Cached<CalendarDay>>,
     now: Instant,
+    slots: Map<LocalDate, CalendarSlots> = emptyMap(),
 ): ScheduleWidgetState {
     if (session == null) return ScheduleWidgetState.SignedOut
     val zone = session.timeZone
@@ -116,12 +146,29 @@ fun scheduleWidgetState(
             val date = if (mode == ScheduleWidgetMode.Today) today else today.plusDays(1)
             val cached = cache[date]
             val staff = cached?.value?.let(shown::of).orEmpty()
+            val kept = slots[date]
+            val fresh = kept?.takeIf { cached != null && it.isFreshFor(cached.value, now) }
+            val strips = staff.map { day ->
+                val last = kept?.staff(day.staffId)
+                val grid = day.slotGrid(
+                    date = date,
+                    zone = zone,
+                    slots = fresh?.day(day.staffId, date),
+                    now = now,
+                    // The last known step and service even when the states are stale: the seats stay where they are.
+                    stepMinutes = last?.days?.firstOrNull()?.stepMin,
+                    serviceMinutes = last?.service?.durationMin,
+                )
+                DayStrip(day.staffId, if (shown.names(staff)) shown.nameOf(day.staffId) else null, grid)
+            }.filterNot { it.grid.isEmpty }
             ScheduleWidgetState.Day(
                 mode = mode,
                 date = date,
                 today = today,
                 zone = zone,
                 rows = shown.dayRows(staff, now, shown.names(staff)),
+                strips = strips,
+                openForClients = if (strips.isEmpty()) null else daySummary(staff, strips.map { it.grid }, now).openForClients,
                 loaded = cached != null,
                 dayOff = cached != null && staff.all { it.workIntervals.isEmpty() },
                 updatedAt = cached?.fetchedAt,
@@ -170,6 +217,13 @@ private fun ShownStaff.dayRows(staff: List<StaffDay>, now: Instant, withNames: B
     val free = staff.singleOrNull()?.freeTime(now).orEmpty().map { DayRow.Free(it.start, it.end) }
     return (booked + free).sortedWith(compareBy<DayRow>({ it.start.toInstant() }, { it is DayRow.Free }))
 }
+
+/**
+ * The kept answer still says what clients see: it is for the same version of the calendar as the cached day (any
+ * change of appointments, schedule or rules bumps it) and not older than [WIDGET_SLOTS_MAX_AGE].
+ */
+private fun CalendarSlots.isFreshFor(day: CalendarDay, now: Instant): Boolean =
+    calendarVersion == day.calendarVersion && Duration.between(asOf.toInstant(), now) <= WIDGET_SLOTS_MAX_AGE
 
 private fun weekDay(date: LocalDate, staff: List<StaffDay>?): WeekDay {
     if (staff == null) return WeekDay(date, loaded = false, appointments = 0, dayOff = false, workMinutes = 0, bookedMinutes = 0)

@@ -56,4 +56,25 @@
     <string name="update_required_title">Оновіть застосунок</string>
     <string name="update_required_text">Ця версія застосунку більше не підтримується. Встановіть оновлення, щоб продовжити роботу.</string>
     <string name="update_required_action">Оновити</string>
+
+    <!-- States of the day grid (plan 1.4.13): the day screen and the widget's strip of the day (grid/TileLooks.kt). -->
+    <string name="grid_legend_open">Відкритий для клієнтів</string>
+    <string name="grid_legend_not_open">Ще не відкритий</string>
+    <string name="grid_legend_free">Вільно</string>
+    <string name="grid_legend_gap">Коротке вікно</string>
+    <string name="grid_legend_booked">Зайнято</string>
+    <string name="grid_legend_break">Перерва</string>
+    <string name="grid_legend_past">Минув</string>
+    <string name="grid_legend_off">Не працюю</string>
+    <string name="grid_seat_past">минув</string>
+    <string name="reason_short_compaction">притримано</string>
+    <string name="reason_short_min_lead">мін. час</string>
+    <string name="reason_short_beyond_horizon">за горизонтом</string>
+    <string name="reason_short_online_off">онлайн вимк.</string>
+    <string name="reason_short_unknown">ще ні</string>
+    <string name="reason_compaction">Притримано ущільненням: клієнти бачать лише кілька вікон, найближчих до записів</string>
+    <string name="reason_min_lead">До запису менше мінімального часу</string>
+    <string name="reason_beyond_horizon">За горизонтом запису: клієнти ще не бачать цей день</string>
+    <string name="reason_online_off">Онлайн-запис вимкнено</string>
+    <string name="reason_unknown">Ще не відкритий для клієнтів</string>
 </resources>

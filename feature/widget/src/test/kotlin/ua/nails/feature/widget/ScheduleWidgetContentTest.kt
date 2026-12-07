@@ -16,6 +16,7 @@ import androidx.glance.testing.unit.hasTextEqualTo
 import androidx.test.core.app.ApplicationProvider
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -72,14 +73,15 @@ class ScheduleWidgetContentTest {
 
         onNode(hasText("Понеділок, 7 грудня")).assertExists().assertHasStartActivityClickAction(FakeLinks.day(context, today))
         onNode(hasText("09:00–10:00")).assertExists()
-        onNode(hasText("Ірина")).assertExists()
+        // The client's name: in the strip of the day and in the list.
+        onAllNodes(hasTextEqualTo("Ірина")).assertCountEquals(2)
         onNode(hasText("Манікюр · Очікує підтвердження")).assertExists()
         onNode(hasText("10:30–11:00")).assertExists()
         onAllNodes(hasText("Вільно")).assertCountEquals(3)
         onNode(hasText("Оновлено о 10:15")).assertExists()
         // A tap on an appointment opens it in the app.
-        onNode(hasAnyDescendant(hasText("Олена")) and hasStartActivityClickAction(FakeLinks.appointment(context, "a2"))).assertExists()
-        onNode(hasAnyDescendant(hasText("Ірина")) and hasStartActivityClickAction(FakeLinks.appointment(context, "a1"))).assertExists()
+        onAllNodes(hasAnyDescendant(hasText("Олена")) and hasStartActivityClickAction(FakeLinks.appointment(context, "a2"))).assertCountEquals(2)
+        onAllNodes(hasAnyDescendant(hasText("Ірина")) and hasStartActivityClickAction(FakeLinks.appointment(context, "a1"))).assertCountEquals(2)
         // Free time opens the day.
         onAllNodes(hasAnyDescendant(hasText("Вільно")) and hasStartActivityClickAction(FakeLinks.day(context, today))).assertCountEquals(3)
     }
@@ -123,7 +125,7 @@ class ScheduleWidgetContentTest {
         provideComposable { Themed { ScheduleWidgetContent(state(ScheduleWidgetMode.Tomorrow), FakeLinks) } }
 
         onNode(hasText("Вівторок, 8 грудня")).assertExists()
-        onNode(hasText("Марія")).assertExists()
+        onAllNodes(hasTextEqualTo("Марія")).assertCountEquals(2)
         onAllNodes(hasText("Ірина")).assertCountEquals(0)
     }
 
@@ -166,6 +168,8 @@ internal object FakeLinks : ScheduleWidgetLinks {
     override fun day(context: Context, date: LocalDate) = intent("day/$date")
 
     override fun week(context: Context, date: LocalDate) = intent("week/$date")
+
+    override fun book(context: Context, date: LocalDate, time: LocalTime, staffId: String) = intent("book/$date/$time/$staffId")
 
     private fun intent(path: String) = Intent(Intent.ACTION_VIEW, "nails-test://$path".toUri())
 }

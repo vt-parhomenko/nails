@@ -23,6 +23,7 @@ import ua.nails.core.designsystem.theme.NailsWidgetTokens
 import ua.nails.core.model.Appearance
 import ua.nails.core.model.Session
 import ua.nails.core.testing.FakeCalendarRepository
+import ua.nails.core.testing.FakeCalendarSlotsRepository
 import ua.nails.core.testing.TestCalendar
 import ua.nails.core.testing.TestCalendar.KYIV
 import ua.nails.core.testing.TestCalendar.appointment
@@ -47,12 +48,15 @@ class ScheduleWidgetRenderTest {
             ),
         )
     }
+    private val slots = FakeCalendarSlotsRepository()
     private val data = object : ScheduleWidgetData {
         override val session = this@ScheduleWidgetRenderTest.session
         override val appearance = MutableStateFlow(Appearance())
         override val clock: Clock = Clock.fixed(now, KYIV)
 
         override fun cachedDays(from: LocalDate, to: LocalDate) = calendar.observeCached(from, to)
+
+        override fun cachedSlots(from: LocalDate, to: LocalDate) = slots.observeCached(from, to)
     }
     private val widget = ScheduleWidget { WidgetGraph(data, FakeLinks) }
 

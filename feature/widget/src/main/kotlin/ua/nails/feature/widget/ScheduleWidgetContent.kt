@@ -69,7 +69,11 @@ internal fun widgetColors(appearance: Appearance): ColorProviders {
 
 /** The whole widget for [state]; tests find rows by text and click actions (Glance has no test tags). */
 @Composable
-internal fun ScheduleWidgetContent(state: ScheduleWidgetState, links: ScheduleWidgetLinks) {
+internal fun ScheduleWidgetContent(
+    state: ScheduleWidgetState,
+    links: ScheduleWidgetLinks,
+    palette: TilePalette = tilePalette(Appearance()),
+) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
@@ -83,7 +87,7 @@ internal fun ScheduleWidgetContent(state: ScheduleWidgetState, links: ScheduleWi
             ScheduleWidgetState.SignedOut -> SignedOut(links)
             is ScheduleWidgetState.Day -> {
                 Header(state.mode)
-                DayContent(state, links)
+                DayContent(state, links, palette)
             }
             is ScheduleWidgetState.Week -> {
                 Header(ScheduleWidgetMode.Week)
@@ -163,8 +167,9 @@ private fun ModeTab(label: String, selected: Boolean, mode: ScheduleWidgetMode) 
 }
 
 @Composable
-private fun ColumnScope.DayContent(state: ScheduleWidgetState.Day, links: ScheduleWidgetLinks) {
+private fun ColumnScope.DayContent(state: ScheduleWidgetState.Day, links: ScheduleWidgetLinks, palette: TilePalette) {
     val context = LocalContext.current
+    val layout = StripLayout.of(LocalSize.current.width, context.resources.configuration.fontScale)
     val openDay = actionStartActivity(links.day(context, state.date))
     Spacer(GlanceModifier.height(NailsWidgetTokens.gap))
     Text(
@@ -176,8 +181,8 @@ private fun ColumnScope.DayContent(state: ScheduleWidgetState.Day, links: Schedu
     Spacer(GlanceModifier.height(NailsWidgetTokens.gap))
     val message = when {
         !state.loaded -> R.string.widget_not_loaded
-        state.rows.isEmpty() && state.dayOff -> R.string.widget_day_off
-        state.rows.isEmpty() -> R.string.widget_day_empty
+        state.rows.isEmpty() && state.strips.isEmpty() && state.dayOff -> R.string.widget_day_off
+        state.rows.isEmpty() && state.strips.isEmpty() -> R.string.widget_day_empty
         else -> null
     }
     Box(modifier = GlanceModifier.fillMaxWidth().defaultWeight()) {
@@ -189,6 +194,12 @@ private fun ColumnScope.DayContent(state: ScheduleWidgetState.Day, links: Schedu
             )
         } else {
             LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+                // The strip of the day first (plan 1.4.13): the day screen's grid in small tiles, then the list.
+                state.strips.forEach { strip ->
+                    if (state.strips.size > 1) item { StripMasterName(strip) }
+                    items(strip.grid.rows(layout.columns)) { row -> StripRow(row, strip, layout, state.date, state.zone, palette, links) }
+                }
+                if (state.strips.isNotEmpty()) item { StripStates(state.openForClients) }
                 items(state.rows) { row ->
                     when (row) {
                         is DayRow.Booked -> BookedRow(row, state.zone, actionStartActivity(links.appointment(context, row.appointmentId)))
