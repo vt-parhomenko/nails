@@ -243,6 +243,30 @@ final class IsolationProbes
             new P('POST api/v1/channel-identities/{}/unlink', 'other identity', $owner, 'POST', "/api/v1/channel-identities/{$o->channelIdentity}/unlink", expect: [404]),
             new P('POST api/v1/channel-identities/{}/unlink', 'own', $owner, 'POST', "/api/v1/channel-identities/{$s->channelIdentity}/unlink"),
             new P('POST api/v1/channel-identities/{}/link', 'own again', $owner, 'POST', "/api/v1/channel-identities/{$s->channelIdentity}/link", ['client_id' => $s->client]),
+            // Скринька розмов (2.1.3): чужа розмова — 404, розмова клієнтки власниці для майстрині — теж 404; чужий
+            // майстер у фільтрі — 422 (власниця) чи 403 (майстриня). Відповідь у розмові в E2E без драйвера telegram — 422
+            // channel_unavailable.
+            new P('GET api/v1/conversations', 'own', $owner, 'GET', '/api/v1/conversations'),
+            new P('GET api/v1/conversations', 'own', $master, 'GET', '/api/v1/conversations?filter=attention'),
+            new P('GET api/v1/conversations', 'own staff', $owner, 'GET', "/api/v1/conversations?staff={$s->master['staff']}"),
+            new P('GET api/v1/conversations', 'other staff', $owner, 'GET', "/api/v1/conversations?staff={$o->owner['staff']}", expect: [422]),
+            new P('GET api/v1/conversations', 'other staff', $master, 'GET', "/api/v1/conversations?staff={$o->owner['staff']}", expect: [403]),
+            new P('GET api/v1/conversations/summary', 'own', $owner, 'GET', '/api/v1/conversations/summary'),
+            new P('GET api/v1/conversations/summary', 'own', $master, 'GET', '/api/v1/conversations/summary'),
+            new P('GET api/v1/conversations/{}', 'own', $owner, 'GET', "/api/v1/conversations/{$s->conversation}"),
+            new P('GET api/v1/conversations/{}', 'other', $owner, 'GET', "/api/v1/conversations/{$o->conversation}", expect: [404]),
+            new P('GET api/v1/conversations/{}', 'owner client by the master', $master, 'GET', "/api/v1/conversations/{$s->conversation}", expect: [404]),
+            new P('GET api/v1/conversations/{}/messages', 'own', $owner, 'GET', "/api/v1/conversations/{$s->conversation}/messages"),
+            new P('GET api/v1/conversations/{}/messages', 'other', $owner, 'GET', "/api/v1/conversations/{$o->conversation}/messages", expect: [404]),
+            new P('POST api/v1/conversations/{}/messages', 'own', $owner, 'POST', "/api/v1/conversations/{$s->conversation}/messages", ['text' => 'Ізоляція'], $key, [201, 422]),
+            new P('POST api/v1/conversations/{}/messages', 'other', $owner, 'POST', "/api/v1/conversations/{$o->conversation}/messages", ['text' => 'Ізоляція'], $key, [404]),
+            new P('POST api/v1/conversations/{}/messages', 'owner client by the master', $master, 'POST', "/api/v1/conversations/{$s->conversation}/messages", ['text' => 'Ізоляція'], $key, [404]),
+            new P('PUT api/v1/conversations/{}/ai-state', 'own', $owner, 'PUT', "/api/v1/conversations/{$s->conversation}/ai-state", ['state' => 'human_active', 'pin_human' => true]),
+            new P('PUT api/v1/conversations/{}/ai-state', 'other', $owner, 'PUT', "/api/v1/conversations/{$o->conversation}/ai-state", ['state' => 'ai_active'], expect: [404]),
+            new P('POST api/v1/conversations/{}/read', 'own', $owner, 'POST', "/api/v1/conversations/{$s->conversation}/read"),
+            new P('POST api/v1/conversations/{}/read', 'other', $owner, 'POST', "/api/v1/conversations/{$o->conversation}/read", expect: [404]),
+            new P('POST api/v1/conversations/{}/read', 'owner client by the master', $master, 'POST', "/api/v1/conversations/{$s->conversation}/read", expect: [404]),
+
             // Вебхук каналу (2.1.1): секрет іншого тенанта не підходить (401); у E2E драйвера telegram немає — 404.
             new P('POST webhooks/{}/{}', 'other account with own secret', $anonymous, 'POST', "/webhooks/telegram/{$o->channelAccount}", Channels::from(7770001, 'text', 990001), ['X-Telegram-Bot-Api-Secret-Token' => 'not-'.Channels::SECRET], [401, 404]),
             new P('POST webhooks/{}/{}', 'own account', $anonymous, 'POST', "/webhooks/telegram/{$s->channelAccount}", Channels::from(7770001, 'text', 990002), ['X-Telegram-Bot-Api-Secret-Token' => Channels::SECRET], e2e: false),

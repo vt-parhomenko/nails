@@ -89,6 +89,12 @@ final class ProblemSchema
             'card' => (new ObjectType)->setDescription(
                 'Лише `plan_stale`, `plan_expired` і `undo_conflict`: свіжа картка плану (card_schema 1, як `data.card` у `GET /agent/plans/{id}`).',
             ),
+            'channel' => (new StringType)->enum(['telegram', 'viber', 'instagram', 'sms'])->setDescription(
+                'Лише `channel_unavailable`: канал, яким не вдалося відповісти.',
+            ),
+            'reason' => (new StringType)->setDescription(
+                'Лише `channel_unavailable`: чому — `bot_blocked`, `not_started`, `account_unavailable`, `not_connected`, `client_erased` (ті самі коди, що в `reply_channels` розмови); текст для майстра — `detail`.',
+            ),
             'undo_reason' => (new StringType)->enum(['not_last', 'expired', 'already_reverted', 'undo_of_undo', 'not_executed', 'nothing', 'conflict'])->setDescription(
                 'Лише `undo_conflict`: чому відкат не виконано; пояснення для майстра — `detail`, пункти — `card`.',
             ),

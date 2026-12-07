@@ -103,7 +103,7 @@ docker compose run --rm ops channels:reencrypt-secrets           # після р
 `GET|PUT booking-rules` (загальні правила запису), `GET|POST booking-rules/periods`, `PATCH|DELETE booking-rules/periods/{id}`
 (періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
-`POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `POST channel-identities/{id}/link|unlink` (клієнт у месенджерах: «Об'єднати» кандидата, роз'єднати; картка клієнта має `channels`), `GET staff`, `PATCH staff/{id}` (майстри студії:
+`POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `POST channel-identities/{id}/link|unlink` (клієнт у месенджерах: «Об'єднати» кандидата, роз'єднати; картка клієнта має `channels`), `GET conversations`, `GET conversations/summary`, `GET conversations/{id}`, `GET|POST conversations/{id}/messages`, `PUT conversations/{id}/ai-state`, `POST conversations/{id}/read` (скринька розмов з клієнтками, розділ «Канали»), `GET staff`, `PATCH staff/{id}` (майстри студії:
 ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»), `GET agent/vocabulary` (словник розпізнавання мовлення, розділ «Розпізнавання мовлення»), `POST agent/turns`, `GET agent/turns/{id}`, `POST agent/turns/{id}/cancel` (команди голосовому агенту, розділ «Агент майстра»), `GET agent/plans/{id}`, `PATCH agent/plans/{id}/items/{seq}`, `POST agent/plans/{id}/confirm|reject|undo` (план дій помічника), `GET action-log` (журнал дій). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Справжні відповіді кожного маршруту звіряє з ним `tests/Feature/Api/OpenApiConformanceTest.php`
 (типи полів, обов'язкові й зайві ключі, розширення problem, задокументовані статуси). Після будь-якої зміни маршрутів, запитів чи ресурсів:
@@ -367,6 +367,17 @@ docker compose -f deploy/compose.ci.yaml --profile evals down -v
   підтвердженим телефоном, кандидат за непідтвердженим), розмова, повідомлення, подія `MessageReceived`.
 - Ідентичності в API майстра: `POST /api/v1/channel-identities/{id}/link` {client_id} і `/unlink` (лише власник), `channels` у
   `GET /api/v1/clients/{id}`. Які записи бачить клієнт у каналі — `Booking\Contracts\IdentityBookings` (`candidate` — лише створені ним).
+- **Скринька розмов** (арх. 13.7; задача 2.1.3): `GET /api/v1/conversations?filter=attention|all&staff` (від найсвіжішої, курсорні
+  сторінки), `GET conversations/summary` (бейдж: скільки чекає на майстра й скільки з непрочитаним), `GET conversations/{id}`,
+  `GET conversations/{id}/messages` (стрічка від найновішого), `POST conversations/{id}/messages` {text, channel?} з `Idempotency-Key`
+  (відповідь майстра: розмова → `human_active`, AI на паузі `ai_settings.agent_silence_minutes` = 120 хв; доставка — задача
+  `DeliverConversationMessage`, черга `default`, з підписом «{Ім'я} (майстер):»; недоступний канал — 422 `channel_unavailable`),
+  `PUT conversations/{id}/ai-state` {state: `ai_active`|`human_active`, pin_human} (банер паузи AI), `POST conversations/{id}/read`.
+  Власниця бачить усі розмови, майстер студії — лише своїх клієнток (як картки). Нове повідомлення клієнтки маршрутизує задача
+  `RouteInboundMessage` (черга `notifications`): поки клієнтського агента немає (2.5), розмова чекає на майстра (`needs_attention`,
+  `handoff_reason`), а тим, хто її бачить, — сповіщення `inbox.attention` у стрічці `staff_notifications` (одне на серію повідомлень),
+  realtime `notification.created` і `conversation.message`; push — лише з `STAFF_PUSH_ENABLED=true` (FCM — 1.4.6). У dev драйвера
+  каналу немає, тож розмов теж немає, а відповідь дає `channel_unavailable` (`not_connected`) — до 2.3.3/2.3.6.
 - **Секрети каналів** (токени ботів) у БД — лише шифротекст окремим ключем `CHANNEL_SECRETS_KEY` (AES-256-GCM, прив'язаний до
   id рядка; `Platform\Security\ChannelSecretsEncrypter`, каст `EncryptedChannelSecret`). Без ключа застосунок (HTTP-воркер,
   Octane, Horizon, черги, планувальник, `optimize`) не стартує. У dev ключ задано в `deploy/env/dev.env`, у CI — у
@@ -390,6 +401,8 @@ docker compose -f deploy/compose.ci.yaml --profile evals down -v
 
 - `POST /api/v1/realtime/token` → JWT підписника на 1 год (RFC 9068) лише з дозволеними топіками: свій `…/rt/t/{tenant}/u/{user}` і майстри
   (власнику — усі, майстру студії — свій `…/s/{staff}`), а також готовий `subscribe_url`.
+- Подія `conversation.message {conversation_id}` — у топіки майстрів, що бачать розмову (задача 2.1.3): нове повідомлення, доставка,
+  пауза AI, прочитано; `notification.created {notification_id, type}` — у топік користувача, коли в його стрічці сповіщень з'явився запис.
 - Подія `calendar.changed {from, to}` приходить у топіки майстрів після коміту будь-якої зміни запису чи розкладу. Публікує задача
   `PublishRealtimeUpdate` (черга `notifications`, Horizon) HTTP POST на `MERCURE_URL` (`http://app:8080/.well-known/mercure`) з JWT видавця;
   без `MERCURE_URL` — лише запис у журнал.
@@ -590,7 +603,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Billing`, `Notifications`, `Ops` |
 | `app/Modules/Billing/` | Облік витрат (арх. 8.11): `CostMeter` (`Support/DatabaseCostMeter`, баланс — `Support/CreditBalances`), `CostEstimator`, `ModelCatalog`, `CreditUsage`; Actions ліміту, поповнення, факту, корекції, повернення, переходу періоду й довідників; `GET usage`; команди `credits:rollover`, `reports:usage-staff`, `fx:sync-nbu`, `openrouter:sync-models` (`Console/`) |
 | `app/Modules/Ai/` | AI (арх. 8.12–8.15): агент майстра `Agent/` (хід `MasterTurn`, промпт `MasterPrompt`, інструменти `Tools/` — читання й пропозиції, чернетка плану `PlanDraft`, `ToolRefGuard`, `RelativeDateResolver`, картка `AnswerCard`, події `TurnEvents`), план дій `Plan/` (пункти й обробники типів `Items/`, пробний прогін і виконання `PlanRunner`, картка `CardRenderer`, відкат `PlanUndo`/`Inverses`) з Actions `UpdatePlanItem`, `ConfirmPlan`, `RejectPlan`, `UndoPlan`, задача `Jobs/RunMasterTurn`, прийом команди `Actions/StartMasterTurn`; шлюзи `AgentGateway`/`SttGateway` (`Support/OpenRouter*Gateway`, спільний запит STT — `Support/SttTranscriber`), заглушка `Stub/`, словник STT `Support/VocabularyBuilder`, голосові входи (`Actions/StoreVoiceInput`, `Support/VoiceRecognition`, диск `voice`), бенч `Bench/` і `Console/SttBenchCommand`, команди каталогу, ключів і звірки |
-| `app/Modules/Messaging/` | Канали (арх. 13.6): контракт `ChannelDriver` і реєстр драйверів (`config/channels.php`), вебхук `Http/Controllers/ChannelWebhookController` (`routes/webhooks.php`, middleware `tenant.channel_account`), `Actions/{RecordInboundEvents, HandleInboundEvent, StoreChannelCredentials, ReencryptChannelSecrets, EraseIdentityConversations}`, задача `Jobs/ProcessInboundEvent`, стрічка розмови `Support/ConversationFeed`, моделі `ChannelAccount` (секрет — каст `EncryptedChannelSecret`), `Conversation`, `Message`, подія `MessageReceived` |
+| `app/Modules/Messaging/` | Канали (арх. 13.6): контракт `ChannelDriver` і реєстр драйверів (`config/channels.php`), вебхук `Http/Controllers/ChannelWebhookController` (`routes/webhooks.php`, middleware `tenant.channel_account`), `Actions/{RecordInboundEvents, HandleInboundEvent, StoreChannelCredentials, ReencryptChannelSecrets, EraseIdentityConversations}`, задача `Jobs/ProcessInboundEvent`, стрічка розмови `Support/ConversationFeed`, моделі `ChannelAccount` (секрет — каст `EncryptedChannelSecret`), `Conversation`, `Message`, подія `MessageReceived`; скринька (арх. 13.7, задача 2.1.3): `Http/Controllers/Conversation{,Message}Controller`, `Actions/{SendStaffReply, ChangeConversationAiState, MarkConversationRead, RouteInboundMessage}`, задачі `Jobs/{RouteInboundMessage, DeliverConversationMessage}`, читання `Support/ConversationViews`, видимість `Support/ConversationAccess`, канали відповіді `Support/ReplyChannels`, доставка `Support/ReplyDelivery`, подія `ConversationChanged` |
 | `app/Modules/Notifications/` | Стрічка майстра `staff_notifications` (`Actions/NotifyTenantOwners`), push (`Contracts/StaffPush`, до FCM — `Support/LogStaffPush`), алерти власнику системи (`Support/OwnerAlerts`), сповіщення про кредити (`Listeners/CreditAlerts`) |
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |

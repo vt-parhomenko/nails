@@ -75,6 +75,39 @@ final class EloquentMemberDirectory implements MemberDirectory
         );
     }
 
+    public function activeMembers(string $tenantId): array
+    {
+        if ($this->tenants->status($tenantId) !== TenantStatus::Active) {
+            return [];
+        }
+
+        $members = [];
+
+        $memberships = TenantMembership::query()
+            ->where('tenant_id', $tenantId)
+            ->where('status', MembershipStatus::Active)
+            ->whereHas('user', fn ($users) => $users->whereNull('disabled_at'))
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($memberships as $membership) {
+            if ($this->tenants->staffMember($membership->staff_id)?->isActive !== true) {
+                continue;
+            }
+
+            $members[] = new Member(
+                id: $membership->id,
+                tenantId: $membership->tenant_id,
+                userId: $membership->user_id,
+                role: $membership->role,
+                staffId: $membership->staff_id,
+            );
+        }
+
+        return $members;
+    }
+
     public function activeOwnerUserIds(string $tenantId): array
     {
         /** @var list<string> */

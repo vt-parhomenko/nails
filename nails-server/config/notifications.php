@@ -14,4 +14,13 @@ return [
      */
     'owner_email' => env('OPS_ALERT_EMAIL'),
 
+    /*
+     * Push майстру (FCM, задача 1.4.6; App\Modules\Notifications\Contracts\StaffPush). Поки Firebase-проєкту немає (Z8),
+     * вимкнено: сповіщення лишається в стрічці staff_notifications, а відкритий застосунок дізнається про нього з realtime
+     * notification.created (арх. 7.7). Увімкнути — STAFF_PUSH_ENABLED=true разом із FCM.
+     */
+    'push' => [
+        'enabled' => (bool) env('STAFF_PUSH_ENABLED', false),
+    ],
+
 ];

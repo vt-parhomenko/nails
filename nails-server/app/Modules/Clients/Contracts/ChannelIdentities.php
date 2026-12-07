@@ -14,6 +14,14 @@ interface ChannelIdentities
     public function find(string $identityId): ?ChannelIdentityView;
 
     /**
+     * Ідентичності поточного тенанта за id (розмови скриньки, задача 2.1.3); невідомих у результаті немає.
+     *
+     * @param  list<string>  $identityIds
+     * @return array<string, ChannelIdentityView> за id ідентичності
+     */
+    public function findMany(array $identityIds): array;
+
+    /**
      * Ідентичності, прив'язані до клієнтів (будь-який link_status, крім unlinked).
      *
      * @param  list<string>  $clientIds

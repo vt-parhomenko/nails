@@ -207,13 +207,16 @@ it('leaves no personal data of the client in any table', function () {
         'ip_truncated' => '203.0.113.0', 'user_agent_hash' => $userAgentHash, 'evidence' => json_encode(['appointment_id' => $appointment]),
     ]);
     // Telegram (задача 2.1.1): клієнтка пише боту й ділиться своїм контактом — ідентичність, розмова, повідомлення й сирі
-    // вхідні події з її іменем, username, телефоном і текстом.
+    // вхідні події з її іменем, username, телефоном і текстом; сповіщення майстру inbox.attention з її іменем (2.1.3).
     Channels::useFakeDriver();
     $account = Channels::account($this->tenant);
     $profile = ['id' => 987650123, 'first_name' => 'Ярослава', 'last_name' => 'Стиранко', 'username' => 'yaroslava_pd'];
     Channels::deliver($this, $account, Channels::from(987650123, 'text', 1, ['message' => ['from' => $profile, 'text' => 'Добрий день, це Ярослава, ПД-321']]))->assertOk();
     Channels::deliver($this, $account, Channels::from(987650123, 'contact_own', 2, ['message' => ['from' => $profile, 'contact' => ['phone_number' => '380671239876', 'first_name' => 'Ярослава']]]))->assertOk();
     expect(Seed::db()->table('channel_identities')->where('external_user_id', '987650123')->value('client_id'))->toBe($client);
+    // Відповідь майстра в розмові (2.1.3): текст у стрічці й у збереженій відповіді для повтору за Idempotency-Key.
+    $conversation = Seed::db()->table('conversations')->where('tenant_id', $this->tenant)->value('id');
+    eraseApi($this, 'POST', "conversations/{$conversation}/messages", ['text' => 'Ярославо, чекаю вас о 12:00'], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated();
     app(TenantDb::class)->run($this->tenant, fn ($db) => app(RememberClientAlias::class)->handle($db, $this->tenant, $client, 'Ярчик'));
     // ПД, які могли б потрапити в append-only журнали: їх прибирає scrub_client_pii().
     Seed::db()->table('action_log')->insert([
@@ -237,7 +240,7 @@ it('leaves no personal data of the client in any table', function () {
 
     expect(array_keys(tablesContaining($needles)))->toEqualCanonicalizing([
         'action_log', 'appointment_events', 'appointments', 'channel_identities', 'client_aliases', 'client_consents', 'client_merges',
-        'clients', 'idempotency_keys', 'messages', 'inbound_events',
+        'clients', 'idempotency_keys', 'messages', 'inbound_events', 'staff_notifications',
         'agent_sessions', 'agent_turns', 'agent_steps', 'ai_payloads', 'voice_inputs', 'action_plans', 'action_items', 'ai_feedback',
     ])
         ->and(Storage::disk('voice')->allFiles())->toHaveCount(2);

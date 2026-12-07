@@ -13,6 +13,9 @@ use Carbon\CarbonImmutable;
  */
 final readonly class ChannelIdentityView
 {
+    /** Зовнішній id стертої ідентичності (client:erase, EraseClient): «erased:<id>» — писати нікому. */
+    public const string ERASED_PREFIX = 'erased:';
+
     public function __construct(
         public string $id,
         public IdentityChannel $channel,
@@ -36,5 +39,11 @@ final readonly class ChannelIdentityView
     public function reachable(): bool
     {
         return $this->canMessage && $this->blockedBotAt === null;
+    }
+
+    /** Ідентичність стерто на прохання клієнта (client:erase): зовнішнього id каналу вже немає. */
+    public function isErased(): bool
+    {
+        return str_starts_with($this->externalUserId, self::ERASED_PREFIX);
     }
 }

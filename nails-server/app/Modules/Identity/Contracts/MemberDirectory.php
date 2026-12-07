@@ -31,4 +31,13 @@ interface MemberDirectory
      * @return list<string>
      */
     public function activeOwnerUserIds(string $tenantId): array;
+
+    /**
+     * Усі учасники тенанта, чиє членство досі дає доступ (як active(): членство active, користувач не вимкнений, майстер
+     * активний), — адресати сповіщень і realtime скриньки розмов (задача 2.1.3): хто з них бачить розмову, вирішує
+     * викликач за правилами арх. 5.6. Порожньо, якщо тенант призупинено. Викликається в транзакції тенанта (RLS).
+     *
+     * @return list<Member>
+     */
+    public function activeMembers(string $tenantId): array;
 }

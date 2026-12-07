@@ -215,13 +215,23 @@
   нове повідомлення (Mercure, push, агент, охоронець) — синхронний слухач `Messaging\Events\MessageReceived`. Тести каналів —
   `Tests\Support\Messaging\{Channels, FakeChannelDriver}` і JSON-фікстури Bot API. Нова таблиця каналів з ПД — у
   `EraseIdentityConversations`/`EraseClient` і `ClientEraseTest`.
+- Скринька розмов (арх. 13.7, задача 2.1.3): читання — лише `Messaging\Support\ConversationViews`, видимість — лише
+  `ConversationAccess` (власниця — усі, майстер студії — розмови клієнток, яких бачить у картках; те саме для API, адресатів
+  `inbox.attention` і топіків realtime). Розмову змінюють лише Actions модуля Messaging під `ConversationRows::lock()` і кожна
+  зміна дає `ConversationChanged` (→ realtime `conversation.message`). Хто відповідає на нове повідомлення — лише
+  `Actions\RouteInboundMessage` (слухач `MessageReceived`); клієнтський агент (2.5) вмикається через `Ai\Contracts\ClientAgent::available()`.
+  Відповідь майстра — `SendStaffReply` (канал перевіряє `ReplyChannels`, доставку — `ReplyDelivery` одна спроба на задачу; до
+  outbox 2.1.2). Сповіщення учасникам — `Notifications\Actions\NotifyStaffMembers` (стрічка, realtime `notification.created`,
+  push лише з `notifications.push.enabled`); текст сповіщення з ім'ям клієнтки — і в `ForgetConversationNotifications` (client:erase).
+  Моменти курсорів скриньки й стрічки — сирі рядки PostgreSQL з мікросекундами: сторінкою йдуть рядки, подання — окремо.
 - Секрети каналів (токени ботів, арх. 13.2.1): у БД — лише через каст `Platform\Security\Casts\EncryptedChannelSecret` або
   `ChannelSecretsEncrypter` (шифротекст прив'язаний до `id` рядка — задайте його до секрету); у коді — `ChannelSecret`
   (`reveal()` лише в момент виклику API, у задачі черги — тільки id акаунта). Ключ — `CHANNEL_SECRETS_KEY` (без нього сервер
   не стартує, `ChannelSecretsKeyCheck`); новий заголовок чи параметр із секретом — у `SecretRedactor`, фільтр журналу
   доступу `deploy/Caddyfile` і `AccessLogTest`. Sentry — лише через `config/sentry.php` зі `SentryScrubber`.
-- Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (стрічка `staff_notifications` у транзакції тенанта,
-  push через `StaffPush` після коміту); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
+- Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (власниці) або `NotifyStaffMembers` (обрані учасники):
+  стрічка `staff_notifications` у транзакції тенанта, після коміту — realtime `notification.created` і push через `StaffPush`, лише
+  якщо `notifications.push.enabled` (`STAFF_PUSH_ENABLED`; до FCM — false); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
   (журнал і пошта), без ПД.
 - npm-пакети ставити лише в контейнері (`node_modules` спільна з хостом, нативні пакети — для Linux). Після `npm run build` у dev
   перезапустити `app`: Octane тримає manifest Vite у пам'яті. Playwright запускається з хоста (`npx playwright test`, `E2E_BASE_URL`).

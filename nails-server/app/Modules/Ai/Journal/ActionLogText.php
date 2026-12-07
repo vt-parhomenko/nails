@@ -42,6 +42,8 @@ final class ActionLogText
             $key .= '.'.($row->string('mode') ?? 'replace');
         } elseif ($row->operation === 'schedule_exception.delete') {
             $key .= $row->string('mode') === 'day_off' ? '.day_off' : '.default';
+        } elseif ($row->operation === 'conversation.ai_state') {
+            $key .= $row->string('ai_state') === 'ai_active' ? '.ai_active' : (($row->after['pin_human'] ?? false) === true ? '.pinned' : '.human_active');
         }
 
         $text = Lang::has($key) ? __($key) : null;

@@ -44,6 +44,7 @@ return [
     'plan_stale' => 'План уже змінився.',
     'plan_expired' => 'Строк плану минув.',
     'undo_conflict' => 'Відкотити не вдалося.',
+    'channel_unavailable' => 'Цим каналом зараз не можна написати клієнтці.',
     // Evals агента майстра (лише APP_ENV=eval, задача 1.5.7).
     'ai_eval_budget_exhausted' => 'Бюджет прогону evals вичерпано.',
     'ai_eval_not_allowed' => 'Середовище evals не на ключі nonprod.',

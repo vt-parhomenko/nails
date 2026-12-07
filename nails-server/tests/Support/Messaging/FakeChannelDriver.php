@@ -17,7 +17,6 @@ use App\Modules\Messaging\Enums\ChannelKind;
 use App\Modules\Messaging\Enums\CostModel;
 use App\Modules\Messaging\Enums\InboundEventType;
 use App\Modules\Messaging\Enums\MessagePurpose;
-use App\Modules\Messaging\Enums\SendStatus;
 use App\Modules\Messaging\Exceptions\InvalidInboundPayload;
 use App\Modules\Messaging\Exceptions\WebhookRejected;
 use App\Platform\Tenancy\ResolvedChannelAccount;
@@ -34,10 +33,13 @@ use Illuminate\Http\Request;
  * - message (текст, /start з параметром, contact, voice, write_access_allowed), callback_query, my_chat_member
  *   (kicked — заблокував бота, member — розблокував); решта — без подій.
  *
- * Відправка нічого не надсилає: повертає «надіслано» з id fake-<ключ ідемпотентності>.
+ * Відправка нічого не надсилає: записує повідомлення в SentMessages (з контейнера) і повертає його сценарій — за
+ * замовчуванням «надіслано» з id fake-<ключ ідемпотентності>.
  */
 final class FakeChannelDriver implements ChannelDriver
 {
+    public function __construct(private readonly SentMessages $sent) {}
+
     public const string SECRET_HEADER = 'X-Telegram-Bot-Api-Secret-Token';
 
     /** Типи оновлень Bot API, які розбирає фейк (inbound_events.type). */
@@ -107,7 +109,7 @@ final class FakeChannelDriver implements ChannelDriver
 
     public function send(OutgoingMessage $message, ChannelIdentityView $to): SendResult
     {
-        return new SendResult(SendStatus::Sent, 'fake-'.$message->idempotencyKey);
+        return $this->sent->record($message, $to);
     }
 
     /**

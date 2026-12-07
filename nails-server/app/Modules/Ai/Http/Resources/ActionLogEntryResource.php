@@ -54,7 +54,7 @@ final class ActionLogEntryResource extends JsonResource
             ],
             /** Машинна назва дії: `appointment.cancel`, `schedule_exception.create`, `client.create`… */
             'operation' => $entry->operation,
-            /** Що змінено: `appointment`, `client`, `schedule_exception`, `staff`, `service`, `booking_rules`, `tenant`, `landing`, `portfolio_item`. */
+            /** Що змінено: `appointment`, `client`, `schedule_exception`, `staff`, `service`, `booking_rules`, `tenant`, `landing`, `portfolio_item`, `channel_identity`, `conversation`. */
             'entity' => [
                 'type' => $entry->entityType,
                 'id' => $entry->entityId,
