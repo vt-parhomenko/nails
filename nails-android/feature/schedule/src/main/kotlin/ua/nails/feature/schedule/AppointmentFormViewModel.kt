@@ -238,7 +238,13 @@ class AppointmentFormViewModel @AssistedInject constructor(
             _state.update { state ->
                 val withServices = state.copy(isLoading = false, services = services)
                 if (original == null) {
-                    withServices.copy(serviceId = withServices.serviceId ?: withServices.bookableServices.singleOrNull()?.id)
+                    // A service from the key (a free time of the assistant's answer) only if it can still be booked.
+                    val fromKey = key.serviceId?.takeIf { id -> withServices.bookableServices.any { it.id == id } }
+                    val prefilled = withServices.copy(serviceId = fromKey, addonIds = if (fromKey != null) key.addonIds else emptyList())
+                    prefilled.copy(
+                        serviceId = prefilled.serviceId ?: withServices.bookableServices.singleOrNull()?.id,
+                        addonIds = prefilled.addons.map { it.id }.filter { it in prefilled.addonIds },
+                    )
                 } else {
                     val zone = state.zone ?: original.startsAt.offset
                     val start = original.startsAt.atZoneSameInstant(zone)

@@ -1,0 +1,84 @@
+{
+  "data": {
+    "id": "01a24f5b-1a11-700b-bdac-be8d3c236518",
+    "status": "proposed",
+    "version": 1,
+    "origin": "master_agent",
+    "turn_id": "01a24f5b-178a-7b5c-b480-f7a20513f7cf",
+    "undoes_plan_id": null,
+    "reverted_by_plan_id": null,
+    "expires_at": "2026-12-07T07:30:00+00:00",
+    "executed_at": null,
+    "card": {
+      "card_schema": 1,
+      "kind": "plan",
+      "plan_id": "01a24f5b-1a11-700b-bdac-be8d3c236518",
+      "version": 1,
+      "status": "proposed",
+      "origin": "master_agent",
+      "expires_at": "2026-12-07T09:30:00+02:00",
+      "title": "Заміна запису: вт, 8 грудня, 12:00",
+      "notices": [],
+      "items": [
+        {
+          "seq": 1,
+          "group": "g1",
+          "type": "cancel_appointment",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "pending",
+          "blocks": [
+            {
+              "type": "header",
+              "text": "Скасувати запис",
+              "fallback_text": "Скасувати запис"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Наталія Д. · Манікюр із покриттям гель-лаком",
+                "вт, 8 грудня, 12:00–13:30"
+              ],
+              "fallback_text": "Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Клієнтці нічого не надсилається — повідомте її самі."
+              ],
+              "fallback_text": "Клієнтці нічого не надсилається — повідомте її самі."
+            }
+          ]
+        },
+        {
+          "seq": 2,
+          "group": "g1",
+          "type": "create_appointment",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "pending",
+          "blocks": [
+            {
+              "type": "header",
+              "text": "Новий запис: Надія Демо (***04)",
+              "fallback_text": "Новий запис: Надія Демо (***04)"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Вт, 8 грудня, 12:00–13:30 · Манікюр із покриттям гель-лаком · 650 грн"
+              ],
+              "fallback_text": "Вт, 8 грудня, 12:00–13:30 · Манікюр із покриттям гель-лаком · 650 грн"
+            }
+          ]
+        }
+      ],
+      "actions": {
+        "confirm_enabled": true,
+        "confirm_label": "Підтвердити 2 дії",
+        "reject_label": "Відхилити"
+      },
+      "result": null
+    }
+  }
+}

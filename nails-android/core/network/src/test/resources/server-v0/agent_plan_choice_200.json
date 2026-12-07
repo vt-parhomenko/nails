@@ -1,0 +1,83 @@
+{
+  "data": {
+    "id": "01a24f5a-bf0a-72f8-ba49-24174ea58d32",
+    "status": "proposed",
+    "version": 1,
+    "origin": "master_agent",
+    "turn_id": "01a24f5a-be8a-71ca-8f59-13b8f1abc417",
+    "undoes_plan_id": null,
+    "reverted_by_plan_id": null,
+    "expires_at": "2026-12-07T07:29:37+00:00",
+    "executed_at": null,
+    "card": {
+      "card_schema": 1,
+      "kind": "plan",
+      "plan_id": "01a24f5a-bf0a-72f8-ba49-24174ea58d32",
+      "version": 1,
+      "status": "proposed",
+      "origin": "master_agent",
+      "expires_at": "2026-12-07T09:29:37+02:00",
+      "title": "Новий запис: пн, 7 грудня, 15:00",
+      "notices": [],
+      "items": [
+        {
+          "seq": 1,
+          "group": "g1",
+          "type": "create_appointment",
+          "status": "warning",
+          "enabled": true,
+          "exec_status": "pending",
+          "blocks": [
+            {
+              "type": "header",
+              "text": "Новий запис: Олена Демо (***01)",
+              "fallback_text": "Новий запис: Олена Демо (***01)"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"
+              ],
+              "fallback_text": "Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"
+            },
+            {
+              "type": "choice",
+              "key": "client",
+              "label": "Інша «Лена»? (2)",
+              "options": [
+                {
+                  "hint": "30.11 · манікюр гігієнічний · ***01",
+                  "label": "Олена Демо",
+                  "value": "01a24f58-1afa-7a0c-a672-8b0328a28cd0"
+                },
+                {
+                  "hint": "***33",
+                  "label": "Олена Коваль",
+                  "value": "01a24f5a-be3e-78c0-b6f8-1a8b825cd7b2"
+                },
+                {
+                  "hint": "***44",
+                  "label": "Альона Ткач",
+                  "value": "01a24f5a-be63-761c-abcb-68ee7725647e"
+                }
+              ],
+              "selected": "01a24f58-1afa-7a0c-a672-8b0328a28cd0",
+              "fallback_text": "Інша «Лена»? (2): Олена Демо (30.11 · манікюр гігієнічний · ***01); Олена Коваль (***33); Альона Ткач (***44)"
+            },
+            {
+              "type": "warning",
+              "text": "У неї вже є запис цього дня о 09:30.",
+              "fallback_text": "У неї вже є запис цього дня о 09:30."
+            }
+          ]
+        }
+      ],
+      "actions": {
+        "confirm_enabled": true,
+        "confirm_label": "Записати",
+        "reject_label": "Відхилити"
+      },
+      "result": null
+    }
+  }
+}

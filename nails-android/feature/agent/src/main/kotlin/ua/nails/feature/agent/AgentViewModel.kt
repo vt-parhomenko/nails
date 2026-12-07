@@ -23,16 +23,19 @@ import ua.nails.core.data.agent.AgentConversation
 import ua.nails.core.data.agent.AgentExchange
 import ua.nails.core.data.agent.AgentRepository
 import ua.nails.core.data.agent.AgentUpload
+import ua.nails.core.data.agent.PlanExecution
 import ua.nails.core.model.AgentCommand
 import ua.nails.core.model.AgentContext
+import ua.nails.core.model.AgentPlan
 import ua.nails.core.model.AgentTurnStatus
 import ua.nails.core.model.MicPressMode
+import ua.nails.core.model.PlanEdit
 import ua.nails.core.model.RecordedAudio
 
 /**
  * The states of the voice layer (architecture 10.5): `Idle → Recording → (Locked) → Uploading → Transcribing → Running
- * → AwaitingConfirmation | Answered | Error`. The first three are the microphone's own, the rest belong to the last
- * command. Executed and Rejected come with the confirmation of plan 1.6.3.
+ * → AwaitingConfirmation → Executed | Rejected`, or `Answered`, or `Error`. The first three are the microphone's own,
+ * the rest belong to the last command and its plan (plan 1.6.3).
  */
 enum class AgentPhase {
     Idle,
@@ -42,9 +45,14 @@ enum class AgentPhase {
     Transcribing,
     Running,
     AwaitingConfirmation,
+    Executed,
+    Rejected,
     Answered,
     Error,
 }
+
+/** The snackbar «Відмінити» for a plan this device has just executed (architecture 8.5.6): [title] — what was done. */
+data class UndoOffer(val clientTurnId: String, val title: String?)
 
 /** A recording in progress: [locked] — it goes on without holding the button. */
 data class RecordingState(val locked: Boolean, val elapsedMs: Long = 0, val level: Float = 0f) {
@@ -62,6 +70,8 @@ data class AgentUiState(
     val conversation: AgentConversation = AgentConversation(),
     /** The last command finished while the sheet was closed: a dot on the microphone until the sheet opens. */
     val unseen: Boolean = false,
+    /** A plan was just executed here: «Відмінити» for [AgentViewModel.UNDO_WINDOW_MS] (plan 1.6.3). */
+    val undoOffer: UndoOffer? = null,
 ) {
     val phase: AgentPhase
         get() = when {
@@ -80,7 +90,12 @@ internal fun AgentExchange.phase(): AgentPhase = when (upload) {
         null, AgentTurnStatus.Queued, AgentTurnStatus.Transcribing ->
             if (command is AgentCommand.Voice && turn?.transcript == null) AgentPhase.Transcribing else AgentPhase.Running
         AgentTurnStatus.Running -> AgentPhase.Running
-        AgentTurnStatus.Completed -> if (turn?.planId != null) AgentPhase.AwaitingConfirmation else AgentPhase.Answered
+        AgentTurnStatus.Completed -> when {
+            plan?.isExecuted == true || plan?.status == AgentPlan.REVERTED -> AgentPhase.Executed
+            plan?.status == AgentPlan.REJECTED -> AgentPhase.Rejected
+            turn?.planId != null -> AgentPhase.AwaitingConfirmation
+            else -> AgentPhase.Answered
+        }
         AgentTurnStatus.Failed -> AgentPhase.Error
         AgentTurnStatus.Cancelled -> AgentPhase.Idle
     }
@@ -138,6 +153,7 @@ class AgentViewModel @Inject constructor(
     private var startedAt = 0L
     private var recordingContext = AgentContext.None
     private var ticker: Job? = null
+    private var undoTimer: Job? = null
 
     init {
         viewModelScope.launch { voicePreferences.preferences.collect { prefs -> _state.update { it.copy(pressMode = prefs.pressMode) } } }
@@ -151,6 +167,7 @@ class AgentViewModel @Inject constructor(
                 }
             }
         }
+        viewModelScope.launch { repository.executions.collect(::offerUndo) }
         viewModelScope.launch {
             _state.map { it.sheetOpen }.distinctUntilChanged().collect { open ->
                 savedState[KEY_SHEET_OPEN] = open
@@ -283,6 +300,41 @@ class AgentViewModel @Inject constructor(
     /** «Нова розмова»: the commands of this conversation are forgotten on the device. */
     fun newConversation() = repository.clear()
 
+    /** A choice, another time, a switch, a text, a client off the list in the plan card of [clientTurnId] (plan 1.6.3). */
+    fun editPlan(clientTurnId: String, seq: Int, edit: PlanEdit) = repository.editPlan(clientTurnId, seq, edit)
+
+    fun confirmPlan(clientTurnId: String) = repository.confirmPlan(clientTurnId)
+
+    fun rejectPlan(clientTurnId: String) = repository.rejectPlan(clientTurnId)
+
+    /** «Відкотити» in the card, after the master agreed in the dialog. */
+    fun undoPlan(clientTurnId: String) {
+        dismissUndo()
+        repository.undoPlan(clientTurnId)
+    }
+
+    /** «Відмінити» of the snackbar: put back at once, the tap is the master's explicit decision (architecture 8.5.6). */
+    fun undoFromSnackbar() {
+        val offer = _state.value.undoOffer ?: return
+        dismissUndo()
+        repository.undoPlan(offer.clientTurnId)
+    }
+
+    fun dismissUndo() {
+        undoTimer?.cancel()
+        undoTimer = null
+        _state.update { it.copy(undoOffer = null) }
+    }
+
+    private fun offerUndo(execution: PlanExecution) {
+        undoTimer?.cancel()
+        _state.update { it.copy(undoOffer = UndoOffer(execution.clientTurnId, execution.title)) }
+        undoTimer = viewModelScope.launch {
+            delay(UNDO_WINDOW_MS)
+            _state.update { state -> if (state.undoOffer?.clientTurnId == execution.clientTurnId) state.copy(undoOffer = null) else state }
+        }
+    }
+
     /** The app left the foreground: Android gives no microphone there. */
     fun onAppHidden() = cancelRecording()
 
@@ -301,6 +353,9 @@ class AgentViewModel @Inject constructor(
 
         /** How often the timer and the level bar move. */
         const val TICK_MS = 100L
+
+        /** How long the snackbar «Відмінити» stays after a plan was executed (architecture 8.5.6). */
+        const val UNDO_WINDOW_MS = 10_000L
 
         private const val KEY_SHEET_OPEN = "agent_sheet_open"
     }

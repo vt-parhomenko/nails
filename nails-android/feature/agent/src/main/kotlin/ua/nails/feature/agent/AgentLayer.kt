@@ -34,9 +34,13 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 import ua.nails.core.model.AgentContext
+import ua.nails.core.model.CardBlock
+import ua.nails.core.model.CardSlot
 import ua.nails.core.ui.agent.LocalAgentContext
+import ua.nails.core.ui.navigation.AppointmentFormKey
 import ua.nails.core.ui.network.LocalNetworkStatus
 
 /**
@@ -81,12 +85,25 @@ fun AgentRecordingOverlay(viewModel: AgentViewModel, modifier: Modifier = Modifi
 }
 
 /**
+ * «Виконано: … · Відмінити» over the screens when the sheet was closed within 10 s of a plan's execution (plan 1.6.3):
+ * the sheet shows its own.
+ */
+@Composable
+fun AgentUndoOverlay(viewModel: AgentViewModel, modifier: Modifier = Modifier) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val offer = state.undoOffer
+    if (offer == null || state.sheetOpen) return
+    UndoSnackbar(offer, onUndo = viewModel::undoFromSnackbar, modifier = modifier)
+}
+
+/**
  * The assistant sheet over any screen (architecture 10.3), the microphone permission with its explanation, the
- * vibration of a recording; a recording stops when the app leaves the foreground.
+ * vibration of a recording; a recording stops when the app leaves the foreground. [onBook] opens a new appointment at a
+ * free time tapped in an answer card (the navigation belongs to `:app`).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun AgentLayer(viewModel: AgentViewModel) {
+fun AgentLayer(viewModel: AgentViewModel, onBook: (AppointmentFormKey) -> Unit = {}) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
     var dialog by rememberSaveable { mutableStateOf<PermissionDialog?>(null) }
@@ -183,6 +200,19 @@ fun AgentLayer(viewModel: AgentViewModel) {
                     onCancelRecording = viewModel::cancelRecording,
                     onSendRecording = viewModel::sendRecording,
                     mic = mic,
+                    onEditPlan = viewModel::editPlan,
+                    onConfirmPlan = viewModel::confirmPlan,
+                    onRejectPlan = viewModel::rejectPlan,
+                    onUndoPlan = viewModel::undoPlan,
+                    onBook = { block, slot ->
+                        bookingKey(block, slot)?.let { key ->
+                            scope.launch { sheetState.hide() }.invokeOnCompletion {
+                                viewModel.closeSheet()
+                                onBook(key)
+                            }
+                        }
+                    },
+                    onUndoSnackbar = viewModel::undoFromSnackbar,
                 ),
             )
         }
@@ -201,6 +231,21 @@ private fun rememberMicGestures(viewModel: AgentViewModel): MicGestures {
             onClick = { viewModel.onMicClick(holder?.current ?: AgentContext.None) },
         )
     }
+}
+
+/**
+ * A free time of an answer card as the new appointment form (architecture 8.5.7, scenario 2): its day, time and master,
+ * the service and add-ons the assistant looked for; the master picks the client there. Null — a time it cannot read.
+ */
+internal fun bookingKey(block: CardBlock.SlotChips, slot: CardSlot): AppointmentFormKey? {
+    val start = slot.startsAt ?: return null
+    return AppointmentFormKey(
+        date = start.toLocalDate().toString(),
+        time = start.toLocalTime().format(DateTimeFormatter.ofPattern("HH:mm")),
+        staffId = slot.staffId,
+        serviceId = block.serviceId,
+        addonIds = block.addonIds,
+    )
 }
 
 private enum class PermissionDialog { Rationale, Denied }

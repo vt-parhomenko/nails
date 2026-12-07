@@ -22,6 +22,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
@@ -41,6 +42,9 @@ import ua.nails.core.data.agent.AgentUpload
 import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.AgentCommand
 import ua.nails.core.model.AgentTurnStatus
+import ua.nails.core.model.CardBlock
+import ua.nails.core.model.CardSlot
+import ua.nails.core.model.PlanEdit
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ProblemCode
 import ua.nails.core.network.problem
@@ -62,6 +66,15 @@ internal class AgentSheetActions(
     val onCancelRecording: () -> Unit = {},
     val onSendRecording: () -> Unit = {},
     val mic: MicGestures = MicGestures({}, {}, {}, {}, {}),
+    /** A change in the plan card of a command (plan 1.6.3). */
+    val onEditPlan: (clientTurnId: String, seq: Int, edit: PlanEdit) -> Unit = { _, _, _ -> },
+    val onConfirmPlan: (clientTurnId: String) -> Unit = {},
+    val onRejectPlan: (clientTurnId: String) -> Unit = {},
+    val onUndoPlan: (clientTurnId: String) -> Unit = {},
+    /** A free time of an answer card: a new appointment at that time. */
+    val onBook: (CardBlock.SlotChips, CardSlot) -> Unit = { _, _ -> },
+    /** «Відмінити» of the snackbar after a plan was executed here. */
+    val onUndoSnackbar: () -> Unit = {},
 )
 
 /**
@@ -125,6 +138,9 @@ internal fun AgentSheetContent(
             state.notice?.let { notice ->
                 item(key = "notice") { NoticeView(notice) }
             }
+        }
+        state.undoOffer?.let { offer ->
+            UndoSnackbar(offer, onUndo = actions.onUndoSnackbar, modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small))
         }
         HorizontalDivider()
         val recording = state.recording
@@ -287,9 +303,22 @@ private fun TurnResult(exchange: AgentExchange, isLast: Boolean, isOnline: Boole
                 val plan = exchange.plan
                 val clarification = turn?.clarification
                 if (message != null) StatusText(message)
-                answer?.let { AgentCardView(card = it, planStatus = null) }
+                answer?.let { AgentCardView(card = it, isOnline = isOnline, callbacks = CardCallbacks(onBook = actions.onBook)) }
                 when {
-                    plan != null -> AgentCardView(card = plan.card, planStatus = plan.status)
+                    plan != null -> {
+                        val id = exchange.clientTurnId
+                        AgentCardView(
+                            card = plan.card,
+                            plan = PlanCardState(plan, exchange.planAction, exchange.planProblem),
+                            isOnline = isOnline,
+                            callbacks = CardCallbacks(
+                                onEdit = { seq, edit -> actions.onEditPlan(id, seq, edit) },
+                                onConfirm = { actions.onConfirmPlan(id) },
+                                onReject = { actions.onRejectPlan(id) },
+                                onUndo = { actions.onUndoPlan(id) },
+                            ),
+                        )
+                    }
                     turn?.planId != null -> Progress(stringResource(R.string.agent_plan_loading))
                 }
                 clarification?.let { question ->
@@ -345,6 +374,22 @@ private fun StatusText(text: String) {
     Text(text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag(TAG_STATUS))
 }
 
+/**
+ * «Виконано: … · Відмінити» for [AgentViewModel.UNDO_WINDOW_MS] after a plan was executed on this device (architecture
+ * 8.5.6): one tap puts it back at once. Shown in the sheet and, when the sheet is closed, over the bottom bar.
+ */
+@Composable
+internal fun UndoSnackbar(offer: UndoOffer, onUndo: () -> Unit, modifier: Modifier = Modifier) {
+    Snackbar(
+        action = {
+            TextButton(onClick = onUndo, modifier = Modifier.testTag(TAG_UNDO_SNACKBAR_ACTION)) { Text(stringResource(R.string.agent_snackbar_undo)) }
+        },
+        modifier = modifier.testTag(TAG_UNDO_SNACKBAR),
+    ) {
+        Text(offer.title?.let { stringResource(R.string.agent_snackbar_done, it) } ?: stringResource(R.string.agent_snackbar_done_plain))
+    }
+}
+
 /** Why the command did not go, in the master's words; texts of the server where it has its own (402, 429 limit, 422). */
 @Composable
 internal fun uploadErrorText(error: ApiError): String {
@@ -373,6 +418,8 @@ internal fun AgentPhase.label(): String? = when (this) {
     AgentPhase.Transcribing -> stringResource(R.string.agent_phase_transcribing)
     AgentPhase.Running -> stringResource(R.string.agent_phase_running)
     AgentPhase.AwaitingConfirmation -> stringResource(R.string.agent_phase_plan)
+    AgentPhase.Executed -> stringResource(R.string.agent_plan_executed)
+    AgentPhase.Rejected -> stringResource(R.string.agent_phase_rejected)
     AgentPhase.Answered -> stringResource(R.string.agent_phase_done)
     AgentPhase.Error -> stringResource(R.string.agent_phase_error)
 }
@@ -391,3 +438,5 @@ internal const val TAG_STATUS = "agent_status"
 internal const val TAG_ERROR = "agent_error"
 internal const val TAG_RETRY = "agent_retry"
 internal const val TAG_CANCEL_TURN = "agent_cancel_turn"
+internal const val TAG_UNDO_SNACKBAR = "agent_undo_snackbar"
+internal const val TAG_UNDO_SNACKBAR_ACTION = "agent_undo_snackbar_action"

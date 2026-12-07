@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import java.io.File
 import java.io.IOException
@@ -155,6 +156,62 @@ class AgentScreenshotTest {
                         onSend = {},
                     )
                 }
+            }
+        }
+    }
+
+    /** Scenario 4 (plan 1.6.3): the cancellation and the new appointment, whom of the two, the nearest free times. */
+    @Test
+    @Config(qualifiers = "w360dp-h1100dp-xhdpi")
+    fun planToConfirm() = compose.assertDrawnInEveryScheme(name = "agent-plan", background = { surface }, accent = { primary }) {
+        CardOnly(SampleCards.replace)
+    }
+
+    /** Scenario 1: every day «було → стане» with its switch. */
+    @Test
+    @Config(qualifiers = "w360dp-h1300dp-xhdpi")
+    fun scheduleToConfirm() = compose.assertDrawnInEveryScheme(name = "agent-plan-schedule", background = { surface }, accent = { primary }) {
+        CardOnly(SampleCards.schedule)
+    }
+
+    /** Scenario 5 after «Підтвердити» on stage 1: the text for the clients and the manual actions of every client. */
+    @Test
+    @Config(qualifiers = "w360dp-h1600dp-xhdpi")
+    fun sickDayExecuted() = compose.assertDrawnInEveryScheme(name = "agent-plan-sick-day", background = { surface }, accent = { secondaryContainer }) {
+        CardOnly(SampleCards.sickDayExecuted)
+    }
+
+    /** The sheet right after a plan was executed: «Виконано» in the card and the snackbar «Відмінити». */
+    @Test
+    fun sheetAfterTheExecution() = compose.assertDrawnInEveryScheme(name = "agent-executed", background = { surfaceContainerLow }, accent = { inverseSurface }) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            AgentSheetContent(
+                state = AgentUiState(
+                    conversation = AgentConversation(
+                        listOf(
+                            AgentExchange(
+                                clientTurnId = "c6",
+                                command = AgentCommand.Text("запиши Лену на пятнадцяту годину нігті"),
+                                createdAt = at,
+                                upload = AgentUpload.Accepted,
+                                turn = AgentTurn("t6", "c6", AgentTurnStatus.Completed, AgentInput.Text, message = "Перевірте картку.", planId = "p6"),
+                                plan = AgentPlan("p6", AgentPlan.EXECUTED, 2, SampleCards.bookedLena),
+                            ),
+                        ),
+                    ),
+                    undoOffer = UndoOffer("c6", SampleCards.bookedLena.title),
+                ),
+                isOnline = true,
+                actions = AgentSheetActions(),
+            )
+        }
+    }
+
+    @androidx.compose.runtime.Composable
+    private fun CardOnly(card: AgentCard) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
+            androidx.compose.foundation.layout.Box(Modifier.padding(ua.nails.core.designsystem.theme.NailsTheme.spacing.small)) {
+                AgentCardView(card = card, plan = PlanCardState(AgentPlan(card.planId!!, card.status!!, card.version ?: 1, card)))
             }
         }
     }

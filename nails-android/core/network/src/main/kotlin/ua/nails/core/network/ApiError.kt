@@ -141,6 +141,18 @@ object ProblemCode {
 
     /** 429 of POST /agent/turns: the daily AI limit of the tenant; it resets at 00:00 (8.9). */
     const val AI_DAILY_LIMIT = "ai_daily_limit"
+
+    /**
+     * 409 of an assistant plan's edit or confirmation: the plan changed since its card was shown (another device, the
+     * time was just taken, the plan closed); extension `card` — the fresh card (8.15).
+     */
+    const val PLAN_STALE = "plan_stale"
+
+    /** 409: the 15 minutes to confirm the plan are over; extension `card`. */
+    const val PLAN_EXPIRED = "plan_expired"
+
+    /** 409 of POST /agent/plans/{id}/undo: nothing undone; `detail`, `undo_reason`, `card` explain why (8.5.6). */
+    const val UNDO_CONFLICT = "undo_conflict"
 }
 
 sealed interface ApiResult<out T> {
