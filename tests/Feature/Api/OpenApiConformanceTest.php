@@ -81,6 +81,11 @@ it('describes the problem extensions and the error statuses the API really retur
     $responses['GET api/v1/me'] = $owner('GET', '/api/v1/me', headers: ['X-App-Version' => '0'])
         ->assertStatus(426)->assertJsonPath('code', 'app_update_required');
 
+    // 422 channel_unavailable з channel і reason: відповідь клієнтці через SMS, якого ще немає (задача 2.1.3).
+    $responses['POST api/v1/conversations/{}/messages'] = $owner('POST', "/api/v1/conversations/{$a->conversation}/messages", [
+        'text' => 'Добрий день!', 'channel' => 'sms',
+    ], ['Idempotency-Key' => (string) Str::uuid()])->assertStatus(422)->assertJsonPath('code', 'channel_unavailable')->assertJsonPath('reason', 'not_connected');
+
     // 422 contact_master з contacts: клієнт із чорного списку записується сам.
     $phone = $owner('GET', "/api/v1/clients/{$a->client}")->assertOk()->json('data.phone');
     $owner('POST', "/api/v1/clients/{$a->client}/block", ['reason' => 'Не приходить'])->assertOk();

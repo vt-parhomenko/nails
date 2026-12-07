@@ -14,6 +14,7 @@ use App\Modules\Ai\Console\SttBenchCommand;
 use App\Modules\Ai\Console\StubTranscriptCommand;
 use App\Modules\Ai\Console\SyncKeyUsageCommand;
 use App\Modules\Ai\Contracts\AgentGateway;
+use App\Modules\Ai\Contracts\ClientAgent;
 use App\Modules\Ai\Contracts\SttGateway;
 use App\Modules\Ai\Events\ActionPlanChanged;
 use App\Modules\Ai\Listeners\PublishPlanChanged;
@@ -23,6 +24,7 @@ use App\Modules\Ai\Stub\StubTextGateway;
 use App\Modules\Ai\Stub\StubTranscriptionGateway;
 use App\Modules\Ai\Support\OpenRouterAgentGateway;
 use App\Modules\Ai\Support\OpenRouterSttGateway;
+use App\Modules\Ai\Support\TenantClientAgent;
 use App\Modules\Billing\Contracts\ModelCatalog;
 use App\Modules\Booking\Events\AppointmentChanged;
 use App\Modules\Catalog\Events\ServicesChanged;
@@ -49,6 +51,8 @@ final class AiServiceProvider extends ServiceProvider
         // Без стану між викликами: новий на кожне отримання (арх. 3.2, правило 6), стан ходу — AgentRun.
         $this->app->bind(AgentGateway::class, OpenRouterAgentGateway::class);
         $this->app->bind(SttGateway::class, OpenRouterSttGateway::class);
+        // Налаштування клієнтського агента для скриньки розмов (задача 2.1.3): читає дані тенанта, тож scoped.
+        $this->app->scoped(ClientAgent::class, TenantClientAgent::class);
     }
 
     public function boot(): void

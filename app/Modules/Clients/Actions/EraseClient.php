@@ -4,6 +4,7 @@ namespace App\Modules\Clients\Actions;
 
 use App\Modules\Ai\Actions\EraseClientAiData;
 use App\Modules\Booking\Actions\EraseClientAppointmentDetails;
+use App\Modules\Clients\Data\ChannelIdentityView;
 use App\Modules\Clients\Data\ErasedClient;
 use App\Modules\Clients\Exceptions\ClientNotErasable;
 use App\Modules\Clients\Exceptions\ClientNotFound;
@@ -99,12 +100,13 @@ final readonly class EraseClient
             ->orderBy('id')->lockForUpdate()->pluck('id')->map(fn (mixed $id): string => (string) $id)->all();
         $this->conversations->handle($db, $tenantId, $identities);
 
+        // Зовнішній id — «erased:<id>» (ChannelIdentityView::ERASED_PREFIX): відповісти такій ідентичності нікому.
         $db->update(<<<'SQL'
             update channel_identities
                set client_id = null, link_status = 'unlinked', profile = '{}'::jsonb, phone_e164 = null, phone_source = null,
-                   phone_verified_at = null, external_user_id = 'erased:' || id::text, updated_at = now()
+                   phone_verified_at = null, external_user_id = ? || id::text, updated_at = now()
              where tenant_id = ? and id = any(?::uuid[])
-            SQL, [$tenantId, self::uuidArray($identities)]);
+            SQL, [ChannelIdentityView::ERASED_PREFIX, $tenantId, self::uuidArray($identities)]);
 
         $db->table('client_consents')->where('tenant_id', $tenantId)->whereIn('client_id', $ids)
             ->update(['ip_truncated' => null, 'user_agent_hash' => null]);

@@ -98,6 +98,8 @@ final readonly class TenantFixture
         public string $channelAccount,
         /** Ідентичність клієнтки $client у боті (by_staff) з розмовою й повідомленнями. */
         public string $channelIdentity,
+        /** Розмова $channelIdentity: повідомлення клієнтки й відповідь власниці (2.1.3); майстриня її не бачить. */
+        public string $conversation,
     ) {}
 
     public static function create(TestCase $test, string $label): self
@@ -172,6 +174,9 @@ final readonly class TenantFixture
             'tenant_id' => $tenant, 'token_hash' => hash('sha256', Str::random(32)), 'purpose' => 'client_link', 'client_id' => $client,
             'channel_identity_id' => $channelIdentity, 'expires_at' => now()->addDay(),
         ]);
+        // Скринька (2.1.3): розмова з повідомленнями клієнтки (і сповіщенням inbox.attention), відповідь власниці.
+        $conversation = (string) Seed::db()->table('conversations')->where('tenant_id', $tenant)->where('channel_identity_id', $channelIdentity)->value('id');
+        $api('POST', "/api/v1/conversations/{$conversation}/messages", ['text' => 'Добрий день!'], ['Idempotency-Key' => (string) Str::uuid()])->assertCreated();
 
         $book = fn (string $token, array $body): string => self::call(
             $test, $token, 'POST', '/api/v1/appointments', $body, ['Idempotency-Key' => (string) Str::uuid()],
@@ -238,6 +243,7 @@ final readonly class TenantFixture
             agentPlan: $agentPlan,
             channelAccount: $channelAccount,
             channelIdentity: $channelIdentity,
+            conversation: $conversation,
         );
     }
 

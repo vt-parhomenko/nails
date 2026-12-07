@@ -30,6 +30,8 @@ beforeEach(function () {
     $this->tenant = $this->owner['tenant'];
     $this->push = new FakeStaffPush;
     $this->app->instance(StaffPush::class, $this->push);
+    // Push — лише за прапорцем (задача 2.1.3): тут перевіряємо, що саме піде на пристрій.
+    config(['notifications.push.enabled' => true]);
     config(['notifications.owner_email' => 'owner@example.test']);
 });
 

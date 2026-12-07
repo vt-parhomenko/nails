@@ -21,6 +21,25 @@ final class ChannelIdentityViews
     }
 
     /**
+     * @param  list<string>  $identityIds
+     * @return array<string, ChannelIdentityView> за id ідентичності
+     */
+    public function findMany(array $identityIds): array
+    {
+        if ($identityIds === []) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach (ChannelIdentity::query()->whereKey(array_values(array_unique($identityIds)))->get() as $identity) {
+            $result[$identity->id] = self::view($identity);
+        }
+
+        return $result;
+    }
+
+    /**
      * Ідентичності клієнтів: спершу прив'язані надійно (verified, by_staff), далі кандидати; у межах — давніші першими.
      *
      * @param  list<string>  $clientIds

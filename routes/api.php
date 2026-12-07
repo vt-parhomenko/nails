@@ -22,6 +22,9 @@ use App\Modules\Identity\Http\Controllers\AuthController;
 use App\Modules\Identity\Http\Controllers\MeController;
 use App\Modules\Identity\Http\Controllers\RealtimeTokenController;
 use App\Modules\Identity\IdentityServiceProvider;
+use App\Modules\Messaging\Actions\SendStaffReply;
+use App\Modules\Messaging\Http\Controllers\ConversationController;
+use App\Modules\Messaging\Http\Controllers\ConversationMessageController;
 use App\Modules\Reporting\Http\Controllers\StatsSummaryController;
 use App\Modules\Scheduling\Http\Controllers\BookingRulesController;
 use App\Modules\Scheduling\Http\Controllers\BookingRulesPeriodController;
@@ -177,6 +180,20 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::prefix('channel-identities/{identity}')->where(['identity' => RoutePatterns::UUID])->name('channel-identities.')->group(function () {
                 Route::post('link', [ChannelIdentityController::class, 'link'])->name('link');
                 Route::post('unlink', [ChannelIdentityController::class, 'unlink'])->name('unlink');
+            });
+
+            // Скринька розмов з клієнтками: список, лічильники, розмова, стрічка, відповідь майстра, пауза AI, прочитано
+            // (задача 2.1.3, арх. 4.7, 8.6.5).
+            Route::get('conversations', [ConversationController::class, 'index'])->name('conversations.index');
+            Route::get('conversations/summary', [ConversationController::class, 'summary'])->name('conversations.summary');
+            Route::prefix('conversations/{conversation}')->where(['conversation' => RoutePatterns::UUID])->name('conversations.')->group(function () {
+                Route::get('/', [ConversationController::class, 'show'])->name('show');
+                Route::get('messages', [ConversationMessageController::class, 'index'])->name('messages.index');
+                Route::post('messages', [ConversationMessageController::class, 'store'])
+                    ->middleware('idempotent:'.SendStaffReply::IDEMPOTENCY_SCOPE)
+                    ->name('messages.store');
+                Route::put('ai-state', [ConversationController::class, 'aiState'])->name('ai-state');
+                Route::post('read', [ConversationController::class, 'read'])->name('read');
             });
 
             Route::get('services', [ServiceController::class, 'index'])->name('services.index');

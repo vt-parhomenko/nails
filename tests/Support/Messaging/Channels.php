@@ -16,9 +16,16 @@ final class Channels
 {
     public const string SECRET = 'fake-webhook-secret-0123456789abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJKLM';
 
-    public static function useFakeDriver(): void
+    /** Фейковий драйвер telegram; що він «надіслав» і що відповідатиме — SentMessages (одна на тест). */
+    public static function useFakeDriver(): SentMessages
     {
         config(['channels.drivers.telegram' => FakeChannelDriver::class]);
+
+        if (! app()->bound(SentMessages::class)) {
+            app()->instance(SentMessages::class, new SentMessages);
+        }
+
+        return app(SentMessages::class);
     }
 
     /**

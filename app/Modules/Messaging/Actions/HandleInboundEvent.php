@@ -31,8 +31,8 @@ use Illuminate\Database\Connection;
  *    у стрічку розмови з дедуплікацією й лічильником непрочитаного; після коміту — MessageReceived.
  * 4. processed_at і чия це подія (channel_identity_id: client:erase знаходить сирі події клієнта).
  *
- * Маршрутизація (чорний список, обмеження AI, human_active, охоронець і клієнтський агент), Mercure і push — задачі
- * 2.1.3, 2.5, 2.6 через MessageReceived; статуси доставки (Delivery) — outbox, 2.2.2.
+ * Далі — слухачі MessageReceived: скринька (2.1.3: хто відповідає, inbox.attention, realtime), охоронець і клієнтський
+ * агент (2.5, 2.6); статуси доставки (Delivery) — outbox, 2.2.2.
  */
 final readonly class HandleInboundEvent
 {

@@ -28,11 +28,19 @@ final readonly class VisibleToActor implements Scope
             return;
         }
 
-        $table = $model->getTable();
-        $staffId = $this->member->staffId;
+        self::constrainToStaff($builder, $model->getTable(), $this->member->staffId, $this->appointments);
+    }
 
+    /**
+     * Правило майстра студії: клієнти, створені ним, і клієнти із записом до нього. Те саме правило — для розмов
+     * (ClientDirectory::idsVisibleToStaff(), задача 2.1.3).
+     *
+     * @param  Builder<covariant Model>  $builder
+     */
+    public static function constrainToStaff(Builder $builder, string $table, string $staffId, ClientAppointments $appointments): void
+    {
         $builder->where(fn (Builder $query) => $query
             ->where("{$table}.created_by_staff_id", $staffId)
-            ->orWhereIn("{$table}.id", $this->appointments->clientIdsOfStaff($staffId)));
+            ->orWhereIn("{$table}.id", $appointments->clientIdsOfStaff($staffId)));
     }
 }

@@ -15,6 +15,11 @@ final readonly class EloquentChannelIdentities implements ChannelIdentities
         return $this->views->find($identityId);
     }
 
+    public function findMany(array $identityIds): array
+    {
+        return $this->views->findMany($identityIds);
+    }
+
     public function forClients(array $clientIds): array
     {
         return $this->views->forClients($clientIds);

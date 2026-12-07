@@ -2,18 +2,21 @@
 
 namespace App\Modules\Clients\Support;
 
+use App\Modules\Booking\Contracts\ClientAppointments;
 use App\Modules\Clients\Contracts\ClientDirectory;
 use App\Modules\Clients\Data\ClientSummary;
 use App\Modules\Clients\Data\ClientView;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Identity\Data\Member;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Query\Builder;
 
 final readonly class EloquentClientDirectory implements ClientDirectory
 {
     public function __construct(
         private ClientViews $views,
         private ClientSpokenNamesQuery $spokenNames,
+        private ClientAppointments $appointments,
     ) {}
 
     public function summaries(array $clientIds): array
@@ -67,6 +70,26 @@ final readonly class EloquentClientDirectory implements ClientDirectory
     public function view(Member $member, string $clientId): ?ClientView
     {
         return $this->views->find($member, $clientId);
+    }
+
+    public function idsVisibleToStaff(string $staffId): Builder
+    {
+        // toBase() застосовує TenantScope: підзапит обмежено тенантом.
+        $query = Client::query()->select('clients.id')->whereNull('clients.merged_into_id')->whereNull('clients.erased_at');
+        VisibleToActor::constrainToStaff($query, 'clients', $staffId, $this->appointments);
+
+        return $query->toBase();
+    }
+
+    public function blockedIds(array $clientIds): array
+    {
+        if ($clientIds === []) {
+            return [];
+        }
+
+        /** @var list<string> */
+        return Client::query()->whereKey(array_values(array_unique($clientIds)))->whereNotNull('blocked_at')
+            ->orderBy('id')->pluck('id')->map(static fn (mixed $id): string => (string) $id)->values()->all();
     }
 
     public function spokenNames(Member $member, CarbonImmutable $now, CarbonImmutable $since, int $limit): array
