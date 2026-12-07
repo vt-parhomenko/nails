@@ -19,7 +19,11 @@ import org.robolectric.annotation.GraphicsMode
 import ua.nails.core.data.agent.AgentConversation
 import ua.nails.core.data.agent.AgentExchange
 import ua.nails.core.data.agent.AgentUpload
+import ua.nails.core.model.AgentCard
 import ua.nails.core.model.AgentCommand
+import ua.nails.core.model.AgentPlan
+import ua.nails.core.model.CardBlock
+import ua.nails.core.model.CardItem
 import ua.nails.core.model.AgentInput
 import ua.nails.core.model.AgentTurn
 import ua.nails.core.model.AgentTurnStatus
@@ -65,6 +69,66 @@ class AgentScreenshotTest {
     ) {
         Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
             AgentSheetContent(state = AgentUiState(conversation = conversation), isOnline = true, actions = AgentSheetActions())
+        }
+    }
+
+    private val results = AgentConversation(
+        listOf(
+            AgentExchange(
+                clientTurnId = "c3",
+                command = voice,
+                createdAt = at,
+                upload = AgentUpload.Accepted,
+                turn = AgentTurn(
+                    "t3", "c3", AgentTurnStatus.Completed, AgentInput.VoiceServer,
+                    transcript = "який вільний час є на манікюр післязавтра після обіду?",
+                    message = "Ось вільний час на манікюр післязавтра після обіду.",
+                    answer = AgentCard(
+                        kind = AgentCard.KIND_ANSWER,
+                        title = "Ср, 9 грудня, після 13:00",
+                        blocks = listOf(CardBlock.Other("slot_chips", "Манікюр гігієнічний (1 год): 13:45★, 14:45, 15:45★, 16:00★")),
+                    ),
+                ),
+            ),
+            AgentExchange(
+                clientTurnId = "c4",
+                command = AgentCommand.Text("запиши Лену на пятнадцяту годину нігті"),
+                createdAt = at,
+                upload = AgentUpload.Accepted,
+                turn = AgentTurn("t4", "c4", AgentTurnStatus.Completed, AgentInput.Text, message = "Перевірте картку.", planId = "p4"),
+                plan = AgentPlan(
+                    "p4", "proposed", 1,
+                    AgentCard(
+                        kind = AgentCard.KIND_PLAN,
+                        title = "Новий запис: пн, 7 грудня, 15:00",
+                        items = listOf(
+                            CardItem(
+                                seq = 1, type = "create_appointment", status = "warning", enabled = true,
+                                blocks = listOf(
+                                    CardBlock.Header("Новий запис: Олена Демо (***01)", "Новий запис: Олена Демо (***01)"),
+                                    CardBlock.Lines(listOf("Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"), ""),
+                                    CardBlock.Warning("У неї вже є запис цього дня о 09:30.", ""),
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            AgentExchange(
+                clientTurnId = "c5",
+                command = AgentCommand.Text("що в мене завтра?"),
+                createdAt = at,
+                upload = AgentUpload.Accepted,
+                turn = AgentTurn("t5", "c5", AgentTurnStatus.Running, AgentInput.Text),
+                progress = "Дивлюся записи вт, 8 грудня…",
+            ),
+        ),
+    )
+
+    @Test
+    fun sheetWithResults() = compose.assertDrawnInEveryScheme(name = "agent-results", background = { surfaceContainerLow }, accent = { secondaryContainer }) {
+        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow) {
+            AgentSheetContent(state = AgentUiState(conversation = results), isOnline = true, actions = AgentSheetActions())
         }
     }
 

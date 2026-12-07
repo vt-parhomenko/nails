@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import ua.nails.core.data.ApplicationScope
 import ua.nails.core.data.SessionRepository
+import ua.nails.core.data.agent.AgentEvents
 import ua.nails.core.data.connectivity.ConnectivityMonitor
 import ua.nails.core.data.connectivity.ConnectivityStatus
 import ua.nails.core.data.refresh.RefreshCoordinator
@@ -60,7 +61,8 @@ enum class RealtimeState {
  * - 401 of the hub — a new token right away (once; then with pauses). 403 of the token endpoint (`tenant_suspended`,
  *   `forbidden`), 426 and 401 stop the attempts: the rest of the app already shows why.
  * - Failures — pauses of 1, 2, 4… up to 60 s with ±20 % jitter, reset by a connection that lived a minute.
- * - Events go to [RefreshCoordinator.onRealtimeEvent]. The hub keeps no history, so a stream that opens again after a
+ * - Events go to [RefreshCoordinator.onRealtimeEvent] and to [AgentEvents] (the assistant's `turn.*`, `plan.*`, plan
+ *   1.6.2). The hub keeps no history, so a stream that opens again after a
  *   break calls [RefreshCoordinator.onRealtimeResumed] and the open screen reloads; the first stream after the start or
  *   the foreground does not (the screens load on their own then).
  */
@@ -71,6 +73,7 @@ internal class RealtimeSubscription(
     private val network: MasterNetworkDataSource,
     private val client: RealtimeClient,
     private val refreshes: RefreshCoordinator,
+    private val agentEvents: AgentEvents,
     private val scope: CoroutineScope,
     private val now: () -> Long,
     private val jitter: () -> Double,
@@ -82,9 +85,10 @@ internal class RealtimeSubscription(
         network: MasterNetworkDataSource,
         client: RealtimeClient,
         refreshes: RefreshCoordinator,
+        agentEvents: AgentEvents,
         @ApplicationScope scope: CoroutineScope,
     ) : this(
-        sessions, connectivity, network, client, refreshes, scope,
+        sessions, connectivity, network, client, refreshes, agentEvents, scope,
         now = { System.nanoTime() / NANOS_IN_MILLI },
         jitter = { Random.nextDouble(1 - JITTER, 1 + JITTER) },
     )
@@ -142,7 +146,10 @@ internal class RealtimeSubscription(
                             if (connectedBefore) refreshes.onRealtimeResumed()
                             connectedBefore = true
                         }
-                        is RealtimeEvent.Message -> refreshes.onRealtimeEvent(event.type, event.data)
+                        is RealtimeEvent.Message -> {
+                            refreshes.onRealtimeEvent(event.type, event.data)
+                            agentEvents.onRealtimeEvent(event.type, event.data)
+                        }
                     }
                 }
                 null

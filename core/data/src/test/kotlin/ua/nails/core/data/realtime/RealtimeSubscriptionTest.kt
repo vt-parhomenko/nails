@@ -2,11 +2,13 @@ package ua.nails.core.data.realtime
 
 import java.time.ZoneId
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -18,10 +20,12 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import ua.nails.core.data.SessionRepository
 import ua.nails.core.data.UnusedNetwork
+import ua.nails.core.data.agent.AgentEvents
 import ua.nails.core.data.connectivity.ConnectivityMonitor
 import ua.nails.core.data.connectivity.ConnectivityStatus
 import ua.nails.core.data.refresh.RefreshCoordinator
 import ua.nails.core.data.refresh.RefreshSignal
+import ua.nails.core.model.AgentEvent
 import ua.nails.core.model.Session
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
@@ -48,9 +52,10 @@ class RealtimeSubscriptionTest {
     private val network = TokenServer()
     private val hub = FakeHub()
     private val refreshes = RecordingRefreshes()
+    private val agentEvents = AgentEvents()
 
     private fun TestScope.subscription() = RealtimeSubscription(
-        sessions, connectivity, network, hub, refreshes, backgroundScope,
+        sessions, connectivity, network, hub, refreshes, agentEvents, backgroundScope,
         now = { testScheduler.currentTime },
         jitter = { 1.0 },
     ).also {
@@ -106,6 +111,12 @@ class RealtimeSubscriptionTest {
         hub.last.send(RealtimeEvent.Message("calendar.changed", """{"from":"2026-12-08","to":null}"""))
         runCurrent()
         assertEquals(listOf("calendar.changed" to """{"from":"2026-12-08","to":null}"""), refreshes.events)
+        // The assistant's events go to the agent layer (plan 1.6.2).
+        val agent = backgroundScope.async { agentEvents.events.first() }
+        runCurrent()
+        hub.last.send(RealtimeEvent.Message("turn.status", """{"turn_id":"t1","text":"Думаю…"}"""))
+        runCurrent()
+        assertEquals(AgentEvent.Status("t1", "Думаю…"), agent.await())
         assertEquals("the first stream does not reload: screens load on their own", 0, refreshes.resumes)
 
         // The hub closes the stream when the token runs out: a new token and a new stream at once.

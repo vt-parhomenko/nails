@@ -1,5 +1,6 @@
 package ua.nails.feature.agent
 
+import androidx.lifecycle.SavedStateHandle
 import java.io.IOException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -37,13 +38,14 @@ class AgentViewModelTest {
     private val permission = FakeMicPermission()
     private val dayContext = AgentContext(screen = AgentContext.SCREEN_DAY, date = LocalDate.of(2026, 12, 9))
 
-    private fun TestScope.viewModel(mode: MicPressMode = MicPressMode.Hold): AgentViewModel {
+    private fun TestScope.viewModel(mode: MicPressMode = MicPressMode.Hold, saved: SavedStateHandle = SavedStateHandle()): AgentViewModel {
         val vm = AgentViewModel(
             repository = repository,
             recorder = recorder,
             permission = permission,
             clock = { testScheduler.currentTime },
             voicePreferences = FakeVoicePreferencesRepository(VoicePreferences(pressMode = mode)),
+            savedState = saved,
         )
         runCurrent()
         return vm
@@ -267,5 +269,53 @@ class AgentViewModelTest {
         runCurrent()
         assertEquals(1, repository.cleared)
         assertEquals(AgentPhase.Idle, vm.state.value.phase)
+    }
+
+    @Test
+    fun anAnswerThatCameWhileTheSheetWasClosedPutsADotOnTheMicrophone() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        vm.onDraftChange("що в мене завтра?")
+        vm.sendDraft(AgentContext.None)
+        repository.accept(repository.lastId, AgentTurnStatus.Running)
+        runCurrent()
+        vm.closeSheet()
+        assertFalse(vm.state.value.unseen)
+
+        repository.accept(repository.lastId, AgentTurnStatus.Completed) { it.copy(message = "Завтра три записи.") }
+        runCurrent()
+        assertTrue(vm.state.value.unseen)
+
+        vm.openSheet()
+        runCurrent()
+        assertFalse(vm.state.value.unseen)
+    }
+
+    @Test
+    fun anOpenSheetStaysOpenWhenAndroidRecreatesTheApp() = runTest(main.dispatcher) {
+        val saved = SavedStateHandle()
+        val before = viewModel(saved = saved)
+        before.openSheet()
+        runCurrent()
+
+        val after = viewModel(saved = saved)
+
+        assertTrue(after.state.value.sheetOpen)
+    }
+
+    @Test
+    fun cancellingATurnAndAnsweringAQuestion() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        vm.onDraftChange("запиши Надю на завтра")
+        vm.sendDraft(dayContext)
+        repository.accept(repository.lastId, AgentTurnStatus.Running)
+        runCurrent()
+
+        vm.cancelTurn(repository.lastId)
+        runCurrent()
+        assertEquals(listOf(repository.lastId), repository.cancelled)
+        assertEquals(AgentPhase.Idle, vm.state.value.phase)
+
+        vm.sendText("  Надія Коваль ", dayContext)
+        assertEquals(AgentCommand.Text("Надія Коваль", dayContext), repository.sent.last())
     }
 }

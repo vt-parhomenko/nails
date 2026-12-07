@@ -46,7 +46,7 @@ import ua.nails.core.ui.network.LocalNetworkStatus
 @Composable
 fun AgentMicButton(viewModel: AgentViewModel, modifier: Modifier = Modifier) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    val label = state.phase.label()
+    val label = if (state.unseen) stringResource(R.string.agent_unseen) else state.phase.label()
     MicFab(
         state = state,
         gestures = rememberMicGestures(viewModel),
@@ -178,6 +178,8 @@ fun AgentLayer(viewModel: AgentViewModel) {
                     onDraftChange = viewModel::onDraftChange,
                     onSendDraft = { viewModel.sendDraft(holder?.current ?: AgentContext.None) },
                     onRetry = viewModel::retry,
+                    onCancelTurn = viewModel::cancelTurn,
+                    onOption = { viewModel.sendText(it, holder?.current ?: AgentContext.None) },
                     onCancelRecording = viewModel::cancelRecording,
                     onSendRecording = viewModel::sendRecording,
                     mic = mic,

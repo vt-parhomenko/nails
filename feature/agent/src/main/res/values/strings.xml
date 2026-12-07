@@ -39,6 +39,20 @@
     <string name="agent_retry">Повторити</string>
     <string name="agent_retry_kept">Запис збережено на телефоні на 10 хвилин.</string>
 
+    <!-- What the assistant did with a command (plan 1.6.2). -->
+    <string name="agent_cancel_turn">Скасувати</string>
+    <string name="agent_turn_failed">Не вдалося виконати команду. Спробуйте ще раз.</string>
+    <string name="agent_interrupted">Команду не надіслано: застосунок закрився, поки вона надсилалася.</string>
+    <string name="agent_plan_loading">Завантажую картку…</string>
+    <string name="agent_plan_proposed">Поки нічого не змінено: план чекає підтвердження. Кнопки підтвердження з’являться в наступній версії застосунку.</string>
+    <string name="agent_plan_executed">Виконано</string>
+    <string name="agent_plan_partially_executed">Виконано частково</string>
+    <string name="agent_plan_rejected">Відхилено</string>
+    <string name="agent_plan_expired">Час на підтвердження минув — дайте команду ще раз.</string>
+    <string name="agent_plan_superseded">Оновлено наступною командою</string>
+    <string name="agent_plan_reverted">Відкочено</string>
+    <string name="agent_unseen">Помічник відповів</string>
+
     <!-- Why a command did not go. -->
     <string name="agent_error_network">Немає зв’язку з сервером. Команду не надіслано.</string>
     <string name="agent_error_server">Сервер тимчасово недоступний. Спробуйте ще раз трохи пізніше.</string>

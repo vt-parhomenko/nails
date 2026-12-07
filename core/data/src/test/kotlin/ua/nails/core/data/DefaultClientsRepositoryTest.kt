@@ -108,11 +108,22 @@ class DefaultClientsRepositoryTest {
                 cleared = true
             }
         }
-        CacheAccountDataCleaner(db.calendarCacheDao(), db.clientMergeDao(), shareLinks, slots, recordings).clear()
+        val agent = object : ua.nails.core.datastore.AgentConversationStore {
+            var state = ua.nails.core.datastore.StoredAgentConversation(owner = "k1")
+            override suspend fun read() = state
+            override suspend fun save(conversation: ua.nails.core.datastore.StoredAgentConversation) {
+                state = conversation
+            }
+            override suspend fun clear() {
+                state = ua.nails.core.datastore.StoredAgentConversation()
+            }
+        }
+        CacheAccountDataCleaner(db.calendarCacheDao(), db.clientMergeDao(), shareLinks, slots, recordings, agent).clear()
         assertTrue(repository.observeMergesInto("c1").first().isEmpty())
         assertNull("the last links of «Поділитись» go with the account (plan 1.4.10)", shareLinks.links.first())
         assertNull("the widget's slots go with the account (plan 1.4.13)", slots.state.first().owner)
         assertTrue("voice commands still on the device go with the account (plan 1.6.1)", recordings.cleared)
+        assertNull("the assistant's conversation goes with the account (plan 1.6.2)", agent.state.owner)
     }
 
     @Test

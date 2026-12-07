@@ -20,7 +20,10 @@ import javax.inject.Singleton
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import ua.nails.core.datastore.AgentConversationStore
 import ua.nails.core.datastore.AppearanceStore
+import ua.nails.core.datastore.DataStoreAgentConversationStore
+import ua.nails.core.datastore.StoredAgentConversation
 import ua.nails.core.datastore.CalendarSlotsStore
 import ua.nails.core.datastore.DataStoreCalendarSlotsStore
 import ua.nails.core.datastore.DataStoreAppearanceStore
@@ -116,6 +119,20 @@ internal object DataStoreModule {
             produceFile = { context.dataStoreFile("calendar_slots.json") },
         )
 
+    /**
+     * The assistant's conversation (plan 1.6.2): command ids and typed texts for the last minutes, so a result survives
+     * Android closing the app; plain JSON in the app's files (not in backups); cleared with the account's data.
+     */
+    @Provides
+    @Singleton
+    fun agentDataStore(@ApplicationContext context: Context): DataStore<StoredAgentConversation> =
+        DataStoreFactory.create(
+            serializer = JsonSerializer(StoredAgentConversation.serializer(), StoredAgentConversation()),
+            corruptionHandler = ReplaceFileCorruptionHandler { StoredAgentConversation() },
+            scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
+            produceFile = { context.dataStoreFile("agent.json") },
+        )
+
     /** Tink AEAD whose keyset is wrapped by a key in Android Keystore (architecture 10.9). */
     private fun keystoreAead(context: Context): Aead {
         AeadConfig.register()
@@ -149,4 +166,7 @@ internal interface DataStoreBindings {
 
     @Binds
     fun calendarSlotsStore(impl: DataStoreCalendarSlotsStore): CalendarSlotsStore
+
+    @Binds
+    fun agentConversationStore(impl: DataStoreAgentConversationStore): AgentConversationStore
 }

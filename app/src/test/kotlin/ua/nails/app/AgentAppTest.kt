@@ -3,6 +3,14 @@ package ua.nails.app
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import androidx.lifecycle.Lifecycle
+import androidx.startup.InitializationProvider
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
+import org.junit.Assert.assertTrue
+import org.robolectric.Robolectric
+import ua.nails.core.data.refresh.DataLayerStartup
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onLast
@@ -48,9 +56,10 @@ import ua.nails.core.datastore.StoredSession
 import ua.nails.core.testing.saveScreenshot
 
 /**
- * The assistant in the real app (plan 1.6.1): the microphone sits in the bottom bar of «Сьогодні», a tap opens the
- * assistant, a typed command goes to POST /agent/turns with the open day as its context, and a form hides the
- * microphone. The API is a MockWebServer; Robolectric SDK 36, the real Hilt graph.
+ * The assistant in the real app (plans 1.6.1, 1.6.2): the microphone sits in the bottom bar of «Сьогодні», a tap opens
+ * the assistant, a typed command goes to POST /agent/turns with the open day as its context, a form hides the
+ * microphone; the result comes with the realtime stream, and minimising the app in the middle of a turn loses nothing.
+ * The API and the Mercure hub are a MockWebServer; Robolectric SDK 36, the real Hilt graph and OkHttp SSE client.
  */
 @HiltAndroidTest
 // A phone of 360 × 640 dp, drawn natively: PNGs of the bar with the microphone and of the assistant for review.
@@ -67,8 +76,22 @@ class AgentAppTest {
     @Inject
     lateinit var sessions: SessionStore
 
+    @Inject
+    lateinit var dataLayer: DataLayerStartup
+
     private val server = MockWebServer()
     private val turnRequests = CopyOnWriteArrayList<String>()
+    private val turnReads = AtomicInteger()
+    private val hubRequests = AtomicInteger()
+    private val posted = CountDownLatch(1)
+
+    /** What GET /agent/turns/{id} says: the turn runs until a test finishes it. */
+    @Volatile
+    private var turnFinished = false
+
+    /** Whether the hub streams the turn's events once the command is posted. */
+    @Volatile
+    private var streamsTurn = false
     private var scenario: ActivityScenario<MainActivity>? = null
 
     @Before
@@ -90,6 +113,7 @@ class AgentAppTest {
 
     @After
     fun tearDown() {
+        posted.countDown()
         scenario?.close()
         TestApi.baseUrl = null
         server.close()
@@ -128,6 +152,59 @@ class AgentAppTest {
         compose.onAllNodes(isRoot()).onLast().saveScreenshot("app-agent", "sheet")
     }
 
+    /**
+     * Plan 1.6.2: the turn's progress and result come as events of the realtime stream — the recognised text, what the
+     * assistant does, the card and the short answer — without asking the server.
+     */
+    @Test
+    fun theResultComesWithTheStream() {
+        streamsTurn = true
+        startSignedIn()
+        typeCommand("що в мене завтра?")
+
+        waitForText(MESSAGE)
+        waitForText("Вт, 8 грудня")
+        waitForText("09:30 Олена Демо · Манікюр гігієнічний")
+        assertEquals("no GET while the stream brings everything", 0, turnReads.get())
+    }
+
+    /**
+     * Plan 1.6.2, «Готово, коли»: the app goes to the background in the middle of a turn — no stream there — and the
+     * turn ends meanwhile; back in the foreground the open assistant shows the result (read with GET /agent/turns/{id}).
+     */
+    @Test
+    fun minimisingTheAppInTheMiddleOfATurnLosesNothing() {
+        startSignedIn()
+        typeCommand("що в мене завтра?")
+        waitForText("Помічник думає…")
+
+        scenario!!.moveToState(Lifecycle.State.CREATED)
+        turnFinished = true
+        scenario!!.moveToState(Lifecycle.State.RESUMED)
+
+        waitForText(MESSAGE)
+        assertTrue("the result was read from the server", turnReads.get() >= 1)
+    }
+
+    private fun startSignedIn() {
+        runBlocking { sessions.save(StoredSession(token = "1|sanctum", tenantName = "Майстер Альфа", timeZone = "Europe/Kyiv")) }
+        // What the app does at start: ProcessLifecycleOwner (androidx.startup) and the data layer with the realtime stream.
+        Robolectric.setupContentProvider(InitializationProvider::class.java)
+        dataLayer.start()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitForTag(TAG_MIC)
+    }
+
+    private fun typeCommand(text: String) {
+        compose.onNodeWithTag(TAG_MIC).performClick()
+        waitForText("Мікрофон для голосових команд")
+        compose.onNodeWithText("Не зараз").performClick()
+        waitForText("Напишіть команду")
+        compose.onNodeWithTag(TAG_INPUT).performTextInput(text)
+        compose.onNodeWithTag(TAG_SEND).performClick()
+        compose.waitUntil(timeoutMillis = 10_000) { turnRequests.isNotEmpty() }
+    }
+
     @Test
     fun formsHaveNoMicrophone() {
         runBlocking { sessions.save(StoredSession(token = "1|sanctum", tenantName = "Майстер Альфа", timeZone = "Europe/Kyiv")) }
@@ -147,16 +224,40 @@ class AgentAppTest {
             path == "/api/v1/calendar" -> json(200, calendar(request.url.queryParameter("from")!!, request.url.queryParameter("to")!!))
             path == "/api/v1/agent/turns" && request.method == "POST" -> {
                 turnRequests += request.body?.utf8().orEmpty()
-                json(
-                    202,
-                    """{"data":{"id":"01a24f30-fcd8-7051-94f6-487ce0002eb3","client_turn_id":"${clientTurnId(request)}","status":"queued",""" +
-                        """"input":"text","transcript":"що в мене завтра?","message":null,"answer":null,"plan_id":null,""" +
-                        """"clarification":null,"error":null,"created_at":"2026-12-07T08:00:00+00:00","finished_at":null}}""",
+                clientTurn = clientTurnId(request)
+                posted.countDown()
+                json(202, turn(status = "queued"))
+            }
+            path == "/api/v1/agent/turns/$TURN" -> {
+                turnReads.incrementAndGet()
+                json(200, if (turnFinished) turn(status = "completed", message = MESSAGE) else turn(status = "running"))
+            }
+            path == "/api/v1/realtime/token" && request.method == "POST" -> json(
+                201,
+                """{"data":{"token":"mercure.jwt","token_type":"Bearer","expires_at":"2026-12-07T11:00:00+02:00",""" +
+                    """"subscribe_url":"${server.url("/.well-known/mercure")}?match=x","topics":[]}}""",
+            )
+            path == "/.well-known/mercure" -> {
+                // The first stream waits for the command and then brings its events; later ones only a heartbeat.
+                val first = hubRequests.incrementAndGet() == 1
+                if (first && streamsTurn) posted.await(30, TimeUnit.SECONDS)
+                MockResponse(
+                    code = 200,
+                    headers = headersOf("Content-Type", "text/event-stream"),
+                    body = if (first && streamsTurn) EVENTS else ":\n\n",
                 )
             }
             else -> MockResponse(code = 404, headers = headersOf("Content-Type", "application/problem+json"), body = """{"status":404,"code":"not_found"}""")
         }
     }
+
+    @Volatile
+    private var clientTurn = ""
+
+    private fun turn(status: String, message: String? = null): String =
+        """{"data":{"id":"$TURN","client_turn_id":"$clientTurn","status":"$status","input":"text",""" +
+            """"transcript":"що в мене завтра?","message":${message?.let { "\"$it\"" } ?: "null"},"answer":null,"plan_id":null,""" +
+            """"clarification":null,"error":null,"created_at":"2026-12-07T08:00:00+00:00","finished_at":null}}"""
 
     private fun clientTurnId(request: RecordedRequest): String =
         Json.parseToJsonElement(request.body?.utf8().orEmpty()).jsonObject["client_turn_id"]!!.jsonPrimitive.content
@@ -174,6 +275,19 @@ class AgentAppTest {
     }
 
     private companion object {
+        const val TURN = "01a24f30-fcd8-7051-94f6-487ce0002eb3"
+        const val MESSAGE = "Завтра три записи: 09:30, 12:00 і 17:00."
+
+        /** The events a local server on the AI stub publishes for «що в мене завтра?» (`agent_events.txt`, shortened). */
+        val EVENTS = listOf(
+            "turn.accepted" to """{"turn_id":"$TURN","status":"running"}""",
+            "turn.status" to """{"turn_id":"$TURN","text":"Дивлюся записи вт, 8 грудня…"}""",
+            "turn.answer" to """{"turn_id":"$TURN","card":{"card_schema":1,"kind":"answer","title":"Вт, 8 грудня","blocks":[""" +
+                """{"type":"lines","lines":["09:30 Олена Демо · Манікюр гігієнічний"],"fallback_text":"09:30 Олена Демо · Манікюр гігієнічний"}]}}""",
+            "turn.message" to """{"turn_id":"$TURN","text":"$MESSAGE"}""",
+            "turn.completed" to """{"turn_id":"$TURN","status":"completed"}""",
+        ).joinToString(separator = "", prefix = ":\n\n") { (type, data) -> "event: $type\ndata: $data\n\n" }
+
         const val STAFF = "01a24a0a-2ccc-72e5-a3a3-700d8b50c7b0"
         const val ME = """{"data":{"user":{"id":"u1","name":"Олена"},"tenant":{"id":"t1","name":"Майстер Альфа","mode":"solo",""" +
             """"timezone":"Europe/Kyiv"},"role":"owner","staff_id":"$STAFF","staff":[{"id":"$STAFF","display_name":"Олена"}]}}"""

@@ -23,6 +23,7 @@ class FakeAgentRepository : AgentRepository {
 
     val sent = mutableListOf<AgentCommand>()
     val retried = mutableListOf<String>()
+    val cancelled = mutableListOf<String>()
     var cleared = 0
         private set
     private var counter = 0
@@ -37,6 +38,11 @@ class FakeAgentRepository : AgentRepository {
     override fun retry(clientTurnId: String) {
         retried += clientTurnId
         update(clientTurnId) { it.copy(upload = AgentUpload.Sending(1)) }
+    }
+
+    override fun cancel(clientTurnId: String) {
+        cancelled += clientTurnId
+        update(clientTurnId) { it.copy(turn = it.turn?.copy(status = AgentTurnStatus.Cancelled), progress = null) }
     }
 
     override fun clear() {

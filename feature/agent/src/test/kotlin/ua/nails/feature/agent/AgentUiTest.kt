@@ -3,6 +3,7 @@ package ua.nails.feature.agent
 import android.os.Looper
 import android.os.SystemClock
 import androidx.activity.ComponentActivity
+import androidx.lifecycle.SavedStateHandle
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.CompositionLocalProvider
@@ -33,7 +34,14 @@ import org.robolectric.Shadows.shadowOf
 import ua.nails.core.data.agent.AgentUpload
 import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.designsystem.theme.Spacing
+import ua.nails.core.model.AgentCard
+import ua.nails.core.model.AgentClarification
 import ua.nails.core.model.AgentCommand
+import ua.nails.core.model.AgentPlan
+import ua.nails.core.model.AgentTurnError
+import ua.nails.core.model.AgentTurnStatus
+import ua.nails.core.model.CardBlock
+import ua.nails.core.model.CardItem
 import ua.nails.core.model.AgentContext
 import ua.nails.core.model.MicPressMode
 import ua.nails.core.model.VoicePreferences
@@ -70,6 +78,7 @@ class AgentUiTest {
             permission = permission,
             clock = { SystemClock.uptimeMillis() },
             voicePreferences = FakeVoicePreferencesRepository(VoicePreferences(pressMode = mode)),
+            savedState = SavedStateHandle(),
         )
         val holder = AgentContextHolder()
         compose.setContent {
@@ -277,5 +286,116 @@ class AgentUiTest {
         compose.onNodeWithText("Немає зв’язку: помічник працює лише з інтернетом.").assertExists()
         compose.onNodeWithTag(TAG_SHEET_MIC).assertIsNotEnabled()
         compose.onNodeWithTag(TAG_INPUT).assertIsNotEnabled()
+    }
+
+    @Test
+    fun theTurnShowsItsProgressAndCanBeCancelled() {
+        val vm = show()
+        vm.openSheet()
+        vm.onDraftChange("що в мене завтра?")
+        vm.sendDraft(AgentContext.None)
+        repository.accept(repository.lastId, AgentTurnStatus.Running)
+        repository.update(repository.lastId) { it.copy(progress = "Дивлюся записи вт, 8 грудня…") }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Дивлюся записи вт, 8 грудня…").assertExists()
+        compose.onNodeWithTag(TAG_CANCEL_TURN).performClick()
+        compose.waitForIdle()
+
+        assertEquals(listOf(repository.lastId), repository.cancelled)
+        compose.onNodeWithText("Скасовано").assertExists()
+        compose.onNodeWithTag(TAG_CANCEL_TURN).assertDoesNotExist()
+    }
+
+    @Test
+    fun anAnswerAPlanAndAQuestionAreShown() {
+        val vm = show()
+        vm.openSheet()
+        vm.onDraftChange("відміни всі мої записи на завтра, я захворіла")
+        vm.sendDraft(AgentContext.None)
+        val card = AgentCard(
+            kind = AgentCard.KIND_PLAN,
+            planId = "p1",
+            title = "Пн, 7 грудня: скасувати 2 записи й закрити день",
+            items = listOf(
+                CardItem(
+                    seq = 1,
+                    type = "cancel_appointment",
+                    status = "ok",
+                    enabled = true,
+                    blocks = listOf(
+                        CardBlock.Header("Скасувати запис", "Скасувати запис"),
+                        CardBlock.Lines(listOf("Ірина С. · Манікюр"), "Ірина С. · Манікюр"),
+                        CardBlock.Other("contact_action", "Ірина 12:00: Добрий день, Ірино!"),
+                    ),
+                ),
+            ),
+        )
+        repository.accept(repository.lastId, AgentTurnStatus.Completed) {
+            it.copy(transcript = "відміни всі мої записи на завтра, я захворіла", message = "Перевірте картку.", planId = "p1")
+        }
+        repository.update(repository.lastId) { it.copy(plan = AgentPlan("p1", "proposed", 1, card)) }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Перевірте картку.").assertExists()
+        compose.onNodeWithText("Пн, 7 грудня: скасувати 2 записи й закрити день").assertExists()
+        compose.onNodeWithText("Ірина 12:00: Добрий день, Ірино!").assertExists()
+        compose.onNodeWithTag(TAG_PLAN_STATUS).assertTextEquals(
+            "Поки нічого не змінено: план чекає підтвердження. Кнопки підтвердження з’являться в наступній версії застосунку.",
+        )
+
+        // The plan confirmed on another device: its card says so.
+        repository.update(repository.lastId) { it.copy(plan = AgentPlan("p1", "executed", 2, card.copy(status = "executed"))) }
+        compose.waitForIdle()
+        compose.onNodeWithTag(TAG_PLAN_STATUS).assertTextEquals("Виконано")
+
+        // A question: its options are ready commands.
+        vm.onDraftChange("запиши Надю на завтра")
+        vm.sendDraft(AgentContext.None)
+        repository.accept(repository.lastId, AgentTurnStatus.Completed) {
+            it.copy(clarification = AgentClarification("Яку Надію записати?", listOf("Надія Коваль", "Надія Шевчук")))
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Яку Надію записати?").assertExists()
+        compose.onNodeWithText("Надія Шевчук").performClick()
+        assertEquals(AgentCommand.Text("Надія Шевчук", dayContext), repository.sent.last())
+    }
+
+    @Test
+    fun aFailedTurnSaysWhy() {
+        val vm = show()
+        vm.openSheet()
+        vm.onDraftChange("що в мене завтра?")
+        vm.sendDraft(AgentContext.None)
+        repository.accept(repository.lastId, AgentTurnStatus.Failed) {
+            it.copy(error = AgentTurnError("turn_timeout", "Помічник не встиг відповісти. Спробуйте ще раз."))
+        }
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Помічник не встиг відповісти. Спробуйте ще раз.").assertExists()
+        micState("Не вдалося")
+    }
+
+    @Test
+    fun anAnswerWithTheSheetClosedPutsADotOnTheMicrophone() {
+        val vm = show()
+        vm.onDraftChange("що в мене завтра?")
+        vm.sendDraft(AgentContext.None)
+        repository.accept(repository.lastId, AgentTurnStatus.Running)
+        compose.waitForIdle()
+        compose.onNodeWithTag(TAG_MIC_BADGE).assertDoesNotExist()
+
+        repository.accept(repository.lastId, AgentTurnStatus.Completed) { it.copy(message = "Завтра три записи.") }
+        compose.waitForIdle()
+        compose.onNodeWithTag(TAG_MIC_BADGE, useUnmergedTree = true).assertExists()
+        micState("Помічник відповів")
+
+        compose.onNodeWithTag(TAG_MIC).performTouchInput {
+            down(center)
+            up()
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText("Завтра три записи.").assertExists()
+        compose.onNodeWithTag(TAG_MIC_BADGE, useUnmergedTree = true).assertDoesNotExist()
     }
 }

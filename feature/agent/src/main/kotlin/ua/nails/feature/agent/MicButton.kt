@@ -4,6 +4,8 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -104,7 +106,10 @@ internal fun MicFab(state: AgentUiState, gestures: MicGestures, modifier: Modifi
                 cancelDistancePx = with(density) { spacing.voiceCancelDistance.toPx() },
             ),
     ) {
-        MicIcon(locked = recording?.locked == true)
+        // A dot: the assistant answered while the sheet was closed (plan 1.6.2).
+        BadgedBox(badge = { if (state.unseen) Badge(modifier = Modifier.testTag(TAG_MIC_BADGE)) }) {
+            MicIcon(locked = recording?.locked == true)
+        }
     }
 }
 
@@ -153,3 +158,4 @@ private fun MicIcon(locked: Boolean) {
 
 internal const val TAG_MIC = "agent_mic"
 internal const val TAG_SHEET_MIC = "agent_sheet_mic"
+internal const val TAG_MIC_BADGE = "agent_mic_badge"

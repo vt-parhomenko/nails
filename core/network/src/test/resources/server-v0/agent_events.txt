@@ -1,0 +1,255 @@
+:
+event: turn.accepted
+id: urn:uuid:01a24f30-1d94-7492-b8e4-8231e04c9c44
+data: {"turn_id":"01a24f30-1bb2-7a56-8a33-832ab85a9c7c","status":"running"}
+
+event: turn.status
+id: urn:uuid:01a24f30-1dc1-733d-a2a7-6aee411a0555
+data: {"turn_id":"01a24f30-1bb2-7a56-8a33-832ab85a9c7c","text":"Думаю…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-1de9-7bb5-ac3d-d9a489ed6776
+data: {"turn_id":"01a24f30-1bb2-7a56-8a33-832ab85a9c7c","text":"Шукаю вільний час ср, 9 грудня…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-1e05-7b34-86ee-e1ae6ee2d12d
+data: {"turn_id":"01a24f30-1bb2-7a56-8a33-832ab85a9c7c","text":"Шукаю вільний час ср, 9 грудня…"}
+
+event: turn.answer
+id: urn:uuid:01a24f30-1e1d-7e53-8746-174bd1937d37
+data: {"turn_id":"01a24f30-1bb2-7a56-8a33-832ab85a9c7c","card":{"card_schema":1,"kind":"answer","title":"Ср, 9 грудня, після 13:00","blocks":[{"type":"slot_chips","label":"Манікюр із покриттям гель-лаком (1,5 год)","date":"2026-12-09","service_id":"01a24f2f-856d-7ce5-8a3f-ea9f0b2d5850","addon_ids":[],"slots":[{"time":"13:45","start":"2026-12-09T13:45:00+02:00","recommended":true,"staff_id":"01a24f2f-8567-71be-a3b0-54b1ec6557fb"},{"time":"15:15","start":"2026-12-09T15:15:00+02:00","recommended":true,"staff_id":"01a24f2f-8567-71be-a3b0-54b1ec6557fb"}],"fallback_text":"Манікюр із покриттям гель-лаком (1,5 год): 13:45★, 15:15★"},{"type":"slot_chips","label":"Манікюр гігієнічний (1 год)","date":"2026-12-09","service_id":"01a24f2f-8570-70cc-ab0c-70cddc7bd134","addon_ids":[],"slots":[{"time":"13:45","start":"2026-12-09T13:45:00+02:00","recommended":true,"staff_id":"01a24f2f-8567-71be-a3b0-54b1ec6557fb"},{"time":"14:45","start":"2026-12-09T14:45:00+02:00","recommended":false,"staff_id":"01a24f2f-8567-71be-a3b0-54b1ec6557fb"},{"time":"15:45","start":"2026-12-09T15:45:00+02:00","recommended":true,"staff_id":"01a24f2f-8567-71be-a3b0-54b1ec6557fb"},{"time":"16:00","start":"2026-12-09T16:00:00+02:00","recommended":true,"staff_id":"01a24f2f-8567-71be-a3b0-54b1ec6557fb"}],"fallback_text":"Манікюр гігієнічний (1 год): 13:45★, 14:45, 15:45★, 16:00★"}]}}
+
+event: turn.message
+id: urn:uuid:01a24f30-1e1e-7dab-9679-82de6f55767a
+data: {"turn_id":"01a24f30-1bb2-7a56-8a33-832ab85a9c7c","text":"Ось вільний час на манікюр післязавтра після обіду."}
+
+event: turn.completed
+id: urn:uuid:01a24f30-1e1f-7bb7-bc4c-2f88e198a9b2
+data: {"turn_id":"01a24f30-1bb2-7a56-8a33-832ab85a9c7c","status":"completed"}
+
+event: turn.accepted
+id: urn:uuid:01a24f30-2de3-7b1d-8566-5ab0ad246799
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","status":"running"}
+
+event: turn.status
+id: urn:uuid:01a24f30-2df5-75d5-b07f-ec77bcaf98b7
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","text":"Думаю…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-2e08-7d08-a138-71d4bc697e18
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","text":"Шукаю клієнток «Лена»…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-2e2c-7184-9ec6-dfabc1887462
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","text":"Дивлюся картку клієнтки…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-2e40-7834-8d4d-e4741820a9af
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","text":"Перевіряю пн, 7 грудня о 15:00…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-2e53-7cfb-b9e3-65f546affc2e
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","text":"Готую запис…"}
+
+event: turn.plan
+id: urn:uuid:01a24f30-2e81-7652-9b39-eeb75a1b1d92
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","plan_id":"01a24f30-2e56-7c53-8ee7-b1bd96fc722c","version":1,"card":{"card_schema":1,"kind":"plan","plan_id":"01a24f30-2e56-7c53-8ee7-b1bd96fc722c","version":1,"status":"proposed","origin":"master_agent","expires_at":"2026-12-07T08:43:07+02:00","title":"Новий запис: пн, 7 грудня, 15:00","notices":[],"items":[{"seq":1,"group":"g1","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Олена Демо (***01)","fallback_text":"Новий запис: Олена Демо (***01)"},{"type":"lines","lines":["Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"],"fallback_text":"Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"},{"type":"choice","key":"client","label":"Хто саме «Лена»?","options":[{"value":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена Демо","hint":"30.11 · манікюр гігієнічний · ***01"}],"selected":"01a24f2f-8588-7df3-8dba-8f694d591a86","fallback_text":"Хто саме «Лена»?: Олена Демо (30.11 · манікюр гігієнічний · ***01)"},{"type":"warning","text":"У неї вже є запис цього дня о 09:30.","fallback_text":"У неї вже є запис цього дня о 09:30."}]}],"actions":{"confirm_enabled":true,"confirm_label":"Записати","reject_label":"Відхилити"},"result":null}}
+
+event: turn.message
+id: urn:uuid:01a24f30-2e82-75b0-b30f-cf2a2d60ca5d
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","text":"Пропоную записати Олену на 15:00 — перевірте картку й підтвердьте."}
+
+event: turn.completed
+id: urn:uuid:01a24f30-2e83-71a8-9350-19bf8c214200
+data: {"turn_id":"01a24f30-2bfd-73db-b181-ce941fb0ca16","status":"completed"}
+
+:
+event: turn.accepted
+id: urn:uuid:01a24f30-b881-7dfa-861d-8a7c08fb5609
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","status":"transcribing"}
+
+event: turn.status
+id: urn:uuid:01a24f30-b886-7010-858b-5f025cf911d6
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"Розпізнаю команду…"}
+
+event: turn.transcript
+id: urn:uuid:01a24f30-b8b7-7a0b-81db-f2a0633dad53
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"відміни всі мої записи на завтра, я захворіла","low_confidence_spans":[],"stt_model":"elevenlabs/scribe-v2","fallback_used":false}
+
+event: turn.status
+id: urn:uuid:01a24f30-b8c3-7d39-8629-07d4e1e101a2
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"Думаю…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-b8d2-7253-be3e-3bfcabf012d8
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"Дивлюся записи вт, 8 грудня…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-b8e5-793d-b1fd-a2f37052905f
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"Дивлюся записи вт, 8 грудня…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-b8f2-7fa7-86fe-3b60a1307b42
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"Готую скасування…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-b924-7895-a6e1-03c7b50766e8
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"Готую зміну розкладу…"}
+
+event: turn.status
+id: urn:uuid:01a24f30-b953-7880-90c6-a58c06864fb3
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"Пишу повідомлення клієнткам…"}
+
+event: turn.plan
+id: urn:uuid:01a24f30-b98e-70b9-9b05-f14b0098e5ca
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","plan_id":"01a24f30-b8f6-708b-b353-4c6a7fbd9840","version":1,"card":{"card_schema":1,"kind":"plan","plan_id":"01a24f30-b8f6-708b-b353-4c6a7fbd9840","version":1,"status":"proposed","origin":"master_agent","expires_at":"2026-12-07T08:43:43+02:00","title":"6 змін","notices":[],"items":[{"seq":1,"group":"g1","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Олена Демо (***01)","fallback_text":"Новий запис: Олена Демо (***01)"},{"type":"lines","lines":["Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"],"fallback_text":"Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"},{"type":"choice","key":"client","label":"Хто саме «Лена»?","options":[{"value":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена Демо","hint":"30.11 · манікюр гігієнічний · ***01"}],"selected":"01a24f2f-8588-7df3-8dba-8f694d591a86","fallback_text":"Хто саме «Лена»?: Олена Демо (30.11 · манікюр гігієнічний · ***01)"},{"type":"warning","text":"У неї вже є запис цього дня о 09:30.","fallback_text":"У неї вже є запис цього дня о 09:30."}]},{"seq":2,"group":"g2","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Ірина Д. · Педикюр із покриттям гель-лаком","вт, 8 грудня, 09:30–11:30"],"fallback_text":"Ірина Д. · Педикюр із покриттям гель-лаком\nвт, 8 грудня, 09:30–11:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":3,"group":"g3","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Наталія Д. · Манікюр із покриттям гель-лаком","вт, 8 грудня, 12:00–13:30"],"fallback_text":"Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":4,"group":"g4","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Олена Д. · Манікюр гігієнічний","вт, 8 грудня, 17:00–18:00"],"fallback_text":"Олена Д. · Манікюр гігієнічний\nвт, 8 грудня, 17:00–18:00"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":5,"group":"g5","type":"set_day_off","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Вт, 8 грудня","before":"09:00–18:00","after":"вихідний","fallback_text":"Вт, 8 грудня: 09:00–18:00 → вихідний"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":6,"group":"g6","type":"send_broadcast","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Повідомлення клієнткам","fallback_text":"Повідомлення клієнткам"},{"type":"text_editable","key":"text","label":"Текст повідомлення","value":"Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}","sms_key":"sms_text","sms_value":"{ім'я}, я захворіла: запис {дата} о {час} скасовано, вибачте. Інший час: {посилання}","fallback_text":"Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}"},{"type":"lines","lines":["Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."],"fallback_text":"Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-858b-70bc-b672-1becac10b57f","label":"Ірина 09:30","phone":"+380670000002","text":"Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Ірина, я захворіла: запис вт, 8 грудня о 09:30 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Ірина 09:30: Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-85cf-7a4d-8c9d-979af886f479","label":"Наталія 12:00","phone":"+380670000003","text":"Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Наталія, я захворіла: запис вт, 8 грудня о 12:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Наталія 12:00: Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена 17:00","phone":"+380670000001","text":"Добрий день, Олена! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 17:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Олена, я захворіла: запис вт, 8 грудня о 17:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Олена 17:00: Добрий день, Олена! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 17:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"}]}],"actions":{"confirm_enabled":true,"confirm_label":"Скасувати записи й закрити день","reject_label":"Відхилити"},"result":null}}
+
+event: turn.message
+id: urn:uuid:01a24f30-b993-7b91-8018-66a0fdea308e
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","text":"Пропоную скасувати записи на завтра, закрити день і написати клієнткам — перевірте картку й підтвердьте."}
+
+event: turn.completed
+id: urn:uuid:01a24f30-b996-7c06-9469-b1206120eb2d
+data: {"turn_id":"01a24f30-b4da-7d37-b327-6dc34a3a8e13","status":"completed"}
+
+event: turn.accepted
+id: urn:uuid:01a24f31-0087-7099-9dab-8d000f45c18e
+data: {"turn_id":"01a24f30-fdda-7e08-990f-dc67ed12261d","status":"running"}
+
+event: turn.status
+id: urn:uuid:01a24f31-0095-78a0-8201-11343332d671
+data: {"turn_id":"01a24f30-fdda-7e08-990f-dc67ed12261d","text":"Думаю…"}
+
+event: turn.message
+id: urn:uuid:01a24f31-00a8-75b2-8886-275e20aac67d
+data: {"turn_id":"01a24f30-fdda-7e08-990f-dc67ed12261d","text":"Це відповідь заглушки AI: у dev немає ключа OpenRouter, тож модель не викликалась."}
+
+event: turn.completed
+id: urn:uuid:01a24f31-00a9-7602-b159-936981070ac3
+data: {"turn_id":"01a24f30-fdda-7e08-990f-dc67ed12261d","status":"completed"}
+
+event: turn.accepted
+id: urn:uuid:01a24f31-4e84-7714-982b-407021c1789b
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","status":"running"}
+
+event: turn.status
+id: urn:uuid:01a24f31-4efb-74d8-861a-13ae4b8517f4
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","text":"Думаю…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-4fab-767c-aff1-95b46975db94
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","text":"Дивлюся записи вт, 8 грудня…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-4fe0-7fa4-ad92-4dc9e2d78816
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","text":"Шукаю клієнток «Надя»…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-503b-77a9-a68d-0feca95ca46f
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","text":"Готую скасування…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-5124-7e57-afc4-7c53f6799729
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","text":"Готую запис…"}
+
+event: turn.plan
+id: urn:uuid:01a24f31-5232-7d20-affd-afc6a413cb88
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","plan_id":"01a24f31-503f-76a8-afc3-ebb2615891c5","version":1,"card":{"card_schema":1,"kind":"plan","plan_id":"01a24f31-503f-76a8-afc3-ebb2615891c5","version":1,"status":"proposed","origin":"master_agent","expires_at":"2026-12-07T08:44:22+02:00","title":"8 змін","notices":[],"items":[{"seq":1,"group":"g1","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Олена Демо (***01)","fallback_text":"Новий запис: Олена Демо (***01)"},{"type":"lines","lines":["Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"],"fallback_text":"Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"},{"type":"choice","key":"client","label":"Хто саме «Лена»?","options":[{"value":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена Демо","hint":"30.11 · манікюр гігієнічний · ***01"}],"selected":"01a24f2f-8588-7df3-8dba-8f694d591a86","fallback_text":"Хто саме «Лена»?: Олена Демо (30.11 · манікюр гігієнічний · ***01)"},{"type":"warning","text":"У неї вже є запис цього дня о 09:30.","fallback_text":"У неї вже є запис цього дня о 09:30."}]},{"seq":2,"group":"g2","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Ірина Д. · Педикюр із покриттям гель-лаком","вт, 8 грудня, 09:30–11:30"],"fallback_text":"Ірина Д. · Педикюр із покриттям гель-лаком\nвт, 8 грудня, 09:30–11:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":3,"group":"g3","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Наталія Д. · Манікюр із покриттям гель-лаком","вт, 8 грудня, 12:00–13:30"],"fallback_text":"Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":4,"group":"g4","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Олена Д. · Манікюр гігієнічний","вт, 8 грудня, 17:00–18:00"],"fallback_text":"Олена Д. · Манікюр гігієнічний\nвт, 8 грудня, 17:00–18:00"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":5,"group":"g5","type":"set_day_off","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Вт, 8 грудня","before":"09:00–18:00","after":"вихідний","fallback_text":"Вт, 8 грудня: 09:00–18:00 → вихідний"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":6,"group":"g6","type":"send_broadcast","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Повідомлення клієнткам","fallback_text":"Повідомлення клієнткам"},{"type":"text_editable","key":"text","label":"Текст повідомлення","value":"Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}","sms_key":"sms_text","sms_value":"{ім'я}, я захворіла: запис {дата} о {час} скасовано, вибачте. Інший час: {посилання}","fallback_text":"Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}"},{"type":"lines","lines":["Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."],"fallback_text":"Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-858b-70bc-b672-1becac10b57f","label":"Ірина 09:30","phone":"+380670000002","text":"Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Ірина, я захворіла: запис вт, 8 грудня о 09:30 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Ірина 09:30: Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-85cf-7a4d-8c9d-979af886f479","label":"Наталія 12:00","phone":"+380670000003","text":"Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Наталія, я захворіла: запис вт, 8 грудня о 12:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Наталія 12:00: Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена 17:00","phone":"+380670000001","text":"Добрий день, Олена! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 17:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Олена, я захворіла: запис вт, 8 грудня о 17:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Олена 17:00: Добрий день, Олена! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 17:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"}]},{"seq":7,"group":"g7","type":"cancel_appointment","status":"conflict","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Наталія Д. · Манікюр із покриттям гель-лаком","вт, 8 грудня, 12:00–13:30"],"fallback_text":"Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."},{"type":"warning","text":"Запис змінився після показу картки.","fallback_text":"Запис змінився після показу картки."}]},{"seq":8,"group":"g7","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Надія Демо (***04)","fallback_text":"Новий запис: Надія Демо (***04)"},{"type":"lines","lines":["Вт, 8 грудня, 12:00–13:30 · Манікюр із покриттям гель-лаком · 650 грн"],"fallback_text":"Вт, 8 грудня, 12:00–13:30 · Манікюр із покриттям гель-лаком · 650 грн"},{"type":"warning","text":"Поза графіком: час не в робочих годинах.","fallback_text":"Поза графіком: час не в робочих годинах."}]}],"actions":{"confirm_enabled":false,"confirm_label":"Скасувати записи й закрити день","reject_label":"Відхилити"},"result":null}}
+
+event: turn.message
+id: urn:uuid:01a24f31-5235-7d00-8a71-61f175a479b6
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","text":"Пропоную замінити запис о 12:00 — оберіть у картці, яку Надію записати."}
+
+event: turn.completed
+id: urn:uuid:01a24f31-5239-730a-9a53-963708001881
+data: {"turn_id":"01a24f31-4174-75a1-a7c0-415d15878d6d","status":"completed"}
+
+event: turn.accepted
+id: urn:uuid:01a24f31-7e17-7957-ba4f-3ae80b88eed3
+data: {"turn_id":"01a24f31-7cab-7ff7-9f42-748ea122ecfc","status":"running"}
+
+event: turn.status
+id: urn:uuid:01a24f31-7e36-7ffd-a28b-86bea4ca11a8
+data: {"turn_id":"01a24f31-7cab-7ff7-9f42-748ea122ecfc","text":"Думаю…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-7e4c-71b9-939d-beaf2372b14b
+data: {"turn_id":"01a24f31-7cab-7ff7-9f42-748ea122ecfc","text":"Дивлюся розклад пн, 14 грудня — нд, 20 грудня…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-7e5a-7e40-8773-d7ef74594234
+data: {"turn_id":"01a24f31-7cab-7ff7-9f42-748ea122ecfc","text":"Готую зміну розкладу…"}
+
+event: turn.plan
+id: urn:uuid:01a24f31-7ed1-713a-a6c1-24ed7b5fe59e
+data: {"turn_id":"01a24f31-7cab-7ff7-9f42-748ea122ecfc","plan_id":"01a24f31-7e5e-7701-a74e-83c31f74dc88","version":1,"card":{"card_schema":1,"kind":"plan","plan_id":"01a24f31-7e5e-7701-a74e-83c31f74dc88","version":1,"status":"proposed","origin":"master_agent","expires_at":"2026-12-07T08:44:33+02:00","title":"13 змін","notices":[],"items":[{"seq":1,"group":"g1","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Олена Демо (***01)","fallback_text":"Новий запис: Олена Демо (***01)"},{"type":"lines","lines":["Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"],"fallback_text":"Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"},{"type":"choice","key":"client","label":"Хто саме «Лена»?","options":[{"value":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена Демо","hint":"30.11 · манікюр гігієнічний · ***01"}],"selected":"01a24f2f-8588-7df3-8dba-8f694d591a86","fallback_text":"Хто саме «Лена»?: Олена Демо (30.11 · манікюр гігієнічний · ***01)"},{"type":"warning","text":"У неї вже є запис цього дня о 09:30.","fallback_text":"У неї вже є запис цього дня о 09:30."}]},{"seq":2,"group":"g2","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Ірина Д. · Педикюр із покриттям гель-лаком","вт, 8 грудня, 09:30–11:30"],"fallback_text":"Ірина Д. · Педикюр із покриттям гель-лаком\nвт, 8 грудня, 09:30–11:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":3,"group":"g3","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Наталія Д. · Манікюр із покриттям гель-лаком","вт, 8 грудня, 12:00–13:30"],"fallback_text":"Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":4,"group":"g4","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Олена Д. · Манікюр гігієнічний","вт, 8 грудня, 17:00–18:00"],"fallback_text":"Олена Д. · Манікюр гігієнічний\nвт, 8 грудня, 17:00–18:00"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":5,"group":"g5","type":"set_day_off","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Вт, 8 грудня","before":"09:00–18:00","after":"вихідний","fallback_text":"Вт, 8 грудня: 09:00–18:00 → вихідний"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":6,"group":"g6","type":"send_broadcast","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Повідомлення клієнткам","fallback_text":"Повідомлення клієнткам"},{"type":"text_editable","key":"text","label":"Текст повідомлення","value":"Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}","sms_key":"sms_text","sms_value":"{ім'я}, я захворіла: запис {дата} о {час} скасовано, вибачте. Інший час: {посилання}","fallback_text":"Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}"},{"type":"lines","lines":["Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."],"fallback_text":"Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-858b-70bc-b672-1becac10b57f","label":"Ірина 09:30","phone":"+380670000002","text":"Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Ірина, я захворіла: запис вт, 8 грудня о 09:30 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Ірина 09:30: Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-85cf-7a4d-8c9d-979af886f479","label":"Наталія 12:00","phone":"+380670000003","text":"Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Наталія, я захворіла: запис вт, 8 грудня о 12:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Наталія 12:00: Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена 17:00","phone":"+380670000001","text":"Добрий день, Олена! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 17:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Олена, я захворіла: запис вт, 8 грудня о 17:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Олена 17:00: Добрий день, Олена! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 17:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"}]},{"seq":7,"group":"g7","type":"cancel_appointment","status":"conflict","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Наталія Д. · Манікюр із покриттям гель-лаком","вт, 8 грудня, 12:00–13:30"],"fallback_text":"Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."},{"type":"warning","text":"Запис змінився після показу картки.","fallback_text":"Запис змінився після показу картки."}]},{"seq":8,"group":"g7","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Надія Демо (***04)","fallback_text":"Новий запис: Надія Демо (***04)"},{"type":"lines","lines":["Вт, 8 грудня, 12:00–13:30 · Манікюр із покриттям гель-лаком · 650 грн"],"fallback_text":"Вт, 8 грудня, 12:00–13:30 · Манікюр із покриттям гель-лаком · 650 грн"},{"type":"warning","text":"Поза графіком: час не в робочих годинах.","fallback_text":"Поза графіком: час не в робочих годинах."}]},{"seq":9,"group":"g9","type":"set_schedule_override","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Пн, 14 грудня","before":"09:00–18:00","after":"10:00–18:00","fallback_text":"Пн, 14 грудня: 09:00–18:00 → 10:00–18:00"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":10,"group":"g10","type":"set_day_off","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Вт, 15 грудня","before":"09:00–18:00","after":"вихідний","fallback_text":"Вт, 15 грудня: 09:00–18:00 → вихідний"},{"type":"lines","lines":["Цей день не згадано — вважаю вихідним."],"fallback_text":"Цей день не згадано — вважаю вихідним."},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":11,"group":"g11","type":"set_schedule_override","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Ср, 16 грудня","before":"09:00–18:00","after":"10:00–18:00","fallback_text":"Ср, 16 грудня: 09:00–18:00 → 10:00–18:00"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":12,"group":"g12","type":"set_schedule_override","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Чт, 17 грудня","before":"09:00–18:00","after":"10:00–18:00","fallback_text":"Чт, 17 грудня: 09:00–18:00 → 10:00–18:00"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":13,"group":"g13","type":"set_schedule_override","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Пт, 18 грудня","before":"09:00–18:00","after":"14:00–17:00","fallback_text":"Пт, 18 грудня: 09:00–18:00 → 14:00–17:00"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]}],"actions":{"confirm_enabled":false,"confirm_label":"Скасувати записи й закрити день","reject_label":"Відхилити"},"result":null}}
+
+event: turn.message
+id: urn:uuid:01a24f31-7ed3-7528-8a34-d2f3d014a59f
+data: {"turn_id":"01a24f31-7cab-7ff7-9f42-748ea122ecfc","text":"Пропоную розклад на наступний тиждень — перевірте картку: вівторок не згадано, вважаю вихідним."}
+
+event: turn.completed
+id: urn:uuid:01a24f31-7ed4-78c7-9188-5e5b76cd5b85
+data: {"turn_id":"01a24f31-7cab-7ff7-9f42-748ea122ecfc","status":"completed"}
+
+:
+event: turn.accepted
+id: urn:uuid:01a24f31-e548-7d1a-89b5-606f2d6310a9
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","status":"running"}
+
+event: turn.status
+id: urn:uuid:01a24f31-e562-7256-924a-03f085d476f8
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","text":"Думаю…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-e579-771c-b677-ddefa023ed91
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","text":"Шукаю клієнток «Лена»…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-e590-7c68-b3c8-34aeafb2ce8d
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","text":"Дивлюся картку клієнтки…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-e5a4-7f3c-a886-d999cc40d90b
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","text":"Перевіряю пн, 7 грудня о 15:00…"}
+
+event: turn.status
+id: urn:uuid:01a24f31-e5bb-7a8d-bb76-cddc680f8484
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","text":"Готую запис…"}
+
+event: turn.plan
+id: urn:uuid:01a24f31-e5df-79cf-a896-b6a69559421b
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","plan_id":"01a24f31-e5bd-775a-933e-b11d7bb6fb41","version":1,"card":{"card_schema":1,"kind":"plan","plan_id":"01a24f31-e5bd-775a-933e-b11d7bb6fb41","version":1,"status":"proposed","origin":"master_agent","expires_at":"2026-12-07T08:44:59+02:00","title":"Новий запис: пн, 7 грудня, 15:00","notices":[],"items":[{"seq":1,"group":"g1","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Олена Демо (***01)","fallback_text":"Новий запис: Олена Демо (***01)"},{"type":"lines","lines":["Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"],"fallback_text":"Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"},{"type":"choice","key":"client","label":"Хто саме «Лена»?","options":[{"value":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена Демо","hint":"30.11 · манікюр гігієнічний · ***01"}],"selected":"01a24f2f-8588-7df3-8dba-8f694d591a86","fallback_text":"Хто саме «Лена»?: Олена Демо (30.11 · манікюр гігієнічний · ***01)"},{"type":"warning","text":"У неї вже є запис цього дня о 09:30.","fallback_text":"У неї вже є запис цього дня о 09:30."}]}],"actions":{"confirm_enabled":true,"confirm_label":"Записати","reject_label":"Відхилити"},"result":null}}
+
+event: turn.message
+id: urn:uuid:01a24f31-e5e1-7069-a056-242bc5f09139
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","text":"Пропоную записати Олену на 15:00 — перевірте картку й підтвердьте."}
+
+event: turn.completed
+id: urn:uuid:01a24f31-e5e1-7db5-a8d2-abe319f8da17
+data: {"turn_id":"01a24f31-e4e9-7e20-99a2-5838943cd0e6","status":"completed"}
+
+event: plan.updated
+id: urn:uuid:01a24f31-e760-73ad-8fb7-157ea272dc91
+data: {"plan_id":"01a24f31-7e5e-7701-a74e-83c31f74dc88","card":{"card_schema":1,"kind":"plan","plan_id":"01a24f31-7e5e-7701-a74e-83c31f74dc88","version":1,"status":"rejected","origin":"master_agent","expires_at":"2026-12-07T08:44:34+02:00","title":"13 змін","notices":[],"items":[{"seq":1,"group":"g1","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Олена Демо (***01)","fallback_text":"Новий запис: Олена Демо (***01)"},{"type":"lines","lines":["Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"],"fallback_text":"Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"},{"type":"choice","key":"client","label":"Хто саме «Лена»?","options":[{"hint":"30.11 · манікюр гігієнічний · ***01","label":"Олена Демо","value":"01a24f2f-8588-7df3-8dba-8f694d591a86"}],"selected":"01a24f2f-8588-7df3-8dba-8f694d591a86","fallback_text":"Хто саме «Лена»?: Олена Демо (30.11 · манікюр гігієнічний · ***01)"},{"type":"warning","text":"У неї вже є запис цього дня о 09:30.","fallback_text":"У неї вже є запис цього дня о 09:30."}]},{"seq":2,"group":"g2","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Ірина Д. · Педикюр із покриттям гель-лаком","вт, 8 грудня, 09:30–11:30"],"fallback_text":"Ірина Д. · Педикюр із покриттям гель-лаком\nвт, 8 грудня, 09:30–11:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":3,"group":"g3","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Наталія Д. · Манікюр із покриттям гель-лаком","вт, 8 грудня, 12:00–13:30"],"fallback_text":"Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":4,"group":"g4","type":"cancel_appointment","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Олена Д. · Манікюр гігієнічний","вт, 8 грудня, 17:00–18:00"],"fallback_text":"Олена Д. · Манікюр гігієнічний\nвт, 8 грудня, 17:00–18:00"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."}]},{"seq":5,"group":"g5","type":"set_day_off","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Вт, 8 грудня","before":"09:00–18:00","after":"вихідний","fallback_text":"Вт, 8 грудня: 09:00–18:00 → вихідний"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":6,"group":"g6","type":"send_broadcast","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Повідомлення клієнткам","fallback_text":"Повідомлення клієнткам"},{"type":"text_editable","key":"text","label":"Текст повідомлення","value":"Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}","sms_key":"sms_text","sms_value":"{ім'я}, я захворіла: запис {дата} о {час} скасовано, вибачте. Інший час: {посилання}","fallback_text":"Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Перепрошую за незручності. Оберіть, будь ласка, інший час: {посилання}"},{"type":"lines","lines":["Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."],"fallback_text":"Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-858b-70bc-b672-1becac10b57f","label":"Ірина 09:30","phone":"+380670000002","text":"Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Ірина, я захворіла: запис вт, 8 грудня о 09:30 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Ірина 09:30: Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-85cf-7a4d-8c9d-979af886f479","label":"Наталія 12:00","phone":"+380670000003","text":"Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Наталія, я захворіла: запис вт, 8 грудня о 12:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Наталія 12:00: Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"},{"type":"contact_action","key":"recipient","client_id":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена 17:00","phone":"+380670000001","text":"Добрий день, Олена! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 17:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link","sms_body":"Олена, я захворіла: запис вт, 8 грудня о 17:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link","actions":["call","sms","share","copy"],"fallback_text":"Олена 17:00: Добрий день, Олена! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 17:00. Перепрошую за незручності. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"}]},{"seq":7,"group":"g7","type":"cancel_appointment","status":"conflict","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Скасувати запис","fallback_text":"Скасувати запис"},{"type":"lines","lines":["Наталія Д. · Манікюр із покриттям гель-лаком","вт, 8 грудня, 12:00–13:30"],"fallback_text":"Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"},{"type":"lines","lines":["Клієнтці нічого не надсилається — повідомте її самі."],"fallback_text":"Клієнтці нічого не надсилається — повідомте її самі."},{"type":"warning","text":"Запис змінився після показу картки.","fallback_text":"Запис змінився після показу картки."}]},{"seq":8,"group":"g7","type":"create_appointment","status":"warning","enabled":true,"exec_status":"pending","blocks":[{"type":"header","text":"Новий запис: Надія Демо (***04)","fallback_text":"Новий запис: Надія Демо (***04)"},{"type":"lines","lines":["Вт, 8 грудня, 12:00–13:30 · Манікюр із покриттям гель-лаком · 650 грн"],"fallback_text":"Вт, 8 грудня, 12:00–13:30 · Манікюр із покриттям гель-лаком · 650 грн"},{"type":"warning","text":"Поза графіком: час не в робочих годинах.","fallback_text":"Поза графіком: час не в робочих годинах."}]},{"seq":9,"group":"g9","type":"set_schedule_override","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Пн, 14 грудня","before":"09:00–18:00","after":"10:00–18:00","fallback_text":"Пн, 14 грудня: 09:00–18:00 → 10:00–18:00"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":10,"group":"g10","type":"set_day_off","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Вт, 15 грудня","before":"09:00–18:00","after":"вихідний","fallback_text":"Вт, 15 грудня: 09:00–18:00 → вихідний"},{"type":"lines","lines":["Цей день не згадано — вважаю вихідним."],"fallback_text":"Цей день не згадано — вважаю вихідним."},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":11,"group":"g11","type":"set_schedule_override","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Ср, 16 грудня","before":"09:00–18:00","after":"10:00–18:00","fallback_text":"Ср, 16 грудня: 09:00–18:00 → 10:00–18:00"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":12,"group":"g12","type":"set_schedule_override","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Чт, 17 грудня","before":"09:00–18:00","after":"10:00–18:00","fallback_text":"Чт, 17 грудня: 09:00–18:00 → 10:00–18:00"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]},{"seq":13,"group":"g13","type":"set_schedule_override","status":"ok","enabled":true,"exec_status":"pending","blocks":[{"type":"diff_row","label":"Пт, 18 грудня","before":"09:00–18:00","after":"14:00–17:00","fallback_text":"Пт, 18 грудня: 09:00–18:00 → 14:00–17:00"},{"type":"toggle","key":"enabled","label":"Змінити цей день","value":true,"fallback_text":"Змінити цей день: так"}]}],"actions":{"confirm_enabled":false,"confirm_label":"Скасувати записи й закрити день","reject_label":"Відхилити"},"result":null}}
+
+event: calendar.changed
+id: urn:uuid:01a24f31-fb1c-798e-83bc-b69b2f05e210
+data: {"from":"2026-12-07","to":"2026-12-07"}
+
+event: plan.executed
+id: urn:uuid:01a24f31-fb40-7a21-afb5-bc85c8c7103d
+data: {"plan_id":"01a24f31-e5bd-775a-933e-b11d7bb6fb41","card":{"card_schema":1,"kind":"plan","plan_id":"01a24f31-e5bd-775a-933e-b11d7bb6fb41","version":1,"status":"executed","origin":"master_agent","expires_at":"2026-12-07T08:45:00+02:00","title":"Новий запис: пн, 7 грудня, 15:00","notices":[],"items":[{"seq":1,"group":"g1","type":"create_appointment","status":"warning","enabled":true,"exec_status":"executed","blocks":[{"type":"header","text":"Новий запис: Олена Демо (***01)","fallback_text":"Новий запис: Олена Демо (***01)"},{"type":"lines","lines":["Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"],"fallback_text":"Пн, 7 грудня, 15:00–16:00 · Манікюр гігієнічний · 400 грн"},{"type":"choice","key":"client","label":"Хто саме «Лена»?","options":[{"value":"01a24f2f-8588-7df3-8dba-8f694d591a86","label":"Олена Демо","hint":"30.11 · манікюр гігієнічний · ***01"}],"selected":"01a24f2f-8588-7df3-8dba-8f694d591a86","fallback_text":"Хто саме «Лена»?: Олена Демо (30.11 · манікюр гігієнічний · ***01)"},{"type":"warning","text":"У неї вже є запис цього дня о 09:30.","fallback_text":"У неї вже є запис цього дня о 09:30."}]}],"actions":{"confirm_enabled":false,"confirm_label":"Записати","reject_label":"Відхилити"},"result":{"executed":1,"failed":0,"skipped":0}}}
+
+event: turn.accepted
+id: urn:uuid:01a24f32-250d-764f-b94a-00f091d193e7
+data: {"turn_id":"01a24f32-237a-73a9-9b04-29068e707279","status":"running"}
+
+event: turn.status
+id: urn:uuid:01a24f32-2529-7d64-a262-326a189f5344
+data: {"turn_id":"01a24f32-237a-73a9-9b04-29068e707279","text":"Думаю…"}
+
+event: turn.failed
+id: urn:uuid:01a24f32-253a-7f97-a48e-e5eda5f2cce4
+data: {"turn_id":"01a24f32-237a-73a9-9b04-29068e707279","code":"turn_budget_exceeded","message":"Команда вийшла задовгою — спробуйте розбити на частини."}
+

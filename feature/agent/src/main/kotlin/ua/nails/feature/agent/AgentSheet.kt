@@ -1,6 +1,7 @@
 package ua.nails.feature.agent
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import ua.nails.core.data.agent.AgentRepository
 import ua.nails.core.data.agent.AgentUpload
 import ua.nails.core.designsystem.theme.NailsTheme
 import ua.nails.core.model.AgentCommand
+import ua.nails.core.model.AgentTurnStatus
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ProblemCode
 import ua.nails.core.network.problem
@@ -53,6 +55,10 @@ internal class AgentSheetActions(
     val onDraftChange: (String) -> Unit = {},
     val onSendDraft: () -> Unit = {},
     val onRetry: (String) -> Unit = {},
+    /** «Скасувати» a running turn. */
+    val onCancelTurn: (String) -> Unit = {},
+    /** A ready answer to the assistant's question: sent as a new command. */
+    val onOption: (String) -> Unit = {},
     val onCancelRecording: () -> Unit = {},
     val onSendRecording: () -> Unit = {},
     val mic: MicGestures = MicGestures({}, {}, {}, {}, {}),
@@ -109,7 +115,12 @@ internal fun AgentSheetContent(
                 item(key = "empty") { EmptyHint(onExample = actions.onDraftChange) }
             }
             items(exchanges, key = { it.clientTurnId }) { exchange ->
-                ExchangeView(exchange = exchange, onRetry = { actions.onRetry(exchange.clientTurnId) })
+                ExchangeView(
+                    exchange = exchange,
+                    isLast = exchange.clientTurnId == exchanges.last().clientTurnId,
+                    isOnline = isOnline,
+                    actions = actions,
+                )
             }
             state.notice?.let { notice ->
                 item(key = "notice") { NoticeView(notice) }
@@ -193,9 +204,9 @@ private fun InputRow(state: AgentUiState, isOnline: Boolean, actions: AgentSheet
     }
 }
 
-/** One command: what the master said or wrote, then where it is. */
+/** One command: what the master said or wrote (the recognised text once it is known), then what became of it. */
 @Composable
-private fun ExchangeView(exchange: AgentExchange, onRetry: () -> Unit) {
+private fun ExchangeView(exchange: AgentExchange, isLast: Boolean, isOnline: Boolean, actions: AgentSheetActions) {
     val spacing = NailsTheme.spacing
     Column(verticalArrangement = Arrangement.spacedBy(spacing.small), modifier = Modifier.fillMaxWidth()) {
         Surface(
@@ -211,7 +222,7 @@ private fun ExchangeView(exchange: AgentExchange, onRetry: () -> Unit) {
                 modifier = Modifier.padding(horizontal = spacing.medium, vertical = spacing.small),
             )
         }
-        ExchangeStatus(exchange, onRetry)
+        ExchangeStatus(exchange, isLast, isOnline, actions)
     }
 }
 
@@ -222,7 +233,7 @@ private fun AgentExchange.commandText(): String = turn?.transcript?.takeIf(Strin
 }
 
 @Composable
-private fun ExchangeStatus(exchange: AgentExchange, onRetry: () -> Unit) {
+private fun ExchangeStatus(exchange: AgentExchange, isLast: Boolean, isOnline: Boolean, actions: AgentSheetActions) {
     val spacing = NailsTheme.spacing
     when (val upload = exchange.upload) {
         is AgentUpload.Sending -> Progress(
@@ -233,30 +244,91 @@ private fun ExchangeStatus(exchange: AgentExchange, onRetry: () -> Unit) {
             },
         )
         is AgentUpload.Failed -> Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
-            Text(
-                text = uploadErrorText(upload.error),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.testTag(TAG_ERROR),
-            )
-            if (upload.canRetry) {
-                if (exchange.command is AgentCommand.Voice) {
-                    Text(
-                        stringResource(R.string.agent_retry_kept),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+            ErrorText(uploadErrorText(upload.error))
+            if (upload.canRetry) RetryButton(exchange, isOnline) { actions.onRetry(exchange.clientTurnId) }
+        }
+        is AgentUpload.Interrupted -> Column(verticalArrangement = Arrangement.spacedBy(spacing.small)) {
+            ErrorText(stringResource(R.string.agent_interrupted))
+            if (upload.canRetry) RetryButton(exchange, isOnline) { actions.onRetry(exchange.clientTurnId) }
+        }
+        AgentUpload.Accepted -> TurnResult(exchange, isLast, isOnline, actions)
+    }
+}
+
+/** What the assistant did with an accepted command (plan 1.6.2): progress, the answer, a card, a question, a failure. */
+@Composable
+private fun TurnResult(exchange: AgentExchange, isLast: Boolean, isOnline: Boolean, actions: AgentSheetActions) {
+    val spacing = NailsTheme.spacing
+    val turn = exchange.turn
+    if (exchange.isRunning) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.weight(1f)) {
+                Progress(
+                    exchange.progress ?: stringResource(
+                        if (exchange.phase() == AgentPhase.Transcribing) R.string.agent_phase_transcribing else R.string.agent_phase_running,
+                    ),
+                )
+            }
+            TextButton(
+                onClick = { actions.onCancelTurn(exchange.clientTurnId) },
+                enabled = isOnline,
+                modifier = Modifier.testTag(TAG_CANCEL_TURN),
+            ) { Text(stringResource(R.string.agent_cancel_turn)) }
+        }
+        return
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(spacing.small), modifier = Modifier.fillMaxWidth()) {
+        when (turn?.status) {
+            AgentTurnStatus.Cancelled -> StatusText(stringResource(R.string.agent_phase_cancelled))
+            AgentTurnStatus.Failed -> ErrorText(turn.error?.message?.takeIf(String::isNotBlank) ?: stringResource(R.string.agent_turn_failed))
+            else -> {
+                val message = turn?.message
+                val answer = turn?.answer
+                val plan = exchange.plan
+                val clarification = turn?.clarification
+                if (message != null) StatusText(message)
+                answer?.let { AgentCardView(card = it, planStatus = null) }
+                when {
+                    plan != null -> AgentCardView(card = plan.card, planStatus = plan.status)
+                    turn?.planId != null -> Progress(stringResource(R.string.agent_plan_loading))
                 }
-                OutlinedButton(onClick = onRetry, modifier = Modifier.testTag(TAG_RETRY)) { Text(stringResource(R.string.agent_retry)) }
+                clarification?.let { question ->
+                    StatusText(question.question)
+                    // Only the last question can still be answered: an older one belongs to a finished conversation step.
+                    if (isLast) {
+                        question.options.forEach { option ->
+                            SuggestionChip(onClick = { actions.onOption(option) }, enabled = isOnline, label = { Text(option) })
+                        }
+                    }
+                }
+                if (message == null && answer == null && plan == null && turn?.planId == null && clarification == null) {
+                    StatusText(stringResource(R.string.agent_phase_done))
+                }
             }
         }
-        AgentUpload.Accepted -> when (exchange.phase()) {
-            AgentPhase.Transcribing -> Progress(stringResource(R.string.agent_phase_transcribing))
-            AgentPhase.Running -> Progress(stringResource(R.string.agent_phase_running))
-            AgentPhase.Idle -> StatusText(stringResource(R.string.agent_phase_cancelled))
-            else -> StatusText(exchange.turn?.message ?: stringResource(R.string.agent_phase_done))
-        }
     }
+}
+
+@Composable
+private fun RetryButton(exchange: AgentExchange, isOnline: Boolean, onRetry: () -> Unit) {
+    if (exchange.command is AgentCommand.Voice) {
+        Text(
+            stringResource(R.string.agent_retry_kept),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    OutlinedButton(onClick = onRetry, enabled = isOnline, modifier = Modifier.testTag(TAG_RETRY)) { Text(stringResource(R.string.agent_retry)) }
+}
+
+@Composable
+private fun ErrorText(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.testTag(TAG_ERROR),
+    )
 }
 
 @Composable
@@ -318,3 +390,4 @@ internal const val TAG_NOTICE = "agent_notice"
 internal const val TAG_STATUS = "agent_status"
 internal const val TAG_ERROR = "agent_error"
 internal const val TAG_RETRY = "agent_retry"
+internal const val TAG_CANCEL_TURN = "agent_cancel_turn"

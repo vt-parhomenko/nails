@@ -5,7 +5,12 @@ import java.nio.file.Files
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.util.UUID
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -14,6 +19,7 @@ import org.junit.Assume.assumeTrue
 import org.junit.Test
 import ua.nails.core.model.AgentCommand
 import ua.nails.core.model.AgentContext
+import ua.nails.core.model.AgentEvent
 import ua.nails.core.model.AgentInput
 import ua.nails.core.model.AgentTurn
 import ua.nails.core.model.AgentTurnStatus
@@ -48,11 +54,14 @@ class AgentLiveServerCheckTest {
     }
 
     private lateinit var agent: AgentNetworkDataSource
+    private lateinit var master: MasterNetworkDataSource
+    private lateinit var http: okhttp3.OkHttpClient
 
     private fun signIn() {
         val config = NetworkConfig(baseUrl!!, appVersionCode = 1)
         val client = createOkHttpClient(config, tokens, extraInterceptors = emptyList())
-        val master = RetrofitMasterNetworkDataSource(createMasterApi(config, client), NetworkJson)
+        http = client
+        master = RetrofitMasterNetworkDataSource(createMasterApi(config, client), NetworkJson)
         agent = RetrofitAgentNetworkDataSource(createAgentApi(config, client), NetworkJson)
         tokens.token = runBlocking { master.issueToken(phone, code, "live-check-${UUID.randomUUID()}", "AgentLiveServerCheckTest").ok("sign-in").token }
     }
@@ -111,5 +120,44 @@ class AgentLiveServerCheckTest {
 
         // Cancelling: a running turn becomes cancelled, a finished one stays as it was.
         assertEquals(AgentTurnStatus.Completed, agent.cancelTurn(answered.id).ok("cancel a finished turn").status)
+    }
+
+    /**
+     * Plan 1.6.2 against the server's Mercure hub: the turn's events reach the user's stream with its id, in order, and
+     * the app reads every one of them; the result is the same as GET /agent/turns/{id}.
+     */
+    @Test
+    fun theTurnsEventsComeThroughTheHub() = runBlocking {
+        assumeTrue("NAILS_LIVE_API is not set", baseUrl != null)
+        signIn()
+        val events = Channel<AgentEvent>(Channel.UNLIMITED)
+        val opened = CompletableDeferred<Unit>()
+        val realtime = OkHttpRealtimeClient(realtimeHttpClient(http, extraInterceptors = emptyList()))
+        val token = master.realtimeToken().ok("realtime token")
+        val stream = launch(Dispatchers.IO) {
+            realtime.events(token).collect { event ->
+                when (event) {
+                    RealtimeEvent.Opened -> opened.complete(Unit)
+                    is RealtimeEvent.Message -> AgentEventParser.parse(event.type, event.data)?.let { events.send(it) }
+                }
+            }
+        }
+        withTimeout(10_000) { opened.await() }
+
+        val turn = agent.startTurn(NewAgentTurn(Uuid7.next().toString(), AgentCommand.Text("який доступний час є на манікюр післязавтра після обіду?"), OffsetDateTime.now())).ok("question")
+        val received = mutableListOf<AgentEvent.OfTurn>()
+        withTimeout(30_000) {
+            while (received.lastOrNull() !is AgentEvent.Completed && received.lastOrNull() !is AgentEvent.Failed) {
+                (events.receive() as? AgentEvent.OfTurn)?.takeIf { it.turnId == turn.id }?.let(received::add)
+            }
+        }
+        stream.cancel()
+
+        assertTrue(received.first() is AgentEvent.Accepted)
+        assertTrue("what the assistant is doing", received.any { it is AgentEvent.Status })
+        assertTrue(received.last() is AgentEvent.Completed)
+        val fromServer = agent.turn(turn.id).ok("turn")
+        assertEquals(fromServer.message, received.filterIsInstance<AgentEvent.Message>().lastOrNull()?.text)
+        assertEquals(fromServer.answer, received.filterIsInstance<AgentEvent.Answer>().lastOrNull()?.card)
     }
 }

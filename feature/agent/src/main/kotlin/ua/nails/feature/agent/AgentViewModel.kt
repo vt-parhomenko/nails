@@ -1,5 +1,6 @@
 package ua.nails.feature.agent
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -11,6 +12,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -57,6 +60,8 @@ data class AgentUiState(
     /** The text field of the sheet. */
     val draft: String = "",
     val conversation: AgentConversation = AgentConversation(),
+    /** The last command finished while the sheet was closed: a dot on the microphone until the sheet opens. */
+    val unseen: Boolean = false,
 ) {
     val phase: AgentPhase
         get() = when {
@@ -70,6 +75,7 @@ data class AgentUiState(
 internal fun AgentExchange.phase(): AgentPhase = when (upload) {
     is AgentUpload.Sending -> AgentPhase.Uploading
     is AgentUpload.Failed -> AgentPhase.Error
+    is AgentUpload.Interrupted -> AgentPhase.Error
     AgentUpload.Accepted -> when (turn?.status) {
         null, AgentTurnStatus.Queued, AgentTurnStatus.Transcribing ->
             if (command is AgentCommand.Voice && turn?.transcript == null) AgentPhase.Transcribing else AgentPhase.Running
@@ -90,6 +96,9 @@ enum class AgentNotice {
     /** Nothing usable was recorded (stopped right after the start). */
     RecordingTooShort,
 }
+
+/** The command is on its way or the assistant still works on it. */
+internal fun AgentExchange.isBusy(): Boolean = upload is AgentUpload.Sending || isRunning
 
 sealed interface AgentEffect {
     /** The microphone needs `RECORD_AUDIO`: explain and ask (architecture 10.5). */
@@ -116,9 +125,11 @@ class AgentViewModel @Inject constructor(
     private val permission: MicPermission,
     private val clock: ElapsedClock,
     voicePreferences: VoicePreferencesRepository,
+    savedState: SavedStateHandle,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(AgentUiState())
+    // An open sheet stays open when Android recreates the app in the background (plan 1.6.2).
+    private val _state = MutableStateFlow(AgentUiState(sheetOpen = savedState.get<Boolean>(KEY_SHEET_OPEN) == true))
     val state: StateFlow<AgentUiState> = _state.asStateFlow()
 
     private val _effects = Channel<AgentEffect>(Channel.BUFFERED)
@@ -130,7 +141,23 @@ class AgentViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { voicePreferences.preferences.collect { prefs -> _state.update { it.copy(pressMode = prefs.pressMode) } } }
-        viewModelScope.launch { repository.conversation.collect { conversation -> _state.update { it.copy(conversation = conversation) } } }
+        viewModelScope.launch {
+            repository.conversation.collect { conversation ->
+                _state.update { state ->
+                    val before = state.conversation.last
+                    val after = conversation.last
+                    val finished = before != null && after != null && before.clientTurnId == after.clientTurnId && before.isBusy() && !after.isBusy()
+                    state.copy(conversation = conversation, unseen = state.unseen || (finished && !state.sheetOpen))
+                }
+            }
+        }
+        viewModelScope.launch {
+            _state.map { it.sheetOpen }.distinctUntilChanged().collect { open ->
+                savedState[KEY_SHEET_OPEN] = open
+                // Whatever way the sheet opened, the master sees the answer now.
+                if (open) _state.update { it.copy(unseen = false) }
+            }
+        }
     }
 
     /** A finger on the microphone ([context] — the open screen). */
@@ -240,7 +267,18 @@ class AgentViewModel @Inject constructor(
         _state.update { it.copy(draft = "", notice = null) }
     }
 
+    /** A clarification option of the assistant (plan 1.6.2): the answer is a new command with that text. */
+    fun sendText(text: String, context: AgentContext) {
+        val command = text.trim()
+        if (command.isEmpty()) return
+        repository.send(AgentCommand.Text(command, context))
+        _state.update { it.copy(notice = null) }
+    }
+
     fun retry(clientTurnId: String) = repository.retry(clientTurnId)
+
+    /** «Скасувати» a running turn: it gives no result (plan 1.6.2). */
+    fun cancelTurn(clientTurnId: String) = repository.cancel(clientTurnId)
 
     /** «Нова розмова»: the commands of this conversation are forgotten on the device. */
     fun newConversation() = repository.clear()
@@ -263,5 +301,7 @@ class AgentViewModel @Inject constructor(
 
         /** How often the timer and the level bar move. */
         const val TICK_MS = 100L
+
+        private const val KEY_SHEET_OPEN = "agent_sheet_open"
     }
 }
