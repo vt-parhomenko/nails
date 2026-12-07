@@ -36,7 +36,7 @@ use RuntimeException;
  */
 final readonly class MasterPrompt
 {
-    public const string VERSION = 'master-2';
+    public const string VERSION = 'master-3';
 
     /** Скільки послуг ще кладемо в промпт (арх. 8.5.2). */
     public const int CATALOG_LIMIT = 100;
@@ -147,13 +147,19 @@ final readonly class MasterPrompt
         return $lines;
     }
 
+    /**
+     * «09:00–18:00, перерва 13:00–14:00 · записів 3»; вихідний — «вихідний», а з записами, що лишились на вихідний (день
+     * закрили, записи — ні), — ще й «· записів N»: модель має знати, що їх треба скасувати чи перенести.
+     */
     private function daySummary(MasterContext $ctx, StaffDay $day): string
     {
+        $appointments = (string) __('agent.prompt.appointments', ['count' => count($day->appointments)]);
+
         if ($day->work === []) {
-            return (string) __('agent.prompt.day_off');
+            return (string) __('agent.prompt.day_off').($day->appointments === [] ? '' : ' · '.$appointments);
         }
 
-        return AgentText::workDay($day->work, $day->breaks, $ctx->timezone()).' · '.__('agent.prompt.appointments', ['count' => count($day->appointments)]);
+        return AgentText::workDay($day->work, $day->breaks, $ctx->timezone()).' · '.$appointments;
     }
 
     /**

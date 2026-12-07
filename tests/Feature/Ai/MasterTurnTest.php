@@ -200,10 +200,29 @@ describe('scenario 2 of the spec', function () {
             ->and($steps[1]->finish_reason)->toBe('stop')
             ->and((int) $row->cost_micros)->toBe(412 + 388)
             ->and($row->model)->toBe('anthropic/claude-haiku-5.5')
-            ->and($row->prompt_version)->toStartWith('master-2:')
+            ->and($row->prompt_version)->toStartWith('master-3:')
             ->and($row->tools_version)->toHaveLength(12)
             ->and(json_decode($row->stage_latencies, true))->toHaveKeys(['queue_ms', 'agent_ms', 'total_ms'])
             ->and(DB::connection('pgsql_migrator')->table('usage_events')->where('turn_id', $turnId)->count())->toBe(2);
+    });
+});
+
+describe('context', function () {
+    it('tells the model about the appointments left on a day that was closed', function () {
+        // Вівторок 08.12 закрито винятком «вихідний», а два записи (Оля 11:00, Марта 15:00) лишились.
+        app('auth')->forgetGuards();
+        $this->withToken($this->s['token'])
+            ->postJson("/api/v1/staff/{$this->s['owner']['staff']}/schedule/exceptions", ['date_from' => '2026-12-08', 'mode' => 'day_off'])
+            ->assertCreated();
+        Http::fake([TURN_COMPLETIONS => Http::response(OpenRouterFake::completion('Добре.'))]);
+
+        postTurn($this, ['text' => 'що в мене у вівторок?'])->assertStatus(202);
+        $user = collect(turnRequests()[0]['messages'])->last()['content'];
+
+        expect($user)->toContain('- 2026-12-08 вт: вихідний · записів 2')
+            // Вихідний без записів — як і був, без лічильника.
+            ->toContain('- 2026-12-06 нд: вихідний'.PHP_EOL)
+            ->toContain('- 2026-12-07 пн: 09:00–18:00, перерва 13:00–14:00 · записів 1');
     });
 });
 
