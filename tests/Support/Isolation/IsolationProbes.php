@@ -176,6 +176,17 @@ final class IsolationProbes
             new P('POST api/v1/agent/plans/{}/undo', 'other', $owner, 'POST', "/api/v1/agent/plans/{$o->agentPlan}/undo", expect: [404]),
             new P('PATCH api/v1/tenant', 'slug of the other tenant', $owner, 'PATCH', '/api/v1/tenant', ['slug' => $o->slug], ['If-Match' => '2'], [412, 422]),
 
+            // Журнал дій (1.6.6): власниця бачить усі дії свого тенанта, майстриня — лише свої; чужий майстер у фільтрі —
+            // 422 (власниця) чи 403 (майстриня), чужий план — 422; відповідь не повторює чужий id.
+            new P('GET api/v1/action-log', 'own', $owner, 'GET', '/api/v1/action-log?per_page=100'),
+            new P('GET api/v1/action-log', 'own', $master, 'GET', '/api/v1/action-log'),
+            new P('GET api/v1/action-log', 'own plan', $owner, 'GET', "/api/v1/action-log?plan={$s->agentPlan}"),
+            new P('GET api/v1/action-log', 'own staff, assistant and clients', $owner, 'GET', "/api/v1/action-log?staff={$s->owner['staff']}&actor[]=assistant&actor[]=client"),
+            new P('GET api/v1/action-log', 'other plan', $owner, 'GET', "/api/v1/action-log?plan={$o->agentPlan}", expect: [422]),
+            new P('GET api/v1/action-log', 'owner plan by the master', $master, 'GET', "/api/v1/action-log?plan={$s->agentPlan}", expect: [422]),
+            new P('GET api/v1/action-log', 'other staff', $owner, 'GET', "/api/v1/action-log?staff={$o->owner['staff']}", expect: [422]),
+            new P('GET api/v1/action-log', 'other staff', $master, 'GET', "/api/v1/action-log?staff={$o->owner['staff']}", expect: [403]),
+
             // Лендінг і портфоліо.
             new P('GET api/v1/tenant/landing', 'own', $owner, 'GET', '/api/v1/tenant/landing'),
             new P('GET api/v1/tenant/landing', 'own', $master, 'GET', '/api/v1/tenant/landing'),

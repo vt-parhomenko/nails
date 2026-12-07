@@ -226,6 +226,10 @@ it('leaves no personal data of the client in any table', function () {
     $needles = ['Ярослав', 'Стиранко', 'Ярка', 'Злитенко', '671239876', '501239876', 'ПД-777', 'ПД-555', 'ПД-888', 'ПД-999', 'ПД-444',
         'ярчик', 'yaroslava_pd', 'tg-7770001', '203.0.113', $userAgentHash];
 
+    // Журнал дій застосунку (GET /action-log, задача 1.6.6) показує видиму клієнтку коротким ім'ям — до стирання.
+    $journal = fn (): string => (string) json_encode(eraseApi($this, 'GET', 'action-log?per_page=100')->assertOk()->json(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+    expect($journal())->toContain('Ярослава С.');
+
     expect(array_keys(tablesContaining($needles)))->toEqualCanonicalizing([
         'action_log', 'appointment_events', 'appointments', 'channel_identities', 'client_aliases', 'client_consents', 'client_merges',
         'clients', 'idempotency_keys',
@@ -238,6 +242,12 @@ it('leaves no personal data of the client in any table', function () {
         ->assertSuccessful();
 
     expect(tablesContaining($needles))->toBe([]);
+
+    // …і жодної ПД після: імена — живі дані, а стерта клієнтка вже знеособлена; стан до й після зміни журнал не віддає.
+    $after = $journal();
+    expect(array_values(array_filter($needles, fn (string $needle): bool => mb_stripos($after, $needle) !== false)))->toBe([])
+        ->and($after)->toContain('Дані клієнтки стерто на її прохання')
+        ->and($after)->toContain('Зміна в кабінеті');
 
     $erased = Seed::db()->table('clients')->whereIn('id', [$client, $merged])->get();
     expect($erased->pluck('display_name')->unique()->all())->toBe([__('clients.erased_name')])

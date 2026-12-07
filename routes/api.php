@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Ai\Http\Controllers\ActionLogController;
 use App\Modules\Ai\Http\Controllers\AgentPlanController;
 use App\Modules\Ai\Http\Controllers\AgentTurnController;
 use App\Modules\Ai\Http\Controllers\VocabularyController;
@@ -128,6 +129,8 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
                 Route::post('reject', [AgentPlanController::class, 'reject'])->name('reject');
                 Route::post('undo', [AgentPlanController::class, 'undo'])->name('undo');
             });
+            // Журнал дій: хто, коли й що змінив, план помічника і чи можна його відкотити (задача 1.6.6, арх. 8.5.6).
+            Route::get('action-log', ActionLogController::class)->name('action-log');
 
             // Лендінг і портфоліо (арх. 7.4, 11.7, задача 1.3.1).
             Route::get('tenant/landing', [LandingController::class, 'show'])->name('tenant.landing.show');

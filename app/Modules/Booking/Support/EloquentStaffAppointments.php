@@ -88,6 +88,26 @@ final class EloquentStaffAppointments implements StaffAppointments
         return $appointment === null ? null : $this->toDigests([$appointment])[0];
     }
 
+    public function digestsOf(Member $member, array $appointmentIds): array
+    {
+        if ($appointmentIds === []) {
+            return [];
+        }
+
+        $appointments = Appointment::query()
+            ->withGlobalScope(VisibleToActor::class, new VisibleToActor($member))
+            ->with('items')
+            ->whereKey(array_values(array_unique($appointmentIds)))
+            ->get();
+        $result = [];
+
+        foreach ($this->toDigests(array_values($appointments->all())) as $digest) {
+            $result[$digest->id] = $digest;
+        }
+
+        return $result;
+    }
+
     /**
      * @param  list<Appointment>  $appointments
      * @return list<AppointmentDigest>

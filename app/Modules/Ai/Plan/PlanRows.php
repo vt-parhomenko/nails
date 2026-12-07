@@ -38,6 +38,28 @@ final class PlanRows
         return self::plan($row, $items);
     }
 
+    /**
+     * Плани за id без пунктів (журнал дій, задача 1.6.6): заголовок, походження, стан і відкат.
+     *
+     * @param  list<string>  $planIds
+     * @return array<string, ActionPlan> за id плану
+     */
+    public static function findMany(Connection $db, array $planIds): array
+    {
+        if ($planIds === []) {
+            return [];
+        }
+
+        $plans = [];
+
+        foreach ($db->table('action_plans')->whereIn('id', array_values(array_unique($planIds)))->get() as $row) {
+            /** @var stdClass $row */
+            $plans[(string) $row->id] = self::plan($row, []);
+        }
+
+        return $plans;
+    }
+
     /** План користувача (лише свій: власниця студії чужих планів теж не бачить). */
     public static function findForUser(Connection $db, string $planId, string $userId, bool $lock = false): ?ActionPlan
     {

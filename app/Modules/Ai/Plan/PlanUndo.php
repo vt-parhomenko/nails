@@ -24,6 +24,14 @@ final class PlanUndo
      */
     public static function refusal(Connection $db, Member $member, ActionPlan $plan, CarbonImmutable $now): ?string
     {
+        return self::refusalGiven($plan, self::lastExecutedId($db, $member), $now);
+    }
+
+    /**
+     * refusal() з уже відомим останнім виконаним планом користувача (журнал дій рахує його раз на сторінку).
+     */
+    public static function refusalGiven(ActionPlan $plan, ?string $lastExecutedId, CarbonImmutable $now): ?string
+    {
         if ($plan->origin === PlanOrigin::Undo) {
             return 'undo_of_undo';
         }
@@ -36,11 +44,42 @@ final class PlanUndo
             return 'not_executed';
         }
 
-        if ($plan->executedAt->lessThan($now->subHours(max(1, (int) config('ai.master.undo_hours', 24))))) {
+        if ($plan->executedAt->lessThan($now->subHours(self::hours()))) {
             return 'expired';
         }
 
-        return self::lastExecutedId($db, $member) === $plan->id ? null : 'not_last';
+        return $lastExecutedId === $plan->id ? null : 'not_last';
+    }
+
+    /** До якого моменту виконаний план можна відкотити (executed_at + ai.master.undo_hours) або null. */
+    public static function until(ActionPlan $plan): ?CarbonImmutable
+    {
+        return $plan->executedAt?->addHours(self::hours());
+    }
+
+    /**
+     * Які з планів мають хоч одну зворотну зміну в журналі (інакше відкат — «nothing»: відкочувати нічого).
+     *
+     * @param  list<string>  $planIds
+     * @return list<string>
+     */
+    public static function withReversibleChanges(Connection $db, array $planIds): array
+    {
+        if ($planIds === []) {
+            return [];
+        }
+
+        return array_values(array_map('strval', $db->table('action_log')
+            ->whereIn('plan_id', array_values(array_unique($planIds)))
+            ->where('reversible', true)
+            ->distinct()
+            ->pluck('plan_id')
+            ->all()));
+    }
+
+    private static function hours(): int
+    {
+        return max(1, (int) config('ai.master.undo_hours', 24));
     }
 
     /** Останній виконаний план користувача (будь-якого походження) або null. */

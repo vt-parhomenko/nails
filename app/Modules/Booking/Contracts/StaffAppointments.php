@@ -34,4 +34,13 @@ interface StaffAppointments
 
     /** Запис за id, якщо учасник його бачить (будь-який статус), — для ref запису агента; інакше null. */
     public function digest(Member $member, string $appointmentId): ?AppointmentDigest;
+
+    /**
+     * Записи за id, які учасник бачить (будь-який статус), — для рядків журналу дій (GET /action-log, задача 1.6.6):
+     * невидимих чи неіснуючих у результаті немає.
+     *
+     * @param  list<string>  $appointmentIds
+     * @return array<string, AppointmentDigest> за id запису
+     */
+    public function digestsOf(Member $member, array $appointmentIds): array;
 }

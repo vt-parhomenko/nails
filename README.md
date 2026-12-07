@@ -103,7 +103,7 @@ docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-
 (періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
 `POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `GET staff`, `PATCH staff/{id}` (майстри студії:
-ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»), `GET agent/vocabulary` (словник розпізнавання мовлення, розділ «Розпізнавання мовлення»), `POST agent/turns`, `GET agent/turns/{id}`, `POST agent/turns/{id}/cancel` (команди голосовому агенту, розділ «Агент майстра»). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»), `GET agent/vocabulary` (словник розпізнавання мовлення, розділ «Розпізнавання мовлення»), `POST agent/turns`, `GET agent/turns/{id}`, `POST agent/turns/{id}/cancel` (команди голосовому агенту, розділ «Агент майстра»), `GET agent/plans/{id}`, `PATCH agent/plans/{id}/items/{seq}`, `POST agent/plans/{id}/confirm|reject|undo` (план дій помічника), `GET action-log` (журнал дій). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Справжні відповіді кожного маршруту звіряє з ним `tests/Feature/Api/OpenApiConformanceTest.php`
 (типи полів, обов'язкові й зайві ключі, розширення problem, задокументовані статуси). Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
@@ -303,6 +303,11 @@ dc exec app php artisan ai:prune-voice-audio                   # простро�
   (`POST …/confirm` з `Idempotency-Key`: lock-и, повторна перевірка, 409 `plan_stale` з оновленою карткою), відхиляє
   (`…/reject`) чи відкочує останній план (`…/undo`, ≤ 24 год). Розсилка на етапі 1 — ручні дії в картці
   (SMS зі свого телефона, поділитися, скопіювати), outbox не пишеться.
+- **Журнал дій** (арх. 8.18, задача 1.6.6): `GET /api/v1/action-log?actor[]=assistant&staff=…&plan=…&cursor=…` — що
+  змінилося в кабінеті від найновішого, людськими словами (`title`, `details`, `actor.label`), з планом помічника й тим,
+  чи можна відкотити його зараз (`plan.undo.available`, `reason`, `message`, `until`; кнопка — той самий `…/undo`).
+  Власниця бачить усі дії, майстер студії — лише свої; телефонів, нотаток і стану до й після зміни там немає. Тексти —
+  `resources/lang/uk/action_log.php` (нова операція в `action_log` — заголовок туди ж).
 - **Непрямий інджекшен** (арх. 8.16, задача 1.5.8): текст від клієнток — коментар до запису й ім'я з веб-форми — модель
   бачить лише як дані (`untrusted_text`), а підозрілий за евристиками етапу 0 (`Ai\Guard\InjectionHeuristics`) — не бачить
   зовсім; картка відповіді й плану попереджає майстра (`notices`, `warning` пункту). Canary-токен системного повідомлення

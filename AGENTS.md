@@ -193,6 +193,12 @@
   (усі lock-и до повторної перевірки). Поля плану в `action_log` пише `Platform\Audit\ActionLogScope` під час вставки (журнал
   append-only). Картка — лише `CardRenderer` з `validation.preview` пунктів (текст моделі — лише в чернетці розсилки), кожен блок
   з `fallback_text`. Розсилка етапу 1 outbox не пише (ручні `contact_action`).
+- Журнал дій (`GET /action-log`, арх. 8.18, задача 1.6.6): лише `Ai\Journal\ActionLogFeed` (вибірка, видимість —
+  `Ai\Policies\ActionLogPolicy`) і `ActionLogText` (тексти — `resources/lang/uk/action_log.php`). Нова операція в
+  `action_log` — заголовок `action_log.op.<операція>` (інакше падає `ActionLogTest`). Імена в текстах — лише живі дані через
+  контракти у видимості учасника (`StaffAppointments::digestsOf()`, `ClientDirectory::visibleSummaries()`), ніколи з
+  `before`/`after`; клієнтка — коротким ім'ям, без телефонів і нотаток. Стан «можна відкотити» — ті самі правила, що в
+  `UndoPlan` (`PlanUndo::refusalGiven()`): змінюєте правила відкату — змінюйте їх там, а не в журналі.
 - Evals агента майстра (арх. 8.10, 8.17, задача 1.5.7): кейси — `evals/datasets/*.jsonl` (ключі фікстур `evals/fixtures/*.json`,
   формат — `evals/README.md`; `EvalDatasetTest` перевіряє кожен рядок і ключі), кабінет кейсу будує лише `Ops\Contracts\EvalFixtures`
   (ті самі Actions, годинник переводиться для записів у минулому), хід і оцінка — `Ai\Evals\EvalRunner`/`EvalScorer`.

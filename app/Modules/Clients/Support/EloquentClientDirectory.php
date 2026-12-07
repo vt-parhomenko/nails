@@ -49,6 +49,21 @@ final readonly class EloquentClientDirectory implements ClientDirectory
         return $client === null ? null : new ClientSummary($client->id, $client->display_name, $client->phone_e164);
     }
 
+    public function visibleSummaries(Member $member, array $clientIds): array
+    {
+        if ($clientIds === []) {
+            return [];
+        }
+
+        $result = [];
+
+        foreach ($this->views->query($member)->whereKey(array_values(array_unique($clientIds)))->get(['clients.id', 'clients.display_name', 'clients.phone_e164']) as $client) {
+            $result[$client->id] = new ClientSummary($client->id, $client->display_name, $client->phone_e164);
+        }
+
+        return $result;
+    }
+
     public function view(Member $member, string $clientId): ?ClientView
     {
         return $this->views->find($member, $clientId);

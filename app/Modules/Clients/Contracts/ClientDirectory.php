@@ -34,6 +34,15 @@ interface ClientDirectory
     public function visibleTo(Member $member, string $clientId): ?ClientSummary;
 
     /**
+     * visibleTo() для кількох клієнтів одним запитом — для рядків журналу дій (GET /action-log, задача 1.6.6): склеєних,
+     * стертих, невидимих учаснику й неіснуючих у результаті немає.
+     *
+     * @param  list<string>  $clientIds
+     * @return array<string, ClientSummary> за id клієнта
+     */
+    public function visibleSummaries(Member $member, array $clientIds): array;
+
+    /**
      * Картка живого клієнта, якого учасник бачить (VisibleToActor), — для інструмента агента get_client (задача 1.5.5,
      * арх. 8.5.3); інакше null.
      */
