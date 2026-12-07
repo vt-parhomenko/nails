@@ -50,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -378,10 +379,36 @@ private fun TitleWithIcon(text: String, icon: ImageVector?, colors: TileColors) 
     }
 }
 
+/**
+ * The second line of a tile: up to two lines, never cut inside a word («притриман/о», «Експрес-ма/нікюр»). A compound
+ * word may break after its hyphen; a word wider than the cell puts the text on one line with an ellipsis (the full
+ * text is in the details, the tooltip and for TalkBack).
+ */
 @Composable
 private fun Supporting(text: String, colors: TileColors) {
-    Text(text, style = MaterialTheme.typography.labelSmall, color = colors.supporting, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val shown = remember(text) { text.breakableAfterHyphens() }
+    var oneLine by remember(text) { mutableStateOf(false) }
+    Text(
+        text = shown,
+        style = MaterialTheme.typography.labelSmall,
+        color = colors.supporting,
+        maxLines = if (oneLine) 1 else 2,
+        overflow = TextOverflow.Ellipsis,
+        onTextLayout = { layout -> if (!oneLine && layout.breaksInsideWord(shown)) oneLine = true },
+    )
 }
+
+/** A zero-width space after a hyphen between letters: the line may break there («Експрес-» / «манікюр»). */
+internal fun String.breakableAfterHyphens(): String = replace(HYPHEN_IN_WORD, "-$ZERO_WIDTH_SPACE")
+
+/** Whether a line of [text] ends inside a word: a letter or digit on both sides of the break. */
+internal fun TextLayoutResult.breaksInsideWord(text: String): Boolean = (0 until lineCount - 1).any { line ->
+    val end = getLineEnd(line)
+    end in 1 until text.length && text[end - 1].isLetterOrDigit() && text[end].isLetterOrDigit()
+}
+
+private const val ZERO_WIDTH_SPACE = '\u200B'
+private val HYPHEN_IN_WORD = Regex("(?<=\\p{L})-(?=\\p{L})")
 
 /** The day at a glance: appointments, free time, seats open for clients; the nearest free window and the breaks. */
 @Composable

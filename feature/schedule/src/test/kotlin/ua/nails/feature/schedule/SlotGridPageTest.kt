@@ -159,7 +159,7 @@ class SlotGridPageTest {
         }
 
         // 09:00 is held back by compaction, 09:15 is offered (the recorded answer).
-        compose.onNode(hasTestTag(TAG_SEAT_PREFIX + staff + "_09:00") and hasText("притримано", substring = true), useUnmergedTree = false).assertExists()
+        compose.onNode(hasTestTag(TAG_SEAT_PREFIX + staff + "_09:00") and hasText("у резерві", substring = true), useUnmergedTree = false).assertExists()
         compose.onNode(hasTestTag(TAG_SEAT_PREFIX + staff + "_09:15") and hasText("відкритий", substring = true)).assertExists()
         compose.onNodeWithText("Ще не відкритий").assertExists()
         // Three appointments and three seats open for clients.

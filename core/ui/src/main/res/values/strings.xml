@@ -67,12 +67,13 @@
     <string name="grid_legend_past">Минув</string>
     <string name="grid_legend_off">Не працюю</string>
     <string name="grid_seat_past">минув</string>
-    <string name="reason_short_compaction">притримано</string>
+    <!-- Short reasons fit a cell of a 360 dp phone without cutting a word («притримано» did not). -->
+    <string name="reason_short_compaction">у резерві</string>
     <string name="reason_short_min_lead">надто скоро</string>
     <string name="reason_short_beyond_horizon">надто далеко</string>
     <string name="reason_short_online_off">онлайн вимк.</string>
     <string name="reason_short_unknown">ще ні</string>
-    <string name="reason_compaction">Притримано: клієнти бачать лише кілька вікон поруч із записами («Показувати лише кілька вікон» у правилах запису)</string>
+    <string name="reason_compaction">У резерві: клієнти бачать лише кілька вікон поруч із записами («Показувати лише кілька вікон» у правилах запису)</string>
     <string name="reason_min_lead">Надто скоро: клієнти не записуються ближче, ніж за мінімальний час до запису (правила запису)</string>
     <string name="reason_beyond_horizon">Надто далеко: клієнти записуються лише на кілька днів уперед («На скільки днів уперед» у правилах запису)</string>
     <string name="reason_online_off">Онлайн-запис вимкнено</string>
