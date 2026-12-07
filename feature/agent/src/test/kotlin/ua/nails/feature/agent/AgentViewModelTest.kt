@@ -16,10 +16,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import ua.nails.core.data.agent.AgentUpload
+import ua.nails.core.model.AgentCard
 import ua.nails.core.model.AgentCommand
 import ua.nails.core.model.AgentContext
+import ua.nails.core.model.AgentPlan
 import ua.nails.core.model.AgentTurnStatus
 import ua.nails.core.model.MicPressMode
+import ua.nails.core.model.PlanEdit
 import ua.nails.core.model.VoicePreferences
 import ua.nails.core.network.ApiError
 import ua.nails.core.testing.FakeAgentRepository
@@ -317,5 +320,53 @@ class AgentViewModelTest {
 
         vm.sendText("  Надія Коваль ", dayContext)
         assertEquals(AgentCommand.Text("Надія Коваль", dayContext), repository.sent.last())
+    }
+
+    @Test
+    fun anExecutedPlanOffersUndoForTenSeconds() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        val id = repository.send(AgentCommand.Text("запиши Лену на 15"))
+        val card = AgentCard(kind = AgentCard.KIND_PLAN, planId = "p1", title = "Новий запис: пн, 7 грудня, 15:00")
+        repository.accept(id, AgentTurnStatus.Completed) { it.copy(planId = "p1") }
+        repository.update(id) { it.copy(plan = AgentPlan("p1", AgentPlan.PROPOSED, 1, card)) }
+        runCurrent()
+        assertEquals(AgentPhase.AwaitingConfirmation, vm.state.value.phase)
+
+        vm.confirmPlan(id)
+        assertEquals(listOf("confirm $id"), repository.planCalls)
+        repository.execute(id, AgentPlan("p1", AgentPlan.EXECUTED, 1, card.copy(status = AgentPlan.EXECUTED)))
+        runCurrent()
+        assertEquals(AgentPhase.Executed, vm.state.value.phase)
+        assertEquals(UndoOffer(id, "Новий запис: пн, 7 грудня, 15:00"), vm.state.value.undoOffer)
+
+        advanceTimeBy(AgentViewModel.UNDO_WINDOW_MS - 100)
+        runCurrent()
+        vm.undoFromSnackbar()
+        assertEquals(listOf("confirm $id", "undo $id"), repository.planCalls)
+        assertNull(vm.state.value.undoOffer)
+
+        // The next plan: no tap within 10 s — the offer is gone, nothing is undone.
+        repository.execute(id, AgentPlan("p1", AgentPlan.EXECUTED, 1, card.copy(status = AgentPlan.EXECUTED)))
+        runCurrent()
+        advanceTimeBy(AgentViewModel.UNDO_WINDOW_MS + 1)
+        runCurrent()
+        assertNull(vm.state.value.undoOffer)
+        vm.undoFromSnackbar()
+        assertEquals(2, repository.planCalls.size)
+    }
+
+    @Test
+    fun aRejectedPlanIsTheLastPhase() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        val id = repository.send(AgentCommand.Text("запиши Лену на 15"))
+        repository.accept(id, AgentTurnStatus.Completed) { it.copy(planId = "p1") }
+        repository.update(id) { it.copy(plan = AgentPlan("p1", AgentPlan.REJECTED, 1, AgentCard(kind = AgentCard.KIND_PLAN, planId = "p1"))) }
+        runCurrent()
+
+        assertEquals(AgentPhase.Rejected, vm.state.value.phase)
+        vm.rejectPlan(id)
+        vm.editPlan(id, 1, PlanEdit.Select("client", "c2"))
+        assertEquals(listOf("reject $id", "edit $id"), repository.planCalls)
+        assertEquals(listOf(1 to PlanEdit.Select("client", "c2")), repository.edits)
     }
 }

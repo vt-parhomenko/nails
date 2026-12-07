@@ -1,0 +1,159 @@
+{
+  "data": {
+    "id": "01a24f5b-a222-7f74-851a-600f7739336f",
+    "status": "proposed",
+    "version": 1,
+    "origin": "master_agent",
+    "turn_id": "01a24f5b-a0ec-7fdf-8f06-dfc811443c4b",
+    "undoes_plan_id": null,
+    "reverted_by_plan_id": null,
+    "expires_at": "2026-12-07T07:30:35+00:00",
+    "executed_at": null,
+    "card": {
+      "card_schema": 1,
+      "kind": "plan",
+      "plan_id": "01a24f5b-a222-7f74-851a-600f7739336f",
+      "version": 1,
+      "status": "proposed",
+      "origin": "master_agent",
+      "expires_at": "2026-12-07T09:30:35+02:00",
+      "title": "Розклад на пн, 14 грудня — пт, 18 грудня",
+      "notices": [],
+      "items": [
+        {
+          "seq": 1,
+          "group": "g1",
+          "type": "set_schedule_override",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "pending",
+          "blocks": [
+            {
+              "type": "diff_row",
+              "label": "Пн, 14 грудня",
+              "before": "09:00–18:00",
+              "after": "10:00–18:00",
+              "fallback_text": "Пн, 14 грудня: 09:00–18:00 → 10:00–18:00"
+            },
+            {
+              "type": "toggle",
+              "key": "enabled",
+              "label": "Змінити цей день",
+              "value": true,
+              "fallback_text": "Змінити цей день: так"
+            }
+          ]
+        },
+        {
+          "seq": 2,
+          "group": "g2",
+          "type": "set_day_off",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "pending",
+          "blocks": [
+            {
+              "type": "diff_row",
+              "label": "Вт, 15 грудня",
+              "before": "09:00–18:00",
+              "after": "вихідний",
+              "fallback_text": "Вт, 15 грудня: 09:00–18:00 → вихідний"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Цей день не згадано — вважаю вихідним."
+              ],
+              "fallback_text": "Цей день не згадано — вважаю вихідним."
+            },
+            {
+              "type": "toggle",
+              "key": "enabled",
+              "label": "Змінити цей день",
+              "value": true,
+              "fallback_text": "Змінити цей день: так"
+            }
+          ]
+        },
+        {
+          "seq": 3,
+          "group": "g3",
+          "type": "set_schedule_override",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "pending",
+          "blocks": [
+            {
+              "type": "diff_row",
+              "label": "Ср, 16 грудня",
+              "before": "09:00–18:00",
+              "after": "10:00–18:00",
+              "fallback_text": "Ср, 16 грудня: 09:00–18:00 → 10:00–18:00"
+            },
+            {
+              "type": "toggle",
+              "key": "enabled",
+              "label": "Змінити цей день",
+              "value": true,
+              "fallback_text": "Змінити цей день: так"
+            }
+          ]
+        },
+        {
+          "seq": 4,
+          "group": "g4",
+          "type": "set_schedule_override",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "pending",
+          "blocks": [
+            {
+              "type": "diff_row",
+              "label": "Чт, 17 грудня",
+              "before": "09:00–18:00",
+              "after": "10:00–18:00",
+              "fallback_text": "Чт, 17 грудня: 09:00–18:00 → 10:00–18:00"
+            },
+            {
+              "type": "toggle",
+              "key": "enabled",
+              "label": "Змінити цей день",
+              "value": true,
+              "fallback_text": "Змінити цей день: так"
+            }
+          ]
+        },
+        {
+          "seq": 5,
+          "group": "g5",
+          "type": "set_schedule_override",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "pending",
+          "blocks": [
+            {
+              "type": "diff_row",
+              "label": "Пт, 18 грудня",
+              "before": "09:00–18:00",
+              "after": "14:00–17:00",
+              "fallback_text": "Пт, 18 грудня: 09:00–18:00 → 14:00–17:00"
+            },
+            {
+              "type": "toggle",
+              "key": "enabled",
+              "label": "Змінити цей день",
+              "value": true,
+              "fallback_text": "Змінити цей день: так"
+            }
+          ]
+        }
+      ],
+      "actions": {
+        "confirm_enabled": true,
+        "confirm_label": "Застосувати розклад",
+        "reject_label": "Відхилити"
+      },
+      "result": null
+    }
+  }
+}

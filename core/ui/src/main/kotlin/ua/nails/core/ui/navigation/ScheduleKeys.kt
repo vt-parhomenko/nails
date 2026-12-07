@@ -13,7 +13,8 @@ data class AppointmentKey(val id: String) : NavKey
 
 /**
  * New appointment, or a new time / master / services of an existing one ([appointmentId]). The rest prefills the
- * form: the free time tapped in the day, the master of that day, a client from the client card.
+ * form: the free time tapped in the day, the master of that day, a client from the client card; a free time of the
+ * assistant's answer brings its service with add-ons too ([serviceId], [addonIds], plan 1.6.3).
  */
 @Serializable
 data class AppointmentFormKey(
@@ -23,4 +24,6 @@ data class AppointmentFormKey(
     val staffId: String? = null,
     val clientId: String? = null,
     val clientName: String? = null,
+    val serviceId: String? = null,
+    val addonIds: List<String> = emptyList(),
 ) : NavKey

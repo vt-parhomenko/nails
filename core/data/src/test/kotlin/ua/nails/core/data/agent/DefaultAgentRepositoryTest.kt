@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -37,12 +40,14 @@ import ua.nails.core.model.AgentTurn
 import ua.nails.core.model.AgentTurnError
 import ua.nails.core.model.AgentTurnStatus
 import ua.nails.core.model.NewAgentTurn
+import ua.nails.core.model.PlanEdit
 import ua.nails.core.model.RecordedAudio
 import ua.nails.core.model.Session
 import ua.nails.core.network.AgentNetworkDataSource
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
 import ua.nails.core.network.Problem
+import ua.nails.core.network.ProblemCode
 
 /**
  * Commands on their way to POST /agent/turns (plan 1.6.1: retries with the same id, «Повторити», 10 minutes) and their
@@ -368,6 +373,188 @@ class DefaultAgentRepositoryTest {
         assertTrue(store.state.exchanges.isEmpty())
     }
 
+    /** A command whose turn gave plan [planId] with two items, the second switched off, as `turn.plan` brings it. */
+    private fun TestScope.planned(repository: DefaultAgentRepository, planId: String = "p1", version: Long = 1): String {
+        val id = repository.send(AgentCommand.Text("відміни всі мої записи на завтра"))
+        runCurrent()
+        event(
+            "turn.plan",
+            """{"turn_id":"t-$id","plan_id":"$planId","version":$version,"card":{"card_schema":1,"kind":"plan","plan_id":"$planId",
+              "version":$version,"status":"proposed","title":"Скасувати 2 записи","items":[
+              {"seq":1,"type":"cancel_appointment","status":"ok","enabled":true,"blocks":[]},
+              {"seq":2,"type":"set_day_off","status":"ok","enabled":false,"blocks":[]}]}}""",
+        )
+        event("turn.completed", """{"turn_id":"t-$id","status":"completed"}""")
+        runCurrent()
+        return id
+    }
+
+    private fun stale(planId: String, version: Long, status: String = "proposed") = ApiResult.Failure(
+        ApiError.Http(
+            409,
+            Problem(
+                409, ProblemCode.PLAN_STALE, "План уже змінився.", "Від показу картки щось змінилося — перегляньте оновлену картку.",
+                extensions = buildJsonObject {
+                    put("card", buildJsonObject {
+                        put("kind", "plan")
+                        put("plan_id", planId)
+                        put("version", version)
+                        put("status", status)
+                        put("title", "Свіжа картка")
+                    })
+                },
+            ),
+        ),
+    )
+
+    @Test
+    fun anEditGoesWithTheShownVersionAndItsAnswerIsTheCard() = runTest {
+        val repository = repository()
+        val id = planned(repository)
+        network.planAnswers += ApiResult.Success(AgentPlan("p1", "proposed", 2, AgentCard(kind = "plan", planId = "p1", version = 2, title = "Друга версія")))
+
+        repository.editPlan(id, 2, PlanEdit.Toggle("enabled", true))
+        assertEquals("busy while the server checks the plan", PlanAction.Edit, repository.last().planAction)
+        repository.editPlan(id, 1, PlanEdit.Toggle("enabled", false))
+        runCurrent()
+
+        assertEquals("one action at a time", listOf("edit p1 2 v1 Toggle(key=enabled, value=true)"), network.planCalls)
+        assertEquals("Друга версія", repository.last().plan?.card?.title)
+        assertNull(repository.last().planAction)
+        assertNull(repository.last().planProblem)
+    }
+
+    @Test
+    fun aPlanChangedMeanwhileShowsItsFreshCard() = runTest {
+        val repository = repository()
+        val id = planned(repository)
+        network.planAnswers += stale("p1", 3)
+
+        repository.editPlan(id, 1, PlanEdit.Select("client", "c2"))
+        runCurrent()
+
+        val exchange = repository.last()
+        assertEquals(3L, exchange.plan?.version)
+        assertEquals("Свіжа картка", exchange.plan?.card?.title)
+        assertEquals(PlanProblem.Changed("Від показу картки щось змінилося — перегляньте оновлену картку."), exchange.planProblem)
+        assertTrue("the card came with the answer", network.planReads.isEmpty())
+    }
+
+    @Test
+    fun aConfirmationTakesTheSwitchedOnItemsAndKeepsItsKeyForRetries() = runTest {
+        val repository = repository()
+        val id = planned(repository)
+        network.planAnswers += List(2) { ApiResult.Failure(ApiError.Network(IOException("broken"))) }
+        val executions = mutableListOf<PlanExecution>()
+        backgroundScope.launch { repository.executions.collect(executions::add) }
+        runCurrent()
+
+        repository.confirmPlan(id)
+        settle()
+
+        assertEquals(List(3) { "confirm p1 v1 [1]" }, network.planCalls)
+        assertEquals("the same key for a retry of the same tap", 1, network.confirmKeys.distinct().size)
+        val exchange = repository.last()
+        assertEquals("executed", exchange.plan?.status)
+        assertNull(exchange.planAction)
+        assertEquals(listOf(PlanExecution(id, "p1", "Готово")), executions)
+
+        // A late event of an edit made before the confirmation does not bring the buttons back.
+        event("plan.updated", """{"plan_id":"p1","card":{"kind":"plan","plan_id":"p1","version":1,"status":"proposed","items":[]}}""")
+        runCurrent()
+        assertEquals("executed", repository.last().plan?.status)
+    }
+
+    @Test
+    fun aNewTapIsANewKeyAndARefusalSaysWhy() = runTest {
+        val repository = repository()
+        val id = planned(repository)
+        val unresolved = Problem(422, "validation_failed", "Перевірте введені дані.", null, fieldErrors = mapOf("item_seqs" to listOf("Спершу оберіть клієнтку чи інший час у пунктах з позначкою.")))
+        network.planAnswers += ApiResult.Failure(ApiError.Http(422, unresolved))
+
+        repository.confirmPlan(id)
+        runCurrent()
+        assertEquals(PlanProblem.Refused("Спершу оберіть клієнтку чи інший час у пунктах з позначкою."), repository.last().planProblem)
+        assertEquals("the card is read again", listOf("p1"), network.planReads)
+
+        repository.confirmPlan(id)
+        runCurrent()
+        assertEquals(2, network.confirmKeys.distinct().size)
+        assertNull(repository.last().planProblem)
+    }
+
+    @Test
+    fun aConfirmationWithoutConnectionChangesNothingOnScreen() = runTest {
+        val repository = repository()
+        val id = planned(repository)
+        network.planAnswers += List(4) { ApiResult.Failure(ApiError.Network(IOException("offline"))) }
+
+        repository.confirmPlan(id)
+        settle()
+
+        val exchange = repository.last()
+        assertEquals("proposed", exchange.plan?.status)
+        assertTrue((exchange.planProblem as PlanProblem.Failed).error is ApiError.Network)
+        assertEquals(PlanAction.Confirm, (exchange.planProblem as PlanProblem.Failed).action)
+    }
+
+    @Test
+    fun undoPutsThePlanBackAndAConflictExplains() = runTest {
+        val repository = repository()
+        val id = planned(repository)
+        repository.confirmPlan(id)
+        runCurrent()
+        network.plans["p1"] = AgentPlan("p1", "reverted", 1, AgentCard(kind = "plan", planId = "p1", version = 1, status = "reverted"))
+
+        repository.undoPlan(id)
+        runCurrent()
+
+        assertEquals(listOf("confirm p1 v1 [1]", "undo p1"), network.planCalls)
+        assertEquals("reverted", repository.last().plan?.status)
+
+        // Another executed plan: the server refuses with its words and the undo plan's card, which is not this plan.
+        val other = planned(repository, planId = "p2")
+        repository.confirmPlan(other)
+        runCurrent()
+        val refusal = Problem(
+            409, ProblemCode.UNDO_CONFLICT, "Відкотити не вдалося.", "Запис уже змінили після дії — повертати не буду.",
+            extensions = buildJsonObject {
+                put("undo_reason", "conflict")
+                put("card", buildJsonObject {
+                    put("kind", "plan")
+                    put("plan_id", "undo-plan")
+                    put("origin", "undo")
+                    put("title", "Повернути як було")
+                })
+            },
+        )
+        network.planAnswers += ApiResult.Failure(ApiError.Http(409, refusal))
+        repository.undoPlan(other)
+        runCurrent()
+
+        val problem = repository.last().planProblem as PlanProblem.UndoRefused
+        assertEquals("Запис уже змінили після дії — повертати не буду.", problem.detail)
+        assertEquals("undo-plan", problem.card?.planId)
+        assertEquals("p2", repository.last().plan?.id)
+        assertEquals("executed", repository.last().plan?.status)
+    }
+
+    @Test
+    fun rejectingAndANewPlanClosingTheOlderOne() = runTest {
+        val repository = repository()
+        val first = planned(repository, planId = "p1")
+        network.plans["p1"] = AgentPlan("p1", "superseded", 1, AgentCard(kind = "plan", planId = "p1", status = "superseded"))
+
+        // The next command refines the open plan: the server marks the older one superseded without an event.
+        val second = planned(repository, planId = "p2")
+        assertEquals("superseded", repository.conversation.value.exchanges.first { it.clientTurnId == first }.plan?.status)
+
+        repository.rejectPlan(second)
+        runCurrent()
+        assertEquals("rejected", repository.last().plan?.status)
+        assertEquals(listOf("reject p2"), network.planCalls)
+    }
+
     private fun session(key: String) = Session(userName = "Олена", tenantName = "Демо", timeZone = ZoneId.of("Europe/Kyiv"), key = key)
 
     private inner class Sessions : SessionRepository {
@@ -437,7 +624,39 @@ class DefaultAgentRepositoryTest {
 
         override suspend fun plan(id: String): ApiResult<AgentPlan> {
             planReads += id
+            plans[id]?.let { return ApiResult.Success(it) }
             return ApiResult.Success(AgentPlan(id, "proposed", 1, AgentCard(kind = AgentCard.KIND_PLAN, planId = id, title = "План")))
+        }
+
+        /** GET /agent/plans/{id} answers; the default — a proposed plan v1. */
+        val plans = mutableMapOf<String, AgentPlan>()
+
+        /** Plan calls as they came: `edit p1 1 v1 Select(…)`, `confirm p1 v1 [1, 2] <key>`, `reject p1`, `undo p1`. */
+        val planCalls = mutableListOf<String>()
+        val confirmKeys = mutableListOf<String>()
+
+        /** The next answers of the plan calls (a plan or a failure); without one an edit or confirm bumps the plan. */
+        val planAnswers = ArrayDeque<ApiResult<AgentPlan>>()
+
+        override suspend fun editPlanItem(planId: String, seq: Int, version: Long, edit: PlanEdit): ApiResult<AgentPlan> {
+            planCalls += "edit $planId $seq v$version $edit"
+            return planAnswers.removeFirstOrNull() ?: ApiResult.Success(AgentPlan(planId, "proposed", version + 1, AgentCard(kind = AgentCard.KIND_PLAN, planId = planId, version = version + 1)))
+        }
+
+        override suspend fun confirmPlan(planId: String, version: Long, itemSeqs: List<Int>?, idempotencyKey: String): ApiResult<AgentPlan> {
+            planCalls += "confirm $planId v$version $itemSeqs"
+            confirmKeys += idempotencyKey
+            return planAnswers.removeFirstOrNull() ?: ApiResult.Success(AgentPlan(planId, "executed", version, AgentCard(kind = AgentCard.KIND_PLAN, planId = planId, version = version, status = "executed", title = "Готово")))
+        }
+
+        override suspend fun rejectPlan(planId: String): ApiResult<AgentPlan> {
+            planCalls += "reject $planId"
+            return planAnswers.removeFirstOrNull() ?: ApiResult.Success(AgentPlan(planId, "rejected", 1, AgentCard(kind = AgentCard.KIND_PLAN, planId = planId, status = "rejected")))
+        }
+
+        override suspend fun undoPlan(planId: String): ApiResult<AgentPlan> {
+            planCalls += "undo $planId"
+            return planAnswers.removeFirstOrNull() ?: ApiResult.Success(AgentPlan("undo-$planId", "executed", 1, AgentCard(kind = AgentCard.KIND_PLAN, planId = "undo-$planId", origin = "undo")))
         }
     }
 

@@ -1,0 +1,213 @@
+{
+  "data": {
+    "id": "01a24f5b-7625-71fb-9657-246ce993a08e",
+    "status": "executed",
+    "version": 3,
+    "origin": "master_agent",
+    "turn_id": "01a24f5b-730d-77c6-ad46-a29a3ac9e39b",
+    "undoes_plan_id": null,
+    "reverted_by_plan_id": null,
+    "expires_at": "2026-12-07T07:30:24+00:00",
+    "executed_at": "2026-12-07T07:15:24+00:00",
+    "card": {
+      "card_schema": 1,
+      "kind": "plan",
+      "plan_id": "01a24f5b-7625-71fb-9657-246ce993a08e",
+      "version": 3,
+      "status": "executed",
+      "origin": "master_agent",
+      "expires_at": "2026-12-07T09:30:24+02:00",
+      "title": "Вт, 8 грудня: скасувати 3 записи й закрити день",
+      "notices": [],
+      "items": [
+        {
+          "seq": 1,
+          "group": "g1",
+          "type": "cancel_appointment",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "executed",
+          "blocks": [
+            {
+              "type": "header",
+              "text": "Скасувати запис",
+              "fallback_text": "Скасувати запис"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Ірина Д. · Педикюр із покриттям гель-лаком",
+                "вт, 8 грудня, 09:30–11:30"
+              ],
+              "fallback_text": "Ірина Д. · Педикюр із покриттям гель-лаком\nвт, 8 грудня, 09:30–11:30"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Клієнтці нічого не надсилається — повідомте її самі."
+              ],
+              "fallback_text": "Клієнтці нічого не надсилається — повідомте її самі."
+            }
+          ]
+        },
+        {
+          "seq": 2,
+          "group": "g2",
+          "type": "cancel_appointment",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "executed",
+          "blocks": [
+            {
+              "type": "header",
+              "text": "Скасувати запис",
+              "fallback_text": "Скасувати запис"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Наталія Д. · Манікюр із покриттям гель-лаком",
+                "вт, 8 грудня, 12:00–13:30"
+              ],
+              "fallback_text": "Наталія Д. · Манікюр із покриттям гель-лаком\nвт, 8 грудня, 12:00–13:30"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Клієнтці нічого не надсилається — повідомте її самі."
+              ],
+              "fallback_text": "Клієнтці нічого не надсилається — повідомте її самі."
+            }
+          ]
+        },
+        {
+          "seq": 3,
+          "group": "g3",
+          "type": "cancel_appointment",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "executed",
+          "blocks": [
+            {
+              "type": "header",
+              "text": "Скасувати запис",
+              "fallback_text": "Скасувати запис"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Олена Д. · Манікюр гігієнічний",
+                "вт, 8 грудня, 17:00–18:00"
+              ],
+              "fallback_text": "Олена Д. · Манікюр гігієнічний\nвт, 8 грудня, 17:00–18:00"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Клієнтці нічого не надсилається — повідомте її самі."
+              ],
+              "fallback_text": "Клієнтці нічого не надсилається — повідомте її самі."
+            }
+          ]
+        },
+        {
+          "seq": 4,
+          "group": "g4",
+          "type": "set_day_off",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "executed",
+          "blocks": [
+            {
+              "type": "diff_row",
+              "label": "Вт, 8 грудня",
+              "before": "09:00–18:00",
+              "after": "вихідний",
+              "fallback_text": "Вт, 8 грудня: 09:00–18:00 → вихідний"
+            },
+            {
+              "type": "toggle",
+              "key": "enabled",
+              "label": "Змінити цей день",
+              "value": true,
+              "fallback_text": "Змінити цей день: так"
+            }
+          ]
+        },
+        {
+          "seq": 5,
+          "group": "g5",
+          "type": "send_broadcast",
+          "status": "ok",
+          "enabled": true,
+          "exec_status": "executed",
+          "blocks": [
+            {
+              "type": "header",
+              "text": "Повідомлення клієнткам",
+              "fallback_text": "Повідомлення клієнткам"
+            },
+            {
+              "type": "text_editable",
+              "key": "text",
+              "label": "Текст повідомлення",
+              "value": "Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Вибачте, будь ласка. Оберіть, будь ласка, інший час: {посилання}",
+              "sms_key": "sms_text",
+              "sms_value": "{ім'я}, я захворіла: запис {дата} о {час} скасовано, вибачте. Інший час: {посилання}",
+              "fallback_text": "Добрий день, {ім'я}! На жаль, я захворіла і мушу скасувати ваш запис на {дата} о {час}. Вибачте, будь ласка. Оберіть, будь ласка, інший час: {посилання}"
+            },
+            {
+              "type": "lines",
+              "lines": [
+                "Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."
+              ],
+              "fallback_text": "Каналів ще немає: надішліть самі зі свого телефона — кнопки біля кожної клієнтки."
+            },
+            {
+              "type": "contact_action",
+              "key": "recipient",
+              "client_id": "01a24f58-1afb-79a5-9ca6-c78b47ae642b",
+              "label": "Ірина 09:30",
+              "phone": "+380670000002",
+              "text": "Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Вибачте, будь ласка. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link",
+              "sms_body": "Ірина, я захворіла: запис вт, 8 грудня о 09:30 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link",
+              "actions": [
+                "call",
+                "sms",
+                "share",
+                "copy"
+              ],
+              "fallback_text": "Ірина 09:30: Добрий день, Ірина! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 09:30. Вибачте, будь ласка. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"
+            },
+            {
+              "type": "contact_action",
+              "key": "recipient",
+              "client_id": "01a24f58-1b3d-76e9-aea8-fe89d5a287fe",
+              "label": "Наталія 12:00",
+              "phone": "+380670000003",
+              "text": "Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Вибачте, будь ласка. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link",
+              "sms_body": "Наталія, я захворіла: запис вт, 8 грудня о 12:00 скасовано, вибачте. Інший час: https://example.ua/demo/book?src=link",
+              "actions": [
+                "call",
+                "sms",
+                "share",
+                "copy"
+              ],
+              "fallback_text": "Наталія 12:00: Добрий день, Наталія! На жаль, я захворіла і мушу скасувати ваш запис на вт, 8 грудня о 12:00. Вибачте, будь ласка. Оберіть, будь ласка, інший час: https://example.ua/demo/book?src=link"
+            }
+          ]
+        }
+      ],
+      "actions": {
+        "confirm_enabled": false,
+        "confirm_label": "Скасувати записи й закрити день",
+        "reject_label": "Відхилити"
+      },
+      "result": {
+        "executed": 5,
+        "failed": 0,
+        "skipped": 0
+      }
+    }
+  }
+}

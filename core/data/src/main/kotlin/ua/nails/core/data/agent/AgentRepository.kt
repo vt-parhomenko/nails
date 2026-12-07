@@ -7,6 +7,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeParseException
+import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
@@ -15,8 +16,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -31,6 +35,7 @@ import ua.nails.core.data.refresh.RefreshScope
 import ua.nails.core.datastore.AgentConversationStore
 import ua.nails.core.datastore.StoredAgentConversation
 import ua.nails.core.datastore.StoredAgentExchange
+import ua.nails.core.model.AgentCard
 import ua.nails.core.model.AgentCommand
 import ua.nails.core.model.AgentContext
 import ua.nails.core.model.AgentEvent
@@ -40,11 +45,17 @@ import ua.nails.core.model.AgentTurn
 import ua.nails.core.model.AgentTurnError
 import ua.nails.core.model.AgentTurnStatus
 import ua.nails.core.model.NewAgentTurn
+import ua.nails.core.model.PlanEdit
 import ua.nails.core.model.RecordedAudio
 import ua.nails.core.model.Uuid7
 import ua.nails.core.network.AgentNetworkDataSource
 import ua.nails.core.network.ApiError
 import ua.nails.core.network.ApiResult
+import ua.nails.core.network.ProblemCode
+import ua.nails.core.network.agentPlan
+import ua.nails.core.network.agentPlanCard
+import ua.nails.core.network.problem
+import ua.nails.core.network.problemCode
 
 /** Where a command is on its way to the server. */
 sealed interface AgentUpload {
@@ -80,6 +91,10 @@ data class AgentExchange(
     val progress: String? = null,
     /** The turn's plan with its latest card (`turn.plan`, GET /agent/plans/{id}, `plan.updated`, `plan.executed`). */
     val plan: AgentPlan? = null,
+    /** What the master is doing with [plan] right now (one thing at a time); null — nothing. */
+    val planAction: PlanAction? = null,
+    /** Why the last action on [plan] did not go through; null — it did, or nothing was tried. */
+    val planProblem: PlanProblem? = null,
 ) {
     /** The server took it and is still working on it. */
     val isRunning: Boolean get() = upload == AgentUpload.Accepted && turn?.status?.isActive != false
@@ -93,6 +108,45 @@ data class AgentExchange(
 data class AgentConversation(val exchanges: List<AgentExchange> = emptyList()) {
     val last: AgentExchange? get() = exchanges.lastOrNull()
 }
+
+/** What the master does with a plan card (plan 1.6.3, architecture 8.15). */
+enum class PlanAction {
+    /** A choice, a switch, a text, a client off the list: PATCH …/items/{seq}. */
+    Edit,
+    Confirm,
+    Reject,
+
+    /** «Відмінити» / «Відкотити»: POST …/undo. */
+    Undo,
+}
+
+/** Why an action on a plan did not go through. Nothing changed in the schedule in any of these cases. */
+sealed interface PlanProblem {
+    /**
+     * 409 `plan_stale`: the plan changed since its card was shown (another device, the time was just taken by a client,
+     * the plan closed). The fresh card is shown in place of the old one — check it and confirm again. [detail] — the
+     * server's words for the master.
+     */
+    data class Changed(val detail: String?) : PlanProblem
+
+    /** 409 `plan_expired`: the 15 minutes to confirm are over; the command has to be given again. */
+    data object Expired : PlanProblem
+
+    /** 422: the server did not take it — an item still needs a choice, a text is too long; [message] says what. */
+    data class Refused(val message: String?) : PlanProblem
+
+    /**
+     * 409 `undo_conflict`: nothing was put back — not the last plan, more than 24 hours, changed since ([detail]);
+     * [card] — the undo plan with an explanation for every item, if the server made one.
+     */
+    data class UndoRefused(val detail: String?, val card: AgentCard?) : PlanProblem
+
+    /** No connection, a server error: [action] did not reach the server or its answer was lost. */
+    data class Failed(val action: PlanAction, val error: ApiError) : PlanProblem
+}
+
+/** A plan confirmed on this device a moment ago: the snackbar «Відмінити» (architecture 8.5.6) offers to put it back. */
+data class PlanExecution(val clientTurnId: String, val planId: String, val title: String?)
 
 /**
  * The master's commands to the assistant (architecture 8.5.1, 10.5; plans 1.6.1, 1.6.2). Lives as long as the process,
@@ -110,6 +164,9 @@ data class AgentConversation(val exchanges: List<AgentExchange> = emptyList()) {
  * - The commands of the last [RESTORE_WINDOW] are kept on the device ([AgentConversationStore]): when Android closed the
  *   app in the background, the conversation comes back and its turns are read again.
  * - A new sign-in starts an empty conversation; recordings of the previous one are deleted.
+ * - A plan's card is changed, confirmed, rejected and put back here too (plan 1.6.3): one action at a time per plan
+ *   ([AgentExchange.planAction]), the answer replaces the card, a refusal is [AgentExchange.planProblem]. Nothing in
+ *   the schedule changes before «Підтвердити».
  */
 interface AgentRepository {
     val conversation: StateFlow<AgentConversation>
@@ -125,6 +182,33 @@ interface AgentRepository {
 
     /** Forgets the commands of this conversation (their recordings too). */
     fun clear()
+
+    /** Plans this device has just confirmed and executed (plan 1.6.3): the snackbar «Відмінити» for 10 s. */
+    val executions: Flow<PlanExecution>
+
+    /**
+     * One change of an item of the command's open plan (a choice, another time, a switch, a text, a client off the
+     * list): PATCH with the version of the card the master sees. The answer is the next card; a plan changed meanwhile
+     * comes back with its fresh card and [PlanProblem.Changed].
+     */
+    fun editPlan(clientTurnId: String, seq: Int, edit: PlanEdit)
+
+    /**
+     * «Підтвердити» the command's open plan: its version and its switched-on items, a new `Idempotency-Key` (the same
+     * one for the [UPLOAD_RETRIES] retries after a broken connection — the server never runs a plan twice). Executed —
+     * the card of the result and an [executions] item; changed since the card was shown — nothing done, the fresh card
+     * with [PlanProblem.Changed] to be confirmed again.
+     */
+    fun confirmPlan(clientTurnId: String)
+
+    /** «Відхилити»: nothing changes, the plan becomes `rejected`. */
+    fun rejectPlan(clientTurnId: String)
+
+    /**
+     * «Відмінити» (snackbar) or «Відкотити» (the card) of the command's executed plan: the server puts back at once
+     * what it did, or refuses with [PlanProblem.UndoRefused] and changes nothing.
+     */
+    fun undoPlan(clientTurnId: String)
 
     companion object {
         const val UPLOAD_RETRIES = 3
@@ -163,6 +247,9 @@ internal class DefaultAgentRepository @Inject constructor(
     private val early = ArrayDeque<Pair<Long, AgentEvent.OfTurn>>()
 
     private val saving = Mutex()
+
+    private val _executions = MutableSharedFlow<PlanExecution>(extraBufferCapacity = EXECUTIONS_BUFFER)
+    override val executions: Flow<PlanExecution> = _executions.asSharedFlow()
 
     @Volatile
     private var owner: String? = null
@@ -222,6 +309,127 @@ internal class DefaultAgentRepository @Inject constructor(
         _conversation.value = AgentConversation()
         recordings.clear()
         persist()
+    }
+
+    override fun editPlan(clientTurnId: String, seq: Int, edit: PlanEdit) {
+        val plan = startPlanAction(clientTurnId, PlanAction.Edit) { it.isOpen } ?: return
+        scope.launch {
+            when (val result = network.editPlanItem(plan.id, seq, plan.version, edit)) {
+                is ApiResult.Success -> change(clientTurnId) { it.withPlan(result.value).copy(planAction = null, planProblem = null) }
+                is ApiResult.Failure -> onPlanFailure(clientTurnId, plan, PlanAction.Edit, result.error)
+            }
+        }
+    }
+
+    override fun confirmPlan(clientTurnId: String) {
+        val plan = startPlanAction(clientTurnId, PlanAction.Confirm) { it.isOpen } ?: return
+        // Exactly what the card shows switched on; the server checks it against the version.
+        val seqs = plan.card.items.filter { it.enabled }.map { it.seq }.takeIf { it.isNotEmpty() }
+        val key = UUID.randomUUID().toString()
+        scope.launch {
+            var attempt = 1
+            while (true) {
+                when (val result = network.confirmPlan(plan.id, plan.version, seqs, key)) {
+                    is ApiResult.Success -> {
+                        val done = result.value
+                        change(clientTurnId) { it.withPlan(done).copy(planAction = null, planProblem = null) }
+                        if (done.isExecuted) _executions.tryEmit(PlanExecution(clientTurnId, done.id, done.card.title))
+                        break
+                    }
+                    is ApiResult.Failure -> {
+                        if (result.error.isTransient() && attempt <= AgentRepository.UPLOAD_RETRIES) {
+                            delay(RETRY_PAUSE_MS shl (attempt - 1))
+                            attempt++
+                            continue
+                        }
+                        onPlanFailure(clientTurnId, plan, PlanAction.Confirm, result.error)
+                        break
+                    }
+                }
+            }
+        }
+    }
+
+    override fun rejectPlan(clientTurnId: String) {
+        val plan = startPlanAction(clientTurnId, PlanAction.Reject) { it.isOpen } ?: return
+        scope.launch {
+            when (val result = network.rejectPlan(plan.id)) {
+                is ApiResult.Success -> change(clientTurnId) { it.withPlan(result.value).copy(planAction = null, planProblem = null) }
+                is ApiResult.Failure -> onPlanFailure(clientTurnId, plan, PlanAction.Reject, result.error)
+            }
+        }
+    }
+
+    override fun undoPlan(clientTurnId: String) {
+        val plan = startPlanAction(clientTurnId, PlanAction.Undo) { it.isExecuted && it.card.origin != AgentCard.ORIGIN_UNDO } ?: return
+        scope.launch {
+            when (val result = network.undoPlan(plan.id)) {
+                is ApiResult.Success -> {
+                    // The answer is the undo plan; the plan put back is `reverted` now, and no event says so.
+                    val reverted = (network.plan(plan.id) as? ApiResult.Success)?.value
+                        ?: plan.copy(status = AgentPlan.REVERTED, card = plan.card.copy(status = AgentPlan.REVERTED))
+                    change(clientTurnId) { it.withPlan(reverted).copy(planAction = null, planProblem = null) }
+                }
+                is ApiResult.Failure -> onPlanFailure(clientTurnId, plan, PlanAction.Undo, result.error)
+            }
+        }
+    }
+
+    /**
+     * Marks [action] as running on the exchange's plan if nothing else runs there and [allowed] holds; returns the
+     * plan as the master saw it.
+     */
+    private fun startPlanAction(clientTurnId: String, action: PlanAction, allowed: (AgentPlan) -> Boolean): AgentPlan? {
+        var started: AgentPlan? = null
+        _conversation.update { conversation ->
+            conversation.copy(
+                exchanges = conversation.exchanges.map { exchange ->
+                    val plan = exchange.plan
+                    if (exchange.clientTurnId == clientTurnId && plan != null && exchange.planAction == null && allowed(plan)) {
+                        started = plan
+                        exchange.copy(planAction = action, planProblem = null)
+                    } else {
+                        exchange
+                    }
+                },
+            )
+        }
+        return started
+    }
+
+    private suspend fun onPlanFailure(clientTurnId: String, plan: AgentPlan, action: PlanAction, error: ApiError) {
+        val problem = error.problem
+        // The card of 409 is this plan's fresh state — except for undo, where it is the undo plan that explains.
+        val fresh = error.agentPlan?.takeIf { it.id == plan.id }
+        val outcome: PlanProblem = when {
+            error.problemCode == ProblemCode.PLAN_STALE -> PlanProblem.Changed(problem?.detail)
+            error.problemCode == ProblemCode.PLAN_EXPIRED -> PlanProblem.Expired
+            error.problemCode == ProblemCode.UNDO_CONFLICT -> PlanProblem.UndoRefused(problem?.detail, error.agentPlanCard?.takeIf { it.planId != plan.id })
+            error is ApiError.Http && error.status == HTTP_UNPROCESSABLE ->
+                PlanProblem.Refused(problem?.fieldErrors?.values?.flatten()?.firstOrNull() ?: problem?.detail)
+            else -> PlanProblem.Failed(action, error)
+        }
+        change(clientTurnId) { exchange ->
+            val withCard = if (fresh != null) exchange.withPlan(fresh) else exchange
+            withCard.copy(planAction = null, planProblem = outcome)
+        }
+        // Without a fresh card in the answer the card on screen may be old: read it again.
+        if (fresh == null && outcome !is PlanProblem.Failed) refreshPlan(clientTurnId, plan.id)
+    }
+
+    /** GET /agent/plans/{id}: the plan as it is on the server now. */
+    private suspend fun refreshPlan(clientTurnId: String, planId: String) {
+        (network.plan(planId) as? ApiResult.Success)?.let { result -> change(clientTurnId) { it.withPlan(result.value) } }
+    }
+
+    /**
+     * A new plan closes the open plans of the same assistant session on the server (`superseded`, no event): the
+     * other open cards of the conversation are read again, so they do not offer a confirmation that cannot work.
+     */
+    private fun refreshOtherOpenPlans(clientTurnId: String) {
+        _conversation.value.exchanges
+            .filter { it.clientTurnId != clientTurnId && it.plan?.isOpen == true && it.planAction == null }
+            .forEach { exchange -> scope.launch { exchange.plan?.id?.let { refreshPlan(exchange.clientTurnId, it) } } }
     }
 
     private fun stopAll() {
@@ -287,6 +495,7 @@ internal class DefaultAgentRepository @Inject constructor(
                 }
                 news.getOrPut(event.turnId) { AtomicLong() }.incrementAndGet()
                 change(exchange.clientTurnId) { it.with(event) }
+                if (event is AgentEvent.Plan) refreshOtherOpenPlans(exchange.clientTurnId)
             }
             is AgentEvent.PlanChanged -> _conversation.update { conversation ->
                 conversation.copy(
@@ -350,7 +559,8 @@ internal class DefaultAgentRepository @Inject constructor(
         val planId = find(clientTurnId)?.turn?.planId ?: return
         if (find(clientTurnId)?.plan?.id == planId) return
         (network.plan(planId) as? ApiResult.Success)?.let { result ->
-            change(clientTurnId) { if (it.turn?.planId == planId) it.copy(plan = result.value) else it }
+            change(clientTurnId) { if (it.turn?.planId == planId) it.withPlan(result.value) else it }
+            refreshOtherOpenPlans(clientTurnId)
         }
     }
 
@@ -462,7 +672,9 @@ internal class DefaultAgentRepository @Inject constructor(
         const val EARLY_MAX = 64
         const val MAX_EXCHANGES = 20
         const val HTTP_NOT_FOUND = 404
+        const val HTTP_UNPROCESSABLE = 422
         const val NOT_FOUND = "not_found"
+        const val EXECUTIONS_BUFFER = 4
     }
 }
 
@@ -497,8 +709,18 @@ internal fun AgentExchange.with(event: AgentEvent.OfTurn): AgentExchange {
 internal fun AgentExchange.withPlanCard(event: AgentEvent.PlanChanged): AgentExchange {
     val known = plan
     val version = event.card.version ?: known?.version ?: 1
-    if (known != null && known.version > version) return this
-    return copy(plan = AgentPlan(event.planId, event.card.status ?: known?.status.orEmpty(), version, event.card))
+    return withPlan(AgentPlan(event.planId, event.card.status ?: known?.status.orEmpty(), version, event.card))
+}
+
+/**
+ * The plan as an answer or an event described it — unless what is known is newer (answers and events cross: a late
+ * `plan.updated` never takes a confirmed plan back to «waits for confirmation»). Another plan's card is ignored.
+ */
+internal fun AgentExchange.withPlan(next: AgentPlan): AgentExchange {
+    val known = plan
+    if (known != null && known.id != next.id) return this
+    if (known == null && turn?.planId != null && turn.planId != next.id) return this
+    return if (next.isNotOlderThan(known)) copy(plan = next) else this
 }
 
 /** A broken connection or a server error: the same command may get through a moment later. */

@@ -36,6 +36,7 @@ import ua.nails.core.ui.network.LocalNetworkStatus
 import ua.nails.feature.agent.AgentLayer
 import ua.nails.feature.agent.AgentMicButton
 import ua.nails.feature.agent.AgentRecordingOverlay
+import ua.nails.feature.agent.AgentUndoOverlay
 import ua.nails.feature.agent.AgentViewModel
 import ua.nails.feature.clients.ClientsKey
 import ua.nails.core.ui.navigation.appSceneStrategies
@@ -54,7 +55,7 @@ import ua.nails.feature.stats.statsEntries
 /**
  * Signed-in part of the app: bottom bar and the screens of the current tab (architecture 10.3), and the assistant over
  * them (plan 1.6.1): the microphone at the right end of the bottom bar, the recording panel above the bar, the assistant
- * sheet. The microphone sits in the bar, not over the screen, so it never covers the tiles of the day grid, the
+ * sheet, the snackbar «Відмінити» after a plan was executed (plan 1.6.3). The microphone sits in the bar, not over the screen, so it never covers the tiles of the day grid, the
  * screens' own buttons («Новий запис», «Новий клієнт») or their snackbars; it is hidden on forms and offline (the
  * assistant works only online).
  */
@@ -104,9 +105,15 @@ internal fun MainScaffold(pendingLink: AppLink? = null, onLinkOpened: () -> Unit
                         .align(Alignment.BottomCenter)
                         .padding(NailsTheme.spacing.small),
                 )
+                AgentUndoOverlay(
+                    viewModel = agent,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(NailsTheme.spacing.small),
+                )
             }
         }
-        AgentLayer(agent)
+        AgentLayer(agent, onBook = navigation::navigate)
     }
 }
 

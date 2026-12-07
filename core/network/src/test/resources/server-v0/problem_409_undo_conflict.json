@@ -1,0 +1,8 @@
+{
+  "type": "about:blank",
+  "title": "Відкотити не вдалося.",
+  "status": 409,
+  "code": "undo_conflict",
+  "detail": "Цю дію вже відкочено.",
+  "undo_reason": "already_reverted"
+}

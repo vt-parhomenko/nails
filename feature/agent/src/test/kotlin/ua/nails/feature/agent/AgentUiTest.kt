@@ -40,6 +40,7 @@ import ua.nails.core.model.AgentCommand
 import ua.nails.core.model.AgentPlan
 import ua.nails.core.model.AgentTurnError
 import ua.nails.core.model.AgentTurnStatus
+import ua.nails.core.model.CardActions
 import ua.nails.core.model.CardBlock
 import ua.nails.core.model.CardItem
 import ua.nails.core.model.AgentContext
@@ -326,7 +327,7 @@ class AgentUiTest {
                     blocks = listOf(
                         CardBlock.Header("Скасувати запис", "Скасувати запис"),
                         CardBlock.Lines(listOf("Ірина С. · Манікюр"), "Ірина С. · Манікюр"),
-                        CardBlock.Other("contact_action", "Ірина 12:00: Добрий день, Ірино!"),
+                        CardBlock.Other("future_block", "Ірина 12:00: Добрий день, Ірино!"),
                     ),
                 ),
             ),
@@ -340,14 +341,14 @@ class AgentUiTest {
         compose.onNodeWithText("Перевірте картку.").assertExists()
         compose.onNodeWithText("Пн, 7 грудня: скасувати 2 записи й закрити день").assertExists()
         compose.onNodeWithText("Ірина 12:00: Добрий день, Ірино!").assertExists()
-        compose.onNodeWithTag(TAG_PLAN_STATUS).assertTextEquals(
-            "Поки нічого не змінено: план чекає підтвердження. Кнопки підтвердження з’являться в наступній версії застосунку.",
-        )
+        compose.onNodeWithTag(TAG_PLAN_STATUS).assertTextEquals("Поки нічого не змінено: план чекає підтвердження.")
 
         // The plan confirmed on another device: its card says so.
         repository.update(repository.lastId) { it.copy(plan = AgentPlan("p1", "executed", 2, card.copy(status = "executed"))) }
         compose.waitForIdle()
-        compose.onNodeWithTag(TAG_PLAN_STATUS).assertTextEquals("Виконано")
+        compose.onNodeWithTag(TAG_PLAN_STATUS, useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Виконано").assertExists()
+        micState("Виконано")
 
         // A question: its options are ready commands.
         vm.onDraftChange("запиши Надю на завтра")
@@ -397,5 +398,71 @@ class AgentUiTest {
         compose.waitForIdle()
         compose.onNodeWithText("Завтра три записи.").assertExists()
         compose.onNodeWithTag(TAG_MIC_BADGE, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    /**
+     * Plan 1.6.3 on the real sheet: «Підтвердити» goes to the repository, the executed plan shows «Виконано» and the
+     * snackbar «Відмінити» — in the sheet, and over the screens when the sheet is closed — for 10 s.
+     */
+    @Test
+    fun aConfirmedPlanOffersUndoInTheSheetAndOverTheScreens() {
+        val vm = AgentViewModel(
+            repository = repository,
+            recorder = recorder,
+            permission = permission,
+            clock = { SystemClock.uptimeMillis() },
+            voicePreferences = FakeVoicePreferencesRepository(VoicePreferences()),
+            savedState = SavedStateHandle(),
+        )
+        val holder = AgentContextHolder()
+        compose.setContent {
+            NailsTheme {
+                CompositionLocalProvider(LocalAgentContext provides holder, LocalNetworkStatus provides NetworkStatus(true)) {
+                    Box(Modifier.fillMaxSize()) { AgentUndoOverlay(vm, Modifier.align(Alignment.BottomCenter)) }
+                    AgentLayer(vm)
+                }
+            }
+        }
+        vm.openSheet()
+        vm.onDraftChange("запиши Лену на пятнадцяту годину нігті")
+        vm.sendDraft(AgentContext.None)
+        val card = AgentCard(
+            kind = AgentCard.KIND_PLAN,
+            planId = "p1",
+            title = "Новий запис: пн, 7 грудня, 15:00",
+            items = listOf(CardItem(1, "create_appointment", "ok", true, listOf(CardBlock.Header("Новий запис: Олена Демо (***01)", "")))),
+            actions = CardActions(confirmEnabled = true, confirmLabel = "Записати", rejectLabel = "Відхилити"),
+        )
+        repository.accept(repository.lastId, AgentTurnStatus.Completed) { it.copy(planId = "p1", message = "Перевірте картку.") }
+        repository.update(repository.lastId) { it.copy(plan = AgentPlan("p1", AgentPlan.PROPOSED, 1, card)) }
+        compose.waitForIdle()
+        assertEquals(AgentPhase.AwaitingConfirmation, vm.state.value.phase)
+
+        compose.onNodeWithTag(TAG_PLAN_CONFIRM).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("confirm ${repository.lastId}"), repository.planCalls)
+        compose.onNodeWithTag(TAG_PLAN_CONFIRM).assertIsNotEnabled()
+
+        repository.execute(repository.lastId, AgentPlan("p1", AgentPlan.EXECUTED, 1, card.copy(status = AgentPlan.EXECUTED)))
+        compose.waitForIdle()
+        compose.onNodeWithTag(TAG_UNDO_SNACKBAR).assertExists()
+        compose.onNodeWithText("Виконано: Новий запис: пн, 7 грудня, 15:00").assertExists()
+        compose.onNodeWithTag(TAG_PLAN_UNDO).assertExists()
+
+        // The sheet closed within 10 s: the snackbar stays over the screens.
+        vm.closeSheet()
+        compose.waitForIdle()
+        compose.onNodeWithTag(TAG_SHEET).assertDoesNotExist()
+        compose.onNodeWithTag(TAG_UNDO_SNACKBAR_ACTION).performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("confirm ${repository.lastId}", "undo ${repository.lastId}"), repository.planCalls)
+        compose.onNodeWithTag(TAG_UNDO_SNACKBAR).assertDoesNotExist()
+
+        // Another plan executed, nobody taps: gone after 10 s.
+        repository.execute(repository.lastId, AgentPlan("p1", AgentPlan.EXECUTED, 1, card.copy(status = AgentPlan.EXECUTED)))
+        compose.waitForIdle()
+        compose.onNodeWithTag(TAG_UNDO_SNACKBAR).assertExists()
+        passMs(AgentViewModel.UNDO_WINDOW_MS + 200)
+        compose.onNodeWithTag(TAG_UNDO_SNACKBAR).assertDoesNotExist()
     }
 }
