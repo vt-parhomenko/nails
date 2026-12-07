@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
@@ -36,10 +37,13 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -93,6 +97,11 @@ data class SlotGridActions(
     val onOpenSchedule: () -> Unit = {},
     /** Another reference service for "open for clients"; null — each master's shortest online one. */
     val onSelectService: (String?) -> Unit = {},
+    /**
+     * Whether the grid runs on under the «Новий запис» button (true) or ends above it: the button folds to its icon
+     * so it hides less of the last row.
+     */
+    val onContentUnderButton: (Boolean) -> Unit = {},
 )
 
 /**
@@ -135,20 +144,26 @@ private fun GridContent(grid: DayGrid, zone: ZoneId, canEdit: Boolean, services:
     val spacing = NailsTheme.spacing
     val tenantUi = LocalTenantUi.current
     val fontScale = LocalDensity.current.fontScale
+    val listState = rememberLazyListState()
+    val onContentUnderButton by rememberUpdatedState(actions.onContentUnderButton)
+    // The bottom padding is exactly the button's place: when it is not all on screen, tiles are under the button.
+    LaunchedEffect(listState) { snapshotFlow { listState.canScrollForward }.collect { onContentUnderButton(it) } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = gridColumns(maxWidth - spacing.medium * 2, spacing.gridCellMinWidth * fontScale.coerceAtLeast(1f), spacing.gridGap)
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .testTag(TAG_GRID_LIST),
-            // The last rows stay reachable above the "Новий запис" button.
+            // The last rows stay reachable above the "Новий запис" button. Tight above the tiles: on a 360 × 640 phone
+            // the busy day's three rows end above the button (SlotGridFitTest).
             contentPadding = PaddingValues(
                 start = spacing.medium,
-                top = spacing.medium,
+                top = spacing.extraSmall,
                 end = spacing.medium,
-                bottom = spacing.medium + spacing.fabClearance,
+                bottom = spacing.fabClearance,
             ),
-            verticalArrangement = Arrangement.spacedBy(spacing.small),
+            verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
         ) {
             item(key = "summary") { GridSummary(grid, zone, tenantUi) }
             item(key = "states") { GridStates(grid, tenantUi, services, canEdit, actions.onSelectService) }
@@ -308,7 +323,7 @@ private fun TileContent(tile: GridTile, cells: Int, time: String, colors: TileCo
     val until = stringResource(R.string.grid_until, UkFormats.time(tile.end, zone))
     Column(
         verticalArrangement = Arrangement.spacedBy(spacing.extraSmall / 2),
-        modifier = Modifier.padding(horizontal = spacing.extraSmall * TILE_PADDING_STEPS, vertical = spacing.extraSmall),
+        modifier = Modifier.padding(horizontal = spacing.extraSmall * TILE_PADDING_STEPS, vertical = spacing.extraSmall / 2),
     ) {
         when (tile) {
             is GridTile.Seat -> {
@@ -418,7 +433,11 @@ private fun GridSummary(grid: DayGrid, zone: ZoneId, tenantUi: TenantUi) {
     OutlinedCard(modifier = Modifier
         .fillMaxWidth()
         .testTag(TAG_GRID_SUMMARY)) {
-        Column(Modifier.padding(spacing.medium), verticalArrangement = Arrangement.spacedBy(spacing.small)) {
+        // Compact: on a 360 × 640 phone a busy day's three rows of tiles must end above the «Новий запис» button.
+        Column(
+            Modifier.padding(horizontal = spacing.medium, vertical = spacing.small),
+            verticalArrangement = Arrangement.spacedBy(spacing.extraSmall),
+        ) {
             Row(horizontalArrangement = Arrangement.spacedBy(spacing.small)) {
                 Stat(summary.appointments.toString(), stringResource(R.string.grid_summary_appointments), Modifier.weight(1f))
                 Stat(

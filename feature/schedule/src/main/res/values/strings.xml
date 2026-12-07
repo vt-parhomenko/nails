@@ -35,7 +35,8 @@
     <string name="day_view_list">Список</string>
     <string name="grid_summary_appointments">записів</string>
     <string name="grid_summary_free">вільно</string>
-    <string name="grid_summary_open">відкрито для клієнтів</string>
+    <!-- One line on a 360 dp phone; «для клієнтів» says the line under the summary («Відкриті для клієнтів — …»). -->
+    <string name="grid_summary_open">відкрито</string>
     <string name="grid_summary_none">—</string>
     <string name="grid_summary_nearest">Найближче вільне вікно: %1$s</string>
     <string name="grid_summary_nearest_master">Найближче вільне вікно: %1$s · %2$s</string>

@@ -38,6 +38,7 @@ import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.snapshotFlow
@@ -179,6 +180,8 @@ fun TodayScreen(
     val resources = LocalResources.current
     val canEdit = LocalNetworkStatus.current.canEdit
     val tenantUi = LocalTenantUi.current
+    // Pages whose grid runs on under the «Новий запис» button.
+    val gridUnderButton = remember { mutableStateMapOf<Int, Boolean>() }
 
     LaunchedEffect(pagerState, anchor) {
         snapshotFlow { pagerState.settledPage }.collect { onDayShown(anchor.dateOf(it)) }
@@ -237,14 +240,20 @@ fun TodayScreen(
         },
         floatingActionButton = {
             // Offline the app only reads (architecture 10.7): no booking button at all.
-            // With its words: the most frequent action of the app must not be a bare «+».
+            // With its words: the most frequent action of the app must not be a bare «+». Over tiles of the grid it
+            // folds to the «+» (its name on a long press and for TalkBack) and unfolds when the grid ends above it.
             if (canEdit) {
-                ExtendedFloatingActionButton(
-                    onClick = { actions.onNewAppointment(shownDate, null) },
-                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-                    text = { Text(stringResource(R.string.new_appointment)) },
-                    modifier = Modifier.testTag(TAG_NEW_APPOINTMENT),
-                )
+                val label = stringResource(R.string.new_appointment)
+                val expanded = state.dayView != DayView.Grid || gridUnderButton[pagerState.currentPage] != true
+                WithTooltip(label) {
+                    ExtendedFloatingActionButton(
+                        onClick = { actions.onNewAppointment(shownDate, null) },
+                        icon = { Icon(Icons.Filled.Add, contentDescription = if (expanded) null else label) },
+                        text = { Text(label) },
+                        expanded = expanded,
+                        modifier = Modifier.testTag(TAG_NEW_APPOINTMENT),
+                    )
+                }
             }
         },
         snackbarHost = { SnackbarHost(snackbars) },
@@ -290,6 +299,7 @@ fun TodayScreen(
                             onBook = { start, staffId -> actions.onBookSlot(date, start, staffId) },
                             onOpenSchedule = actions.onOpenSchedule,
                             onSelectService = onSelectSlotService,
+                            onContentUnderButton = { gridUnderButton[page] = it },
                         ),
                     )
                 } else {
@@ -318,7 +328,7 @@ private fun DayViewToggle(selected: DayView, onSelect: (DayView) -> Unit, onPrev
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NailsTheme.spacing.extraSmall, vertical = NailsTheme.spacing.extraSmall),
+            .padding(horizontal = NailsTheme.spacing.extraSmall),
     ) {
         IconButton(onClick = onPrevious, modifier = Modifier.testTag(TAG_PREVIOUS_DAY)) {
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.form_previous_day))
