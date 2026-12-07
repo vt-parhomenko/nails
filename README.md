@@ -510,7 +510,8 @@ docker run --rm "$CI_IMAGE" npm run typecheck
 docker run --rm "$CI_IMAGE" npm test
 docker run --rm "$CI_IMAGE" sh -c 'npm run build && npm run size -- --strict'
 
-# tests (PostgreSQL 19.0 і обидва Redis — deploy/compose.ci.yaml)
+# tests (PostgreSQL 19.0 на tmpfs і обидва Redis — deploy/compose.ci.yaml; часті контрольні точки тримають inode-и й WAL
+# tmpfs у межах, тож 8 процесів проходять і в Docker Desktop з VM 4 ГБ)
 docker compose -f deploy/compose.ci.yaml run --rm ci \
   sh -c 'php artisan migrate --force --database=pgsql_migrator && vendor/bin/pest --parallel --testsuite=Unit,Feature'
 docker compose -f deploy/compose.ci.yaml down -v

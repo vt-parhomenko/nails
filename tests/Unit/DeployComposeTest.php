@@ -41,6 +41,15 @@ it('starts PostgreSQL without logging bind parameter values', function (string $
         ->toContain('log_parameter_max_length_on_error=0');
 })->with(['compose.yaml', 'compose.dev.yaml', 'compose.ci.yaml']);
 
+it('checkpoints the ephemeral CI database often enough for pest --parallel on a small tmpfs', function () {
+    // TRUNCATE лишає старі файли таблиць до контрольної точки: без частих контрольних точок 8 процесів вичерпували inode-и
+    // tmpfs Docker Desktop (VM 4 ГБ) — сотні хибних «No space left on device» (приймання віхи 1.5).
+    expect(composeService('compose.ci.yaml', 'postgres'))
+        ->toContain('/var/lib/postgresql')
+        ->toContain('checkpoint_timeout=30s')
+        ->toContain('max_wal_size=64MB');
+});
+
 it('builds the frontend in the dev setup when a fresh clone has no Vite manifest', function () {
     // Без public/build/manifest.json сторінка /{slug}/book падає на @vite (resources/views/public/book.blade.php).
     $setup = composeService('compose.dev.yaml', 'setup');

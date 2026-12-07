@@ -284,6 +284,9 @@ services:
       NAILS_OPS_PASSWORD: nails_ops
     # Тестова БД ефемерна: швидкість важливіша за надійність запису. Журнал — без значень параметрів, як на сервері
     # (compose.yaml; перевіряє tests/Feature/InfrastructureTest.php).
+    # Часті контрольні точки: TRUNCATE кожного тесту лишає старі файли таблиць порожніми до наступної контрольної точки,
+    # і pest --parallel за хвилину без неї вичерпує inode-и tmpfs (Docker Desktop з VM 4 ГБ дає ~510 тис.) —
+    # «No space left on device» при зайнятих 30 % місця. Заодно WAL на tmpfs не росте до 1 ГБ.
     command:
       - postgres
       - -c
@@ -292,6 +295,12 @@ services:
       - synchronous_commit=off
       - -c
       - full_page_writes=off
+      - -c
+      - max_wal_size=64MB
+      - -c
+      - min_wal_size=32MB
+      - -c
+      - checkpoint_timeout=30s
       - -c
       - log_parameter_max_length=0
       - -c
