@@ -17,8 +17,9 @@ use Throwable;
 /**
  * cancel_appointment (propose_cancel, propose_bulk_cancel, арх. 8.5.3, 8.5.7 сценарії 4–5): та сама CancelAppointment,
  * що й POST /appointments/{id}/cancel, з версією, яку бачила картка: запис, змінений після показу (перенесли, уже
- * скасували), дає conflict changed — під час підтвердження це 409 plan_stale зі свіжою карткою. «Повідомити клієнтку»
- * лише зберігається в історії запису: повідомлення — з outbox етапу 2 (арх. 9.2).
+ * скасували), дає conflict changed — під час підтвердження це 409 plan_stale зі свіжою карткою. notify_client лише
+ * зберігається в історії запису: каналів на етапі 1 немає, тож картка не показує перемикача «Повідомити клієнтку», а каже
+ * повідомити самій (розсилка плану дає для цього ручні дії); перемикач повернеться з outbox (2.1, арх. 9.2).
  */
 final class CancelAppointmentHandler extends Handler
 {
@@ -80,7 +81,7 @@ final class CancelAppointmentHandler extends Handler
                 AgentText::shortName($name).' · '.self::text($p, 'services'),
                 self::date(self::text($p, 'date')).', '.self::text($p, 'start').'–'.self::text($p, 'end'),
             ]),
-            Blocks::toggle('notify_client', (string) __('agent.plan.notify'), $item->param('notify_client') === true),
+            Blocks::lines([(string) __('agent.plan.notify_manual')]),
             ...ItemCards::problem($item),
             ...ItemCards::warnings($item),
         ];

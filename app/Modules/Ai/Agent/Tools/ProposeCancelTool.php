@@ -11,7 +11,8 @@ use Illuminate\Database\Connection;
 
 /**
  * propose_cancel (арх. 8.5.3, 8.5.7 сценарій 4) → пункт cancel_appointment з версією запису на час пропозиції: «відміна»
- * без вказівки на майстра — скасувала клієнтка (client_cancelled). notify_client видно в картці перемикачем.
+ * без вказівки на майстра — скасувала клієнтка (client_cancelled). notify_client лише зберігається в історії запису: на етапі 1
+ * каналів немає, картка каже майстру повідомити самій.
  */
 final class ProposeCancelTool extends ProposalTool
 {

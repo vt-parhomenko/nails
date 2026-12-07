@@ -260,7 +260,9 @@ describe('the five phrases of the spec', function () {
         expect($card['title'])->toBe('Заміна запису: пн, 7 грудня, 12:00')
             ->and(cardItem($card, 1))->toMatchArray(['type' => 'cancel_appointment', 'status' => 'ok', 'group' => 'g1'])
             ->and(cardBlocks($card, 1, 'lines')[0]['lines'])->toBe(['Ірина С. · Манікюр з покриттям', 'пн, 7 грудня, 12:00–13:30'])
-            ->and(cardBlocks($card, 1, 'toggle')[0])->toMatchArray(['key' => 'notify_client', 'value' => false])
+            // Етап 1: каналів немає — не перемикач «Повідомити клієнтку», що нічого не надсилає, а «повідомте самі».
+            ->and(cardBlocks($card, 1, 'toggle'))->toBe([])
+            ->and(cardBlocks($card, 1, 'lines')[1]['lines'])->toBe(['Клієнтці нічого не надсилається — повідомте її самі.'])
             ->and(cardItem($card, 2))->toMatchArray(['type' => 'create_appointment', 'status' => 'needs_input', 'group' => 'g1'])
             ->and($choice['label'])->toBe('Хто саме «Надя»?')
             ->and(array_column($choice['options'], 'label'))->toBe(['Надія Коваль', 'Надія Шевчук'])

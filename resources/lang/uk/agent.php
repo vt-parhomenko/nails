@@ -144,7 +144,8 @@ return [
         'book_summary' => 'Новий запис: :name, :date, :start–:end, :services',
         'cancel_header' => 'Скасувати запис',
         'cancel_summary' => 'Скасувати запис: :name, :date, :start',
-        'notify' => 'Повідомити клієнтку',
+        // Етап 1: каналів ще немає — перемикача «Повідомити клієнтку» в картці немає, майстер повідомляє сама (2.1 поверне).
+        'notify_manual' => 'Клієнтці нічого не надсилається — повідомте її самі.',
         'reschedule_header' => 'Перенести запис: :name',
         'reschedule_summary' => 'Перенести запис: :name, :from → :to',
         'time' => 'Час',

@@ -19,7 +19,8 @@ use Throwable;
 /**
  * reschedule_appointment (propose_reschedule, арх. 8.5.3): та сама RescheduleAppointment (STAFF), що й
  * POST /appointments/{id}/reschedule — атомарно, UPDATE того самого рядка, з версією, яку бачила картка. Поза графіком —
- * warning (підтвердження картки — явна згода), зайнятий час — conflict з найближчими вільними вікнами.
+ * warning (підтвердження картки — явна згода), зайнятий час — conflict з найближчими вільними вікнами. Як і в
+ * скасуванні, на етапі 1 картка не має перемикача «Повідомити клієнтку» (каналів немає), а каже повідомити самій.
  */
 final class RescheduleAppointmentHandler extends Handler
 {
@@ -97,7 +98,7 @@ final class RescheduleAppointmentHandler extends Handler
                 self::date(self::text($p, 'date')).', '.self::text($p, 'start').'–'.self::text($p, 'end'),
             ),
             Blocks::lines([self::text($p, 'services')]),
-            Blocks::toggle('notify_client', (string) __('agent.plan.notify'), $item->param('notify_client') === true),
+            Blocks::lines([(string) __('agent.plan.notify_manual')]),
             ...ItemCards::problem($item, 'start'),
             ...ItemCards::warnings($item),
         ];
