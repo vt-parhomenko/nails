@@ -1,6 +1,8 @@
 <?php
 
 use App\Modules\Ai\Enums\OpenRouterKey;
+use App\Modules\Ai\Enums\VoiceInputStatus;
+use App\Modules\Ai\Enums\VoiceSttMode;
 use App\Modules\Billing\Enums\AiModelKind;
 use App\Modules\Billing\Enums\CostStatus;
 use App\Modules\Billing\Enums\LedgerEntryType;
@@ -404,4 +406,6 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [UsageKind::class, 'credit_ledger', 'credit_ledger_usage_kind_check'],
     [StaffNotificationType::class, 'staff_notifications', 'staff_notifications_type_check'],
     [OpenRouterKey::class, 'ai_key_usage_snapshots', 'ai_key_usage_snapshots_key_check'],
+    [VoiceSttMode::class, 'voice_inputs', 'voice_inputs_stt_mode_check'],
+    [VoiceInputStatus::class, 'voice_inputs', 'voice_inputs_status_check'],
 ]);

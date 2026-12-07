@@ -44,7 +44,7 @@ it('checks the tenant tables built by the migration macros', function () {
         'idempotency_keys', 'portfolio_items', 'rls_probe_comments', 'rls_probe_events', 'rls_probe_notes',
         'schedule_exception_intervals', 'schedule_exceptions', 'schedule_template_intervals', 'schedule_templates',
         'service_addons', 'service_aliases', 'service_combo_items', 'services', 'staff', 'staff_notifications', 'staff_services',
-        'tenant_landing', 'tenant_slug_history', 'tenants', 'usage_events',
+        'tenant_landing', 'tenant_slug_history', 'tenants', 'usage_events', 'voice_inputs',
     ]);
 });
 

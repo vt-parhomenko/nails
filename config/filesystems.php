@@ -65,6 +65,15 @@ return [
             'report' => false,
         ],
 
+        // Аудіо голосових команд (voice_inputs, арх. 8.3, 9.6; задача 1.5.3): лише приватна частина сховища (том media
+        // на сервері), назовні не віддається. Видаляє ai:prune-voice-audio після retention_until.
+        'voice' => [
+            'driver' => 'local',
+            'root' => storage_path('app/private/voice'),
+            'throw' => true,
+            'report' => false,
+        ],
+
         's3' => [
             'driver' => 's3',
             'key' => env('AWS_ACCESS_KEY_ID'),

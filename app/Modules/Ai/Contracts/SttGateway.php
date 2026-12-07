@@ -4,6 +4,7 @@ namespace App\Modules\Ai\Contracts;
 
 use App\Modules\Ai\Data\SttRequest;
 use App\Modules\Ai\Data\Transcript;
+use App\Modules\Ai\Exceptions\AiUnavailable;
 use App\Modules\Ai\Exceptions\SttFailed;
 use App\Modules\Billing\Exceptions\DailyAiLimitExceeded;
 use App\Modules\Billing\Exceptions\InsufficientCredits;
@@ -21,6 +22,7 @@ interface SttGateway
      * @throws DailyAiLimitExceeded
      * @throws UsageCostUnknown
      * @throws SttFailed жодна модель не дала тексту (turn.failed stt_failed, арх. 8.3)
+     * @throws AiUnavailable OpenRouter не налаштовано (немає ключа, заглушка поза local/testing)
      */
     public function transcribe(SttRequest $request): Transcript;
 }

@@ -3,6 +3,7 @@
 namespace App\Modules\Catalog\Contracts;
 
 use App\Modules\Catalog\Data\ServiceDetails;
+use App\Modules\Catalog\Data\ServiceSpokenNames;
 
 /**
  * Послуги поточного тенанта для інших модулів (арх. 3.2, правило 2). Викликається в транзакції тенанта.
@@ -86,4 +87,12 @@ interface ServiceDirectory
      * @return list<ServiceDetails>
      */
     public function mainServices(): array;
+
+    /**
+     * Активні послуги (усіх видів) з розмовними назвами й синонімами довідника, у порядку position, потім назви — для
+     * словника розпізнавання мовлення (арх. 8.3, задача 1.5.3).
+     *
+     * @return list<ServiceSpokenNames>
+     */
+    public function spokenNames(): array;
 }

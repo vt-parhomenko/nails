@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Ai\Http\Controllers\VocabularyController;
 use App\Modules\Billing\Http\Controllers\UsageController;
 use App\Modules\Booking\Http\Controllers\AppointmentActionController;
 use App\Modules\Booking\Http\Controllers\AppointmentController;
@@ -102,6 +103,8 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::get('tenant/share', [TenantController::class, 'share'])->name('tenant.share');
             // Кредити AI і SMS у відсотках (арх. 7.4, 8.9, задача 1.5.1).
             Route::get('usage', UsageController::class)->name('usage');
+            // Словник розпізнавання мовлення (задача 1.5.3, арх. 8.3): той самий, що keyterms моделей STT.
+            Route::get('agent/vocabulary', VocabularyController::class)->name('agent.vocabulary');
 
             // Лендінг і портфоліо (арх. 7.4, 11.7, задача 1.3.1).
             Route::get('tenant/landing', [LandingController::class, 'show'])->name('tenant.landing.show');

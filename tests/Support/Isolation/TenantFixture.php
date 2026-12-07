@@ -2,7 +2,12 @@
 
 namespace Tests\Support\Isolation;
 
+use App\Modules\Ai\Actions\RecordDeviceTranscript;
+use App\Modules\Ai\Actions\RecordVoiceTranscript;
 use App\Modules\Ai\Actions\StoreAiPayload;
+use App\Modules\Ai\Actions\StoreVoiceInput;
+use App\Modules\Ai\Data\NewVoiceInput;
+use App\Modules\Ai\Data\Transcript;
 use App\Modules\Billing\Actions\RecordUsage;
 use App\Modules\Billing\Actions\SetCreditAllowance;
 use App\Modules\Billing\Data\AllowanceSettings;
@@ -210,10 +215,11 @@ final readonly class TenantFixture
     /**
      * Облік витрат (1.5.1): ліміт (credit_allowances, credit_balances, grant у credit_ledger), факт LLM (usage_events,
      * usage у журналі, credit_daily_usage) і запис стрічки сповіщень власниці — тими самими Actions, що й у роботі;
-     * шлюз OpenRouter (1.5.2): ai_payloads цього факту й ai_settings.
+     * шлюз OpenRouter (1.5.2): ai_payloads цього факту й ai_settings; розпізнавання мовлення (1.5.3): voice_inputs.
      */
     private static function credits(string $tenant): void
     {
+        self::fakeVoiceDisk();
         app(TenantDb::class)->run($tenant, function (Connection $db) use ($tenant): void {
             $now = CarbonImmutable::now();
             app(SetCreditAllowance::class)->handle($db, $tenant, AllowanceSettings::defaults(), 'isolation', null, $now);
@@ -234,6 +240,15 @@ final readonly class TenantFixture
                 'tenant_id' => $tenant,
                 'model_overrides' => json_encode(['master_agent' => ['anthropic/claude-haiku-5.5', 'mistralai/mistral-large-4-0']]),
             ]);
+            // Розпізнавання мовлення (1.5.3): голосовий вхід з аудіо на диску voice і розпізнаним текстом та текст
+            // вбудованого розпізнавання Android.
+            $voice = app(StoreVoiceInput::class)->handle($db, new NewVoiceInput($tenant, (string) file_get_contents(dirname(__DIR__).'/Media/audio/tone-2500ms.m4a'), 'audio/mp4'), $now);
+            app(RecordVoiceTranscript::class)->handle($db, $voice->id, new Transcript(
+                text: 'Запиши Ірину на завтра', words: [['word' => 'Запиши', 'start' => 0.0, 'end' => 0.4, 'confidence' => 0.5]], language: 'uk',
+                model: 'elevenlabs/scribe-v2', generationId: 'gen-voice', fallbackUsed: false, costMicros: 150, audioSeconds: '2.500',
+                latencyMs: 900, usageEventId: $usage->usageEventId, failedAttempts: [],
+            ), $now);
+            app(RecordDeviceTranscript::class)->handle($db, $tenant, 'Що вільне на завтра?', null, $now);
             app(NotifyTenantOwners::class)->handle($db, $tenant, new StaffNotice(
                 StaffNotificationType::UsageReport,
                 'Кредити AI і SMS: залишилось 99%',
@@ -259,6 +274,14 @@ final readonly class TenantFixture
             'blocks' => [],
             'indexable' => false,
         ];
+    }
+
+    /** Аудіо голосових входів фікстур — на тимчасовому диску (Storage::fake), один раз на тест. */
+    private static function fakeVoiceDisk(): void
+    {
+        if (! str_contains(Storage::disk('voice')->path(''), 'framework/testing/disks')) {
+            Storage::fake('voice');
+        }
     }
 
     /**

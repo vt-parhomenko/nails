@@ -100,6 +100,7 @@ semantics», але `supported_parameters` їх розрізняє), Luna мож
 | Поведінка «немає ендпоінтів» | `dc exec app php artisan ai:smoke demo --role=master_agent --probe` (навмисно `temperature: 0` з `require_parameters`) | код і тіло помилки; чи пробує OpenRouter наступну модель `models[]` |
 | `max_tokens` ↔ `max_completion_tokens` | `ai:smoke demo --role=master_agent` з ланцюжком `[haiku, gpt-6-luna]` і першою моделлю Luna | чи пропускає Azure-ендпоінт Luna запит з `max_tokens` |
 | STT m4a → Scribe v2 і Nova-3: `language`, `keyterms`, `verbose_json`, `words`, `usage.cost`, `X-Generation-Id` | `ai:smoke demo --audio=/app/storage/app/sample.m4a --duration=<мс>`; Nova — з `ai.stt.models = [nova-3]` | текст, слова, вартість, id; ліміт keyterms Deepgram (100 → 1000?) |
+| Одиниця ціни MAI-Transcribe 2.5 у каталозі (`pricing.prompt` 0.1 — схоже на $/год, а не $/с; 1.5.3, арх. 19) і решта STT-кандидатів на фразах майстра | `ai:stt-bench --dry-run`, потім `ai:stt-bench` з ключем bench (`docs/stt-bench.md`) | `usage.cost` проти `usage.seconds` MAI у JSON-звіті; якщо $/год — виправити одиницю в `openrouter:sync-models` |
 | Налаштування акаунта «лише ZDR», Guardrail, вимкнене логування й Broadcast | вебінтерфейс OpenRouter (Z5) | знімок налаштувань у висновку |
 | `/generation` для оцінки без `usage.cost`, `/key`, Management API | `ai:reconcile-costs`, `openrouter:set-key-limits --dry-run`, потім без `--dry-run` (Management-ключ) | відповіді; ліміти в кабінеті OpenRouter |
 

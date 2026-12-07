@@ -184,6 +184,9 @@ it('keeps the credit ledger and the allowance history append-only and lets nails
 
     expect(sqlStateAsApp('delete from ai_settings'))->toBe('42501');
 
+    // Голосові входи (1.5.3): рядки живуть разом із ходами, аудіо видаляє ai:prune-voice-audio (оновленням рядка).
+    expect(sqlStateAsApp('delete from voice_inputs'))->toBe('42501');
+
     $privileges = Probe::migrator()->selectOne(<<<'SQL'
         select has_table_privilege('nails_app', 'ai_models', 'INSERT, UPDATE') as models,
                has_table_privilege('nails_app', 'fx_rates', 'INSERT, UPDATE') as rates,

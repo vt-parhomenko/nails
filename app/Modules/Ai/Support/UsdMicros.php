@@ -62,4 +62,10 @@ final class UsdMicros
     {
         return (float) bcdiv((string) $micros, '1000000', 6);
     }
+
+    /** Мікродолари → десятковий рядок доларів з 6 знаками («0.000367»), без float. */
+    public static function toDecimal(int $micros): string
+    {
+        return bcdiv((string) $micros, '1000000', 6);
+    }
 }

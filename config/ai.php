@@ -165,6 +165,49 @@ return [
         'model_keyterms' => ['deepgram/nova-3' => 100],
         // Кандидати бенчу (1.5.4): мають бути в каталозі й знімку, ai:check-model-params перевіряє і їх.
         'bench_models' => ['mistralai/voxtral-small-transcribe-3-0', 'microsoft/mai-transcribe-2.5'],
+        // Слова з упевненістю моделі нижче порогу — low_confidence_spans у voice_inputs (підсвітити в застосунку, 1.6) [П].
+        'low_confidence_threshold' => 0.6,
+    ],
+
+    /*
+     * Словник підказок STT (keyterms, арх. 8.3; задача 1.5.3): VocabularyBuilder на тенант і видимість учасника (власниця —
+     * усі клієнти, майстер студії — свої, арх. 5.6), кеш у redis-cache, скидання за ClientsChanged, ServicesChanged і
+     * AppointmentChanged. Порядок (перші 100 отримує Nova-3 і вбудоване розпізнавання Android): розмовні назви клієнтів,
+     * які майстер уже обирав → імена клієнтів за близькістю записів → послуги, їхні назви й синоніми довідника →
+     * доменний список → розмовні форми імен (name_variants) → решта слів імен (прізвища). Межі — ai.stt.max_keyterms і
+     * max_keyterm_length.
+     */
+    'vocabulary' => [
+        // Клієнти з записом за останні client_months місяців або в майбутньому (чи створені за цей час), до max_clients.
+        'client_months' => 12,
+        'max_clients' => 300,
+        'cache_ttl' => 21600,
+        // Статичний доменний список ≈ 60 термінів (послуги, розклад, суржикові форми).
+        'domain_terms' => resource_path('ai/stt-domain-terms.json'),
+    ],
+
+    /*
+     * Аудіо голосових команд (voice_inputs, арх. 8.3, 9.6): приватний диск voice, строк — ai_settings.audio_retention_days
+     * тенанта (типово audio_retention_days); з keep_for_dataset — доки згоду не відкликано. Формати — те, що пише застосунок
+     * (M4A, AAC у MPEG-4), і те, що приймає OpenRouter STT.
+     */
+    'voice' => [
+        'disk' => 'voice',
+        'audio_retention_days' => 30,
+        'mime_types' => ['audio/mp4', 'audio/m4a', 'audio/x-m4a', 'audio/aac', 'audio/mpeg', 'audio/ogg', 'audio/webm', 'audio/wav', 'audio/x-wav', 'audio/flac'],
+    ],
+
+    /*
+     * Бенч STT (ai:stt-bench, арх. 8.10; інструмент — задача 1.5.3, прогін і вибір моделі — 1.5.4): ключ bench
+     * (OPENROUTER_BENCH_API_KEY, провайдер openrouter-bench), набір фраз замовника — у приватному сховищі, не в git
+     * (docs/stt-bench.md). Витрати ключа bench щодня переносить у system_costs openrouter:sync-key-usage; max_usd —
+     * жорстка стеля одного прогону поверх ліміту ключа [П].
+     */
+    'bench' => [
+        'dataset' => storage_path('app/private/stt-bench'),
+        'max_usd' => (string) env('AI_STT_BENCH_MAX_USD', '2'),
+        'keyterms' => [0, 100, 500],
+        'languages' => ['uk', 'auto'],
     ],
 
     /*
@@ -196,7 +239,8 @@ return [
     // Заглушка (AI_DRIVER=stub): сценарії відповідей і стенограм для dev без ключа.
     'stub' => [
         'scenarios' => resource_path('ai/stub-scenarios.json'),
-        // Стенограма будь-якого аудіо замість сценарію (перевірити в dev іншу фразу без перезбирання).
+        // Стенограма будь-якого аудіо замість сценарію (перевірити в dev іншу фразу без перезбирання). Ще гнучкіше —
+        // ai:stub-transcript (стенограма в кеші, перекриває і цю змінну, і сценарій).
         'transcript' => env('AI_STUB_TRANSCRIPT'),
     ],
 

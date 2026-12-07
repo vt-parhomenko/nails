@@ -24,6 +24,8 @@ Schedule::command('ai:check-model-params --alert')->dailyAt('04:10')->timezone('
 Schedule::command('openrouter:set-key-limits')->dailyAt('00:15')->timezone('Europe/Kyiv')->onOneServer()->withoutOverlapping();
 // Прострочені сирі запити й відповіді LLM (ai_payloads, 30 днів).
 Schedule::command('ai:prune-payloads')->dailyAt('00:20')->timezone('Europe/Kyiv')->onOneServer()->withoutOverlapping();
+// Аудіо голосових команд зі строком, що минув (voice_inputs.retention_until, 30 днів; задача 1.5.3, арх. 9.6).
+Schedule::command('ai:prune-voice-audio')->dailyAt('00:25')->timezone('Europe/Kyiv')->onOneServer()->withoutOverlapping();
 // Оцінки без usage.cost → факт з /generation; витрата ключа prod проти usage_events.
 Schedule::command('ai:reconcile-costs')->dailyAt('03:00')->timezone('Europe/Kyiv')->onOneServer()->withoutOverlapping();
 // Витрати ключів nonprod і bench за добу → system_costs (до щоденного звіту власнику, 1.7.3).

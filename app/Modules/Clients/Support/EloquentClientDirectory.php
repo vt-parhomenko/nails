@@ -6,10 +6,14 @@ use App\Modules\Clients\Contracts\ClientDirectory;
 use App\Modules\Clients\Data\ClientSummary;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Identity\Data\Member;
+use Carbon\CarbonImmutable;
 
 final readonly class EloquentClientDirectory implements ClientDirectory
 {
-    public function __construct(private ClientViews $views) {}
+    public function __construct(
+        private ClientViews $views,
+        private ClientSpokenNamesQuery $spokenNames,
+    ) {}
 
     public function summaries(array $clientIds): array
     {
@@ -42,5 +46,10 @@ final readonly class EloquentClientDirectory implements ClientDirectory
         $client = $this->views->query($member)->find($clientId, ['clients.id', 'clients.display_name', 'clients.phone_e164']);
 
         return $client === null ? null : new ClientSummary($client->id, $client->display_name, $client->phone_e164);
+    }
+
+    public function spokenNames(Member $member, CarbonImmutable $now, CarbonImmutable $since, int $limit): array
+    {
+        return $this->spokenNames->get($member, $now, $since, $limit);
     }
 }

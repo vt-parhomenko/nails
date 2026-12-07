@@ -5,20 +5,28 @@ namespace App\Modules\Ai;
 use App\Modules\Ai\Console\CatalogSnapshotCommand;
 use App\Modules\Ai\Console\CheckModelParamsCommand;
 use App\Modules\Ai\Console\PrunePayloadsCommand;
+use App\Modules\Ai\Console\PruneVoiceAudioCommand;
 use App\Modules\Ai\Console\ReconcileCostsCommand;
 use App\Modules\Ai\Console\SetKeyLimitsCommand;
 use App\Modules\Ai\Console\SmokeCommand;
+use App\Modules\Ai\Console\SttBenchCommand;
+use App\Modules\Ai\Console\StubTranscriptCommand;
 use App\Modules\Ai\Console\SyncKeyUsageCommand;
 use App\Modules\Ai\Contracts\AgentGateway;
 use App\Modules\Ai\Contracts\SttGateway;
+use App\Modules\Ai\Listeners\ResetVocabulary;
 use App\Modules\Ai\OpenRouter\NailsOpenRouterGateway;
 use App\Modules\Ai\Stub\StubTextGateway;
 use App\Modules\Ai\Stub\StubTranscriptionGateway;
 use App\Modules\Ai\Support\OpenRouterAgentGateway;
 use App\Modules\Ai\Support\OpenRouterSttGateway;
 use App\Modules\Billing\Contracts\ModelCatalog;
+use App\Modules\Booking\Events\AppointmentChanged;
+use App\Modules\Catalog\Events\ServicesChanged;
+use App\Modules\Clients\Events\ClientsChanged;
 use Illuminate\Contracts\Events\Dispatcher;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Ai\AiManager;
 use Laravel\Ai\Providers\OpenRouterProvider;
@@ -26,8 +34,9 @@ use Laravel\Ai\Providers\OpenRouterProvider;
 /**
  * Модуль Ai (арх. 3.2, 8; задача 1.5.2 — шлюз OpenRouter): контракти AgentGateway і SttGateway з laravel/ai 1.5.0 за
  * ними, драйвери SDK nails-openrouter (без власних повторів SDK, таймаут з'єднання) і nails-stub (детермінована
- * заглушка для dev без ключа), команди каталогу, ключів і звірки витрат. Агент майстра, клієнтський агент і охоронець —
- * задачі 1.5.5+, 2.5, 2.6.
+ * заглушка для dev без ключа), команди каталогу, ключів і звірки витрат. Розпізнавання мовлення (1.5.3): словник
+ * VocabularyBuilder зі скиданням за подіями клієнтів, послуг і записів, голосові входи voice_inputs з аудіо на диску
+ * voice, бенч ai:stt-bench. Агент майстра, клієнтський агент і охоронець — задачі 1.5.5+, 2.5, 2.6.
  */
 final class AiServiceProvider extends ServiceProvider
 {
@@ -40,6 +49,9 @@ final class AiServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Словник розпізнавання мовлення тенанта застаріває після змін клієнтів, послуг і записів (арх. 8.3).
+        Event::listen([ClientsChanged::class, ServicesChanged::class, AppointmentChanged::class], ResetVocabulary::class);
+
         $this->callAfterResolving(AiManager::class, function (AiManager $manager): void {
             $manager->extend('nails-openrouter', function (Application $app, array $config): OpenRouterProvider {
                 $events = $app->make(Dispatcher::class);
@@ -71,7 +83,10 @@ final class AiServiceProvider extends ServiceProvider
                 SetKeyLimitsCommand::class,
                 ReconcileCostsCommand::class,
                 PrunePayloadsCommand::class,
+                PruneVoiceAudioCommand::class,
                 SmokeCommand::class,
+                SttBenchCommand::class,
+                StubTranscriptCommand::class,
             ]);
         }
     }

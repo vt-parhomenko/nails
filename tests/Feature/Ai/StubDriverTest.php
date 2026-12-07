@@ -75,6 +75,33 @@ it('transcribes any audio into the scenario text', function () {
     Http::assertNothingSent();
 });
 
+it('lets the dev pick what the speech recognition stub returns, including the five phrases of the spec', function () {
+    config(['ai.stub.transcript' => 'Стенограма зі змінної оточення']);
+    $transcribe = fn (): string => app(SttGateway::class)->transcribe(new SttRequest($this->tenant, str_repeat('a', 16_000), 'audio/mp4', 4_000))->text;
+
+    $this->artisan('ai:stub-transcript', ['--phrase' => 'book'])
+        ->expectsOutputToContain('запиши Лену на пятнадцяту годину нігті')
+        ->assertSuccessful();
+    expect($transcribe())->toBe('запиши Лену на пятнадцяту годину нігті');
+
+    $this->artisan('ai:stub-transcript', ['text' => 'постав мені обід завтра з часу до двох'])->assertSuccessful();
+    expect($transcribe())->toBe('постав мені обід завтра з часу до двох');
+
+    $this->artisan('ai:stub-transcript', ['--phrase' => 'nothing'])->expectsOutputToContain('sick_day')->assertFailed();
+    $this->artisan('ai:stub-transcript', ['--clear' => true])->assertSuccessful();
+    expect($transcribe())->toBe('Стенограма зі змінної оточення');
+
+    app()->detectEnvironment(fn () => 'production');
+
+    try {
+        $this->artisan('ai:stub-transcript', ['--phrase' => 'book'])->assertFailed();
+    } finally {
+        app()->detectEnvironment(fn () => 'testing');
+    }
+
+    Http::assertNothingSent();
+});
+
 it('never runs outside local and testing', function () {
     app()->detectEnvironment(fn () => 'production');
 

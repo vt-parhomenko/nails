@@ -162,6 +162,13 @@
   `safety_retention` не рахуються. Ключі — лише з оточення; заглушка `AI_DRIVER=stub` — лише local/testing (`AiDriver`).
   Тести шлюзу — фейковий HTTP-транспорт `Tests\Support\Ai\OpenRouterFake` (відповіді за документацією OpenRouter) і
   `Sleep::fake()` для пауз повтору; каталог моделей у тестовій БД — `OpenRouterFake::catalog()`.
+- Розпізнавання мовлення (арх. 8.3, 8.13, задача 1.5.3): запит STT будує лише `Ai\Support\SttTranscriber` (той самий для
+  `SttGateway` і бенчу `ai:stt-bench` — бенч має міряти те, що шле робота); keyterms — лише з `VocabularyBuilder::for($member)`
+  (видимість учасника, ≤ 500 по ≤ 50; порядок важливий — Nova-3 і Android беруть перші 100). Нове джерело імен чи послуг для
+  словника — і в `VocabularyBuilder`, і подія, що скидає кеш (`Ai\Listeners\ResetVocabulary`). Аудіо — лише через
+  `Actions\StoreVoiceInput` (диск `voice`, `retention_until`, файл видаляється при відкаті), розпізнавання збереженого входу —
+  `Support\VoiceRecognition` поза транзакцією. Тести з аудіо — `Storage::fake('voice')` і фікстури
+  `tests/Support/Media/audio` (синтетичний AAC). Набір фраз бенчу й звіти — у `storage/app/private`, не в git (ПД).
 - Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (стрічка `staff_notifications` у транзакції тенанта,
   push через `StaffPush` після коміту); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
   (журнал і пошта), без ПД.

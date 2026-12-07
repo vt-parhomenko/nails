@@ -100,7 +100,7 @@ docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-
 (періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
 `POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `GET staff`, `PATCH staff/{id}` (майстри студії:
-ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»), `GET agent/vocabulary` (словник розпізнавання мовлення, розділ «Розпізнавання мовлення»). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Справжні відповіді кожного маршруту звіряє з ним `tests/Feature/Api/OpenApiConformanceTest.php`
 (типи полів, обов'язкові й зайві ключі, розширення problem, задокументовані статуси). Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
@@ -255,6 +255,35 @@ dc exec app php artisan openrouter:set-key-limits --dry-run   # денні лі�
 
 Справжніх викликів OpenRouter ще не було (ключа немає, Z5): шлюз перевірено тестами на фейковому HTTP-транспорті з
 відповідями за документацією OpenRouter (`tests/Feature/Ai`), спайк 1.1.S2 без ключа — [`docs/spike-1.1.S2.md`](docs/spike-1.1.S2.md).
+
+## Розпізнавання мовлення
+
+Голосові команди майстра (арх. 8.3, як реалізовано — 8.13, задача 1.5.3), модуль `app/Modules/Ai`:
+
+- **Словник підказок** (keyterms) — `Support/VocabularyBuilder` на тенант і видимість учасника (власниця — усі клієнти,
+  майстер студії — свої): розмовні назви клієнтів, імена клієнтів за близькістю записів (за 12 місяців чи майбутні),
+  послуги з розмовними назвами й синонімами довідника, доменний список (`resources/ai/stt-domain-terms.json`), розмовні
+  форми імен (`name_variants`), прізвища; ≤ 500 термінів по ≤ 50 символів. Кеш — redis-cache, скидають `ClientsChanged`,
+  `ServicesChanged`, `AppointmentChanged` (`Listeners/ResetVocabulary`). Той самий список — `GET /api/v1/agent/vocabulary`
+  (вбудованому розпізнаванню Android — перші 100).
+- **Голосові входи** — таблиця `voice_inputs`: аудіо на приватному диску `voice` (`storage/app/private/voice`),
+  `Actions/StoreVoiceInput` (≤ 2 MB, ≤ 60 с, тривалість із самого M4A/WAV — `Support/AudioDuration`), строк аудіо —
+  `ai_settings.audio_retention_days` (30 днів), текст пристрою — `RecordDeviceTranscript`. Розпізнавання —
+  `Support/VoiceRecognition` (словник → `SttGateway`: Scribe v2 → Nova-3 на таймаут, 5xx, 429, порожній текст; кожна спроба —
+  `CostMeter`) → результат чи відмова в `voice_inputs`. Його викличе хід агента майстра (1.5.5).
+- **Dev без ключа** (`AI_DRIVER=stub`): що «розпізнає» заглушка, задає `ai:stub-transcript` — довільний текст або одна з
+  п'яти фраз ТЗ (`--phrase=schedule|free_slots|book|cancel_rebook|sick_day`), без перезапуску; `--clear` — скинути.
+- **Бенч STT** для вибору моделі (1.5.4) — `ai:stt-bench` на записах майстра з ключем `bench`; формат набору, запуск і
+  метрики — [`docs/stt-bench.md`](docs/stt-bench.md).
+
+```sh
+dc exec app php artisan ai:stub-transcript --phrase=book       # заглушка STT «чує» «запиши Лену на пятнадцяту годину нігті»
+dc exec app php artisan ai:stt-bench --dry-run                 # перевірити набір storage/app/private/stt-bench і оцінити вартість
+dc exec app php artisan ai:prune-voice-audio                   # прострочене аудіо (у розкладі — щодня о 00:25 за Києвом)
+```
+
+Справжніх розпізнавань ще не було (немає ключа, Z5; записів майстра немає, Z6): ланцюжок перевірено тестами на фейковому
+транспорті з відповідями за документацією OpenRouter (`tests/Feature/Ai/VoiceInputsTest.php`, `SttBenchTest.php`).
 
 ## Realtime
 
@@ -457,6 +486,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/OctaneIsolation/` | E2E арх. 5.7 п. 7 проти FrankenPHP з `--workers=1` (CI-джоб `octane-isolation-e2e`, `deploy/compose.ci.yaml`, profile `isolation`); без `OCTANE_ISOLATION_URL` пропускається |
 | `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Billing`, `Notifications`, `Ops` |
 | `app/Modules/Billing/` | Облік витрат (арх. 8.11): `CostMeter` (`Support/DatabaseCostMeter`, баланс — `Support/CreditBalances`), `CostEstimator`, `ModelCatalog`, `CreditUsage`; Actions ліміту, поповнення, факту, корекції, повернення, переходу періоду й довідників; `GET usage`; команди `credits:rollover`, `reports:usage-staff`, `fx:sync-nbu`, `openrouter:sync-models` (`Console/`) |
+| `app/Modules/Ai/` | AI (арх. 8.12, 8.13): шлюзи `AgentGateway`/`SttGateway` (`Support/OpenRouter*Gateway`, спільний запит STT — `Support/SttTranscriber`), заглушка `Stub/`, словник STT `Support/VocabularyBuilder`, голосові входи (`Actions/StoreVoiceInput`, `Support/VoiceRecognition`, диск `voice`), бенч `Bench/` і `Console/SttBenchCommand`, команди каталогу, ключів і звірки |
 | `app/Modules/Notifications/` | Стрічка майстра `staff_notifications` (`Actions/NotifyTenantOwners`), push (`Contracts/StaffPush`, до FCM — `Support/LogStaffPush`), алерти власнику системи (`Support/OwnerAlerts`), сповіщення про кредити (`Listeners/CreditAlerts`) |
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
@@ -473,7 +503,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
 | `app/Platform/EdgeCache/` | Purge HTML публічних сторінок за URL: `CloudflareEdgeCache` / `NullEdgeCache`, задача `PurgeEdgeCache` |
 | `app/Platform/Realtime/`, `config/realtime.php` | Realtime (арх. 7.7): токени Mercure (`MercureTokens`), топіки, `MercurePublisher` / `NullRealtimePublisher`, задача `PublishRealtimeUpdate`, директиви хаба (`MercureHub`); слухачі `calendar.changed` — `Booking\Listeners`, `Scheduling\Listeners` |
-| `docs/` | Висновки спайків сервера (`spike-1.1.S1.md` — Mercure) |
+| `docs/` | Висновки спайків сервера (`spike-1.1.S1.md` — Mercure, `spike-1.1.S2.md` — OpenRouter без ключа), бенч STT (`stt-bench.md` — набір фраз, запуск, метрики) |
 | `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`); `Turnstile/TurnstileVerifier` — siteverify |
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
 | `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |

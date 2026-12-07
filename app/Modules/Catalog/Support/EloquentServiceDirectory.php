@@ -4,9 +4,12 @@ namespace App\Modules\Catalog\Support;
 
 use App\Modules\Catalog\Contracts\ServiceDirectory;
 use App\Modules\Catalog\Data\ServiceDetails;
+use App\Modules\Catalog\Data\ServiceSpokenNames;
 use App\Modules\Catalog\Enums\ServiceKind;
+use App\Modules\Catalog\Models\CatalogService;
 use App\Modules\Catalog\Models\Service;
 use App\Modules\Catalog\Models\ServiceAddon;
+use App\Modules\Catalog\Models\ServiceAlias;
 use App\Modules\Catalog\Models\ServiceComboItem;
 use App\Modules\Catalog\Models\StaffService;
 
@@ -139,6 +142,43 @@ final class EloquentServiceDirectory implements ServiceDirectory
             ->get()
             ->map(fn (Service $service): ServiceDetails => self::details($service))
             ->all());
+    }
+
+    public function spokenNames(): array
+    {
+        $services = Service::query()
+            ->where('is_active', true)
+            ->orderBy('position')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get(['id', 'name', 'catalog_service_id']);
+
+        if ($services->isEmpty()) {
+            return [];
+        }
+
+        $aliases = ServiceAlias::query()
+            ->whereIn('service_id', $services->pluck('id')->all())
+            ->orderBy('alias_normalized')
+            ->get(['service_id', 'alias_normalized'])
+            ->groupBy('service_id');
+        $synonyms = CatalogService::query()
+            ->whereIn('id', $services->pluck('catalog_service_id')->filter()->unique()->values()->all())
+            ->get(['id', 'synonyms'])
+            ->keyBy('id');
+
+        $result = [];
+
+        foreach ($services as $service) {
+            $result[] = new ServiceSpokenNames(
+                serviceId: $service->id,
+                name: $service->name,
+                aliases: array_map(fn (ServiceAlias $alias): string => $alias->alias_normalized, array_values($aliases->get($service->id)?->all() ?? [])),
+                synonyms: $service->catalog_service_id === null ? [] : ($synonyms->get($service->catalog_service_id)->synonyms ?? []),
+            );
+        }
+
+        return $result;
     }
 
     private static function details(Service $service, ?StaffService $override = null): ServiceDetails
