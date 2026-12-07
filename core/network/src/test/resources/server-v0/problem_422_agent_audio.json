@@ -1,0 +1,11 @@
+{
+  "type": "about:blank",
+  "title": "Перевірте введені дані.",
+  "status": 422,
+  "code": "validation_failed",
+  "errors": {
+    "audio": [
+      "Аудіо порожнє. Запишіть команду ще раз."
+    ]
+  }
+}

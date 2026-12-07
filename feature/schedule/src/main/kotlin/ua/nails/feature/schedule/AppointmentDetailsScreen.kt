@@ -65,12 +65,14 @@ import kotlinx.coroutines.flow.emptyFlow
 import ua.nails.core.designsystem.component.ButtonProgress
 import ua.nails.core.designsystem.component.StateMessage
 import ua.nails.core.designsystem.theme.NailsTheme
+import ua.nails.core.model.AgentContext
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.AppointmentAction
 import ua.nails.core.model.CalendarAppointment
 import ua.nails.core.model.CancelReason
 import ua.nails.core.model.Money
 import ua.nails.core.model.UaPhone
+import ua.nails.core.ui.agent.ReportAgentContext
 import ua.nails.core.ui.appointment.labelRes
 import ua.nails.core.ui.appointment.referralLabelRes
 import ua.nails.core.ui.appointment.fullLabelRes
@@ -99,6 +101,8 @@ fun AppointmentDetailsRoute(appointmentId: String) {
         viewModel.onVisible()
         onStopOrDispose { viewModel.onHidden() }
     }
+    // «Перенеси цей запис на завтра» (plan 1.6.1): the assistant knows which appointment is open.
+    ReportAgentContext(AgentContext(screen = AgentContext.SCREEN_APPOINTMENT, appointmentId = appointmentId))
     AppointmentDetailsScreen(
         state = state,
         effects = viewModel.effects,

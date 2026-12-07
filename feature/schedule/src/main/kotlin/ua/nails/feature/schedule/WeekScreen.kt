@@ -55,8 +55,10 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import ua.nails.core.designsystem.component.StateMessage
 import ua.nails.core.designsystem.theme.NailsTheme
+import ua.nails.core.model.AgentContext
 import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.CalendarAppointment
+import ua.nails.core.ui.agent.ReportAgentContext
 import ua.nails.core.ui.error.text
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.navigation.LocalNavigator
@@ -115,6 +117,7 @@ fun WeekScreen(
     val snackbars = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val tenantUi = LocalTenantUi.current
+    ReportAgentContext(AgentContext(screen = AgentContext.SCREEN_WEEK, date = shownMonday, staffId = state.staffFilter))
 
     LaunchedEffect(pagerState, anchor) {
         snapshotFlow { pagerState.settledPage }.collect { onWeekShown(anchor.weekOf(it)) }

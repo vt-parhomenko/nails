@@ -33,6 +33,13 @@ internal fun createOkHttpClient(
     .build()
 
 internal fun createMasterApi(config: NetworkConfig, client: OkHttpClient, json: Json = NetworkJson): MasterApi =
+    createRetrofit(config, client, json).create(MasterApi::class.java)
+
+/** The master agent (plan 1.6.1): the same client, headers and `data` envelope as [MasterApi]. */
+internal fun createAgentApi(config: NetworkConfig, client: OkHttpClient, json: Json = NetworkJson): AgentApi =
+    createRetrofit(config, client, json).create(AgentApi::class.java)
+
+private fun createRetrofit(config: NetworkConfig, client: OkHttpClient, json: Json): Retrofit =
     Retrofit.Builder()
         .baseUrl(config.baseUrl)
         .client(client)
@@ -40,4 +47,3 @@ internal fun createMasterApi(config: NetworkConfig, client: OkHttpClient, json: 
             EnvelopeConverterFactory(json, json.asConverterFactory("application/json; charset=UTF-8".toMediaType())),
         )
         .build()
-        .create(MasterApi::class.java)

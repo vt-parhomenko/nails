@@ -98,10 +98,21 @@ class DefaultClientsRepositoryTest {
         shareLinks.save(StoredShareLinks("k1", "https://example.ua/demo/book?src=link", "q", "i", "l", "c"))
         val slots = InMemorySlotsStore()
         slots.update { StoredSlotsState(owner = "k1") }
-        CacheAccountDataCleaner(db.calendarCacheDao(), db.clientMergeDao(), shareLinks, slots).clear()
+        val recordings = object : ua.nails.core.data.agent.VoiceRecordings {
+            var cleared = false
+            override fun newFile() = error("not used")
+            override fun delete(file: java.io.File) = Unit
+            override fun isKept(file: java.io.File, now: java.time.Instant) = false
+            override fun purgeExpired(now: java.time.Instant) = Unit
+            override fun clear() {
+                cleared = true
+            }
+        }
+        CacheAccountDataCleaner(db.calendarCacheDao(), db.clientMergeDao(), shareLinks, slots, recordings).clear()
         assertTrue(repository.observeMergesInto("c1").first().isEmpty())
         assertNull("the last links of «Поділитись» go with the account (plan 1.4.10)", shareLinks.links.first())
         assertNull("the widget's slots go with the account (plan 1.4.13)", slots.state.first().owner)
+        assertTrue("voice commands still on the device go with the account (plan 1.6.1)", recordings.cleared)
     }
 
     @Test

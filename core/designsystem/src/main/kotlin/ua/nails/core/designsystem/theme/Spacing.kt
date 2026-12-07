@@ -45,6 +45,14 @@ data class Spacing(
     /** The outline of a free tile, and the bolder one of a tile open for clients. */
     val gridBorder: Dp = 1.dp,
     val gridBorderStrong: Dp = 2.dp,
+    /**
+     * The microphone button (plan 1.6.1): how far the finger slides up to keep recording without holding, and left to
+     * cancel it (gestures as in Telegram voice messages).
+     */
+    val voiceLockDistance: Dp = 72.dp,
+    val voiceCancelDistance: Dp = 96.dp,
+    /** The sound level bar of a recording. */
+    val voiceLevelHeight: Dp = 8.dp,
 )
 
 val LocalSpacing = staticCompositionLocalOf { Spacing() }

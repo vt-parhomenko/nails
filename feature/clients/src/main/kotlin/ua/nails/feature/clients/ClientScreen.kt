@@ -70,10 +70,12 @@ import kotlinx.coroutines.flow.emptyFlow
 import ua.nails.core.designsystem.component.ButtonProgress
 import ua.nails.core.designsystem.component.StateMessage
 import ua.nails.core.designsystem.theme.NailsTheme
+import ua.nails.core.model.AgentContext
 import ua.nails.core.model.Appointment
 import ua.nails.core.model.Client
 import ua.nails.core.model.MergedClient
 import ua.nails.core.model.UaPhone
+import ua.nails.core.ui.agent.ReportAgentContext
 import ua.nails.core.ui.appointment.labelColor
 import ua.nails.core.ui.appointment.labelRes
 import ua.nails.core.ui.error.text
@@ -94,6 +96,8 @@ fun ClientRoute(clientId: String) {
         viewModel.onVisible()
         onStopOrDispose { viewModel.onHidden() }
     }
+    // «Запиши її на п'ятницю» (plan 1.6.1): the assistant knows which client is open.
+    ReportAgentContext(AgentContext(screen = AgentContext.SCREEN_CLIENT, clientId = clientId))
     ClientScreen(
         state = state,
         effects = viewModel.effects,

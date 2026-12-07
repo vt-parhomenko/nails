@@ -1,0 +1,11 @@
+{
+  "type": "about:blank",
+  "title": "Перевірте введені дані.",
+  "status": 422,
+  "code": "validation_failed",
+  "errors": {
+    "context.appointment_id": [
+      "Не знайдено або немає доступу."
+    ]
+  }
+}

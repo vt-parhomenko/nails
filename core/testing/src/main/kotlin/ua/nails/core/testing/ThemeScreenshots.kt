@@ -82,6 +82,9 @@ private fun ImageBitmap.colorCounts(): Map<Color, Int> {
     return counts
 }
 
+/** Saves what this node draws to `build/outputs/screenshots/<name>/<label>.png` of the module for review, without checks. */
+fun SemanticsNodeInteraction.saveScreenshot(name: String, label: String) = save(captureToImage(), name, label)
+
 private fun save(image: ImageBitmap, name: String, label: String) {
     val dir = File("build/outputs/screenshots/$name").apply { mkdirs() }
     File(dir, "$label.png").outputStream().use { image.asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, it) }

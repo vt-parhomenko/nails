@@ -1,0 +1,16 @@
+{
+  "data": {
+    "id": "01a24f31-e4e9-7e20-99a2-5838943cd0e6",
+    "client_turn_id": "14b34dc9-d251-4156-935b-a32e8ce215d9",
+    "status": "queued",
+    "input": "text",
+    "transcript": "запиши Лену на пятнадцяту годину нігті",
+    "message": null,
+    "answer": null,
+    "plan_id": null,
+    "clarification": null,
+    "error": null,
+    "created_at": "2026-12-07T06:30:00+00:00",
+    "finished_at": null
+  }
+}

@@ -60,7 +60,9 @@ import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import ua.nails.core.designsystem.icon.NailsIcons
 import ua.nails.core.designsystem.theme.NailsTheme
+import ua.nails.core.model.AgentContext
 import ua.nails.core.model.DayView
+import ua.nails.core.ui.agent.ReportAgentContext
 import ua.nails.core.ui.format.UkFormats
 import ua.nails.core.ui.navigation.AppointmentFormKey
 import ua.nails.core.ui.navigation.AppointmentKey
@@ -182,6 +184,8 @@ fun TodayScreen(
     val tenantUi = LocalTenantUi.current
     // Pages whose grid runs on under the «Новий запис» button.
     val gridUnderButton = remember { mutableStateMapOf<Int, Boolean>() }
+    // The assistant's default date (plan 1.6.1): the day on screen, and the master chosen by the studio owner.
+    ReportAgentContext(AgentContext.day(shownDate, today, state.staffFilter))
 
     LaunchedEffect(pagerState, anchor) {
         snapshotFlow { pagerState.settledPage }.collect { onDayShown(anchor.dateOf(it)) }

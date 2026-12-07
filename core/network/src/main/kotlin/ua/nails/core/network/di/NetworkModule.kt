@@ -8,6 +8,8 @@ import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
+import ua.nails.core.network.AgentApi
+import ua.nails.core.network.AgentNetworkDataSource
 import ua.nails.core.network.AuthTokenProvider
 import ua.nails.core.network.DefaultServerStatus
 import ua.nails.core.network.MasterApi
@@ -16,8 +18,10 @@ import ua.nails.core.network.NetworkConfig
 import ua.nails.core.network.NetworkJson
 import ua.nails.core.network.OkHttpRealtimeClient
 import ua.nails.core.network.RealtimeClient
+import ua.nails.core.network.RetrofitAgentNetworkDataSource
 import ua.nails.core.network.RetrofitMasterNetworkDataSource
 import ua.nails.core.network.ServerStatus
+import ua.nails.core.network.createAgentApi
 import ua.nails.core.network.createMasterApi
 import ua.nails.core.network.createOkHttpClient
 import ua.nails.core.network.realtimeHttpClient
@@ -43,6 +47,12 @@ internal object NetworkModule {
     @Singleton
     fun masterApi(config: NetworkConfig, client: OkHttpClient, json: Json): MasterApi =
         createMasterApi(config, client, json)
+
+    /** The master agent (plan 1.6.1). */
+    @Provides
+    @Singleton
+    fun agentApi(config: NetworkConfig, client: OkHttpClient, json: Json): AgentApi =
+        createAgentApi(config, client, json)
 }
 
 @Module
@@ -50,6 +60,9 @@ internal object NetworkModule {
 internal interface NetworkBindings {
     @Binds
     fun masterNetworkDataSource(impl: RetrofitMasterNetworkDataSource): MasterNetworkDataSource
+
+    @Binds
+    fun agentNetworkDataSource(impl: RetrofitAgentNetworkDataSource): AgentNetworkDataSource
 
     @Binds
     fun serverStatus(impl: DefaultServerStatus): ServerStatus

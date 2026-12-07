@@ -10,6 +10,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import ua.nails.core.data.AccountDataCleaner
+import ua.nails.core.data.agent.AgentRepository
+import ua.nails.core.data.agent.CacheVoiceRecordings
+import ua.nails.core.data.agent.DefaultAgentRepository
+import ua.nails.core.data.agent.VoiceRecordings
 import ua.nails.core.data.AndroidPhotoPreparer
 import ua.nails.core.data.DeviceVoicePreferencesRepository
 import ua.nails.core.data.LandingRepository
@@ -133,6 +137,12 @@ internal interface DataBindings {
 
     @Binds
     fun dataLayerStartup(impl: DefaultDataLayerStartup): DataLayerStartup
+
+    @Binds
+    fun agentRepository(impl: DefaultAgentRepository): AgentRepository
+
+    @Binds
+    fun voiceRecordings(impl: CacheVoiceRecordings): VoiceRecordings
 }
 
 @Module

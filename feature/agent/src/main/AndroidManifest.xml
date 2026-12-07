@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Voice commands for the assistant (plan 1.6.1): asked on the first press of the microphone, with an explanation. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+</manifest>

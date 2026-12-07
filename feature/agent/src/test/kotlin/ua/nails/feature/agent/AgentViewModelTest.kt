@@ -1,0 +1,271 @@
+package ua.nails.feature.agent
+
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import ua.nails.core.data.agent.AgentUpload
+import ua.nails.core.model.AgentCommand
+import ua.nails.core.model.AgentContext
+import ua.nails.core.model.AgentTurnStatus
+import ua.nails.core.model.MicPressMode
+import ua.nails.core.model.VoicePreferences
+import ua.nails.core.network.ApiError
+import ua.nails.core.testing.FakeAgentRepository
+import ua.nails.core.testing.FakeVoicePreferencesRepository
+import ua.nails.core.testing.MainDispatcherRule
+import java.time.LocalDate
+
+/** The state machine of the voice layer (architecture 10.5) on virtual time. */
+@OptIn(ExperimentalCoroutinesApi::class)
+class AgentViewModelTest {
+    @get:Rule
+    val main = MainDispatcherRule(StandardTestDispatcher())
+
+    private val repository = FakeAgentRepository()
+    private val recorder = FakeVoiceRecorder()
+    private val permission = FakeMicPermission()
+    private val dayContext = AgentContext(screen = AgentContext.SCREEN_DAY, date = LocalDate.of(2026, 12, 9))
+
+    private fun TestScope.viewModel(mode: MicPressMode = MicPressMode.Hold): AgentViewModel {
+        val vm = AgentViewModel(
+            repository = repository,
+            recorder = recorder,
+            permission = permission,
+            clock = { testScheduler.currentTime },
+            voicePreferences = FakeVoicePreferencesRepository(VoicePreferences(pressMode = mode)),
+        )
+        runCurrent()
+        return vm
+    }
+
+    @Test
+    fun holdTalkReleaseSendsTheRecordingWithTheScreensContext() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        assertEquals(AgentPhase.Idle, vm.state.value.phase)
+
+        vm.onMicPress(dayContext)
+        assertEquals(AgentPhase.Recording, vm.state.value.phase)
+        assertEquals(AgentEffect.Vibrate, vm.effects.first())
+        advanceTimeBy(3_050)
+        runCurrent()
+        assertEquals(3_000L, vm.state.value.recording?.elapsedMs)
+        assertEquals(0.5f, vm.state.value.recording?.level)
+
+        vm.onMicRelease()
+        val sent = repository.sent.single() as AgentCommand.Voice
+        assertEquals(dayContext, sent.context)
+        assertEquals(3_050L, sent.audio.durationMs)
+        assertTrue(vm.state.value.sheetOpen)
+        assertNull(vm.state.value.recording)
+        runCurrent()
+        assertEquals(AgentPhase.Uploading, vm.state.value.phase)
+
+        repository.accept(repository.lastId)
+        runCurrent()
+        assertEquals("the server recognises the voice next", AgentPhase.Transcribing, vm.state.value.phase)
+        repository.accept(repository.lastId, AgentTurnStatus.Running) { it.copy(transcript = "запиши Лену на 15") }
+        runCurrent()
+        assertEquals(AgentPhase.Running, vm.state.value.phase)
+        repository.accept(repository.lastId, AgentTurnStatus.Completed) { it.copy(planId = "p1") }
+        runCurrent()
+        assertEquals(AgentPhase.AwaitingConfirmation, vm.state.value.phase)
+    }
+
+    @Test
+    fun aPressShorterThanHalfASecondIsATapWithTheHint() = runTest(main.dispatcher) {
+        val vm = viewModel()
+
+        vm.onMicPress(dayContext)
+        advanceTimeBy(300)
+        vm.onMicRelease()
+
+        assertTrue(repository.sent.isEmpty())
+        assertEquals(1, recorder.cancelled)
+        assertTrue(vm.state.value.sheetOpen)
+        assertEquals(AgentNotice.HoldHint, vm.state.value.notice)
+        assertEquals(AgentPhase.Idle, vm.state.value.phase)
+    }
+
+    @Test
+    fun slidingUpLocksAndTheNextPressOrSendFinishes() = runTest(main.dispatcher) {
+        val vm = viewModel()
+
+        vm.onMicPress(dayContext)
+        advanceTimeBy(1_000)
+        vm.lockRecording()
+        assertEquals(AgentPhase.Locked, vm.state.value.phase)
+        vm.onMicRelease()
+        assertEquals("releasing a locked recording does not end it", AgentPhase.Locked, vm.state.value.phase)
+        advanceTimeBy(4_000)
+
+        vm.sendRecording()
+        assertEquals(1, repository.sent.size)
+        runCurrent()
+        assertEquals(AgentPhase.Uploading, vm.state.value.phase)
+
+        // Locked again: now the microphone itself sends.
+        vm.onMicPress(dayContext)
+        advanceTimeBy(1_000)
+        vm.lockRecording()
+        vm.onMicPress(dayContext)
+        vm.onMicRelease()
+        assertEquals(2, repository.sent.size)
+    }
+
+    @Test
+    fun slidingLeftCancels() = runTest(main.dispatcher) {
+        val vm = viewModel()
+
+        vm.onMicPress(dayContext)
+        advanceTimeBy(2_000)
+        vm.cancelRecording()
+        vm.onMicRelease()
+
+        assertTrue(repository.sent.isEmpty())
+        assertEquals(1, recorder.cancelled)
+        assertEquals(AgentPhase.Idle, vm.state.value.phase)
+        assertFalse("a cancelled recording opens nothing", vm.state.value.sheetOpen)
+    }
+
+    @Test
+    fun theRecordingStopsAndGoesByItselfAtSixtySeconds() = runTest(main.dispatcher) {
+        val vm = viewModel()
+
+        vm.onMicPress(dayContext)
+        vm.lockRecording()
+        advanceTimeBy(50_100)
+        runCurrent()
+        assertEquals(9_900L, vm.state.value.recording?.leftMs)
+        advanceTimeBy(10_000)
+        runCurrent()
+
+        val sent = repository.sent.single() as AgentCommand.Voice
+        assertEquals(60_000L, sent.audio.durationMs)
+        assertNull(vm.state.value.recording)
+    }
+
+    @Test
+    fun tapModeStartsWithATapAndSendsWithTheNext() = runTest(main.dispatcher) {
+        val vm = viewModel(MicPressMode.Toggle)
+
+        vm.onMicPress(dayContext)
+        vm.onMicRelease()
+        assertEquals("the tap mode records without holding", AgentPhase.Locked, vm.state.value.phase)
+        advanceTimeBy(2_000)
+        vm.onMicPress(dayContext)
+        vm.onMicRelease()
+
+        assertEquals(1, repository.sent.size)
+        runCurrent()
+        assertEquals(AgentPhase.Uploading, vm.state.value.phase)
+    }
+
+    @Test
+    fun accessibilityClickFollowsTheMode() = runTest(main.dispatcher) {
+        val hold = viewModel()
+        hold.onMicClick(dayContext)
+        assertEquals("TalkBack in the hold mode: the hint names the tap mode", AgentNotice.HoldHint, hold.state.value.notice)
+        assertEquals(0, recorder.started)
+
+        val toggle = viewModel(MicPressMode.Toggle)
+        toggle.onMicClick(dayContext)
+        assertEquals(AgentPhase.Locked, toggle.state.value.phase)
+        advanceTimeBy(1_500)
+        toggle.onMicClick(dayContext)
+        assertEquals(1, repository.sent.size)
+    }
+
+    @Test
+    fun withoutThePermissionItAsksFirst() = runTest(main.dispatcher) {
+        permission.granted = false
+        val vm = viewModel()
+
+        vm.onMicPress(dayContext)
+        vm.onMicRelease()
+
+        assertEquals(AgentEffect.AskMicPermission, vm.effects.first())
+        assertEquals(0, recorder.started)
+        assertEquals(AgentPhase.Idle, vm.state.value.phase)
+    }
+
+    @Test
+    fun aBusyMicrophoneOrAnEmptyRecordingIsSaidInTheSheet() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        recorder.available = false
+        vm.onMicPress(dayContext)
+        assertEquals(AgentNotice.MicUnavailable, vm.state.value.notice)
+        assertTrue(vm.state.value.sheetOpen)
+
+        recorder.available = true
+        recorder.recordsAudio = false
+        vm.onMicPress(dayContext)
+        assertNull("a new recording clears the notice", vm.state.value.notice)
+        advanceTimeBy(800)
+        vm.onMicRelease()
+        assertEquals(AgentNotice.RecordingTooShort, vm.state.value.notice)
+        assertTrue(repository.sent.isEmpty())
+    }
+
+    @Test
+    fun theAppLeavingTheForegroundOrTheSheetClosingDropsTheRecording() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        vm.onMicPress(dayContext)
+        advanceTimeBy(2_000)
+        vm.onAppHidden()
+        assertNull(vm.state.value.recording)
+        assertEquals(1, recorder.cancelled)
+
+        vm.openSheet()
+        vm.onMicPress(dayContext)
+        vm.lockRecording()
+        vm.closeSheet()
+        assertNull(vm.state.value.recording)
+        assertFalse(vm.state.value.sheetOpen)
+        assertTrue(repository.sent.isEmpty())
+    }
+
+    @Test
+    fun typedCommandsGoWithTheContextAndClearTheField() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        vm.onDraftChange("   ")
+        vm.sendDraft(dayContext)
+        assertTrue("blank is not a command", repository.sent.isEmpty())
+
+        vm.onDraftChange(" що в мене завтра? ")
+        vm.sendDraft(dayContext)
+
+        assertEquals(AgentCommand.Text("що в мене завтра?", dayContext), repository.sent.single())
+        assertEquals("", vm.state.value.draft)
+    }
+
+    @Test
+    fun aFailedUploadIsAnErrorWithRetry() = runTest(main.dispatcher) {
+        val vm = viewModel()
+        vm.onDraftChange("що в мене завтра?")
+        vm.sendDraft(AgentContext.None)
+        repository.fail(repository.lastId, AgentUpload.Failed(ApiError.Network(IOException("offline")), canRetry = true))
+        runCurrent()
+        assertEquals(AgentPhase.Error, vm.state.value.phase)
+
+        vm.retry(repository.lastId)
+        runCurrent()
+        assertEquals(listOf(repository.lastId), repository.retried)
+        assertEquals(AgentPhase.Uploading, vm.state.value.phase)
+
+        vm.newConversation()
+        runCurrent()
+        assertEquals(1, repository.cleared)
+        assertEquals(AgentPhase.Idle, vm.state.value.phase)
+    }
+}

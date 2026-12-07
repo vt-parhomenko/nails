@@ -135,6 +135,12 @@ object ProblemCode {
     /** 428: PATCH without a usable `If-Match`. A bug of the client, never shown as the user's fault. */
     const val PRECONDITION_REQUIRED = "precondition_required"
     const val APP_UPDATE_REQUIRED = "app_update_required"
+
+    /** 402 of POST /agent/turns: the AI credits of the period are used up; the manual interface works on (8.9). */
+    const val CREDITS_EXHAUSTED = "credits_exhausted"
+
+    /** 429 of POST /agent/turns: the daily AI limit of the tenant; it resets at 00:00 (8.9). */
+    const val AI_DAILY_LIMIT = "ai_daily_limit"
 }
 
 sealed interface ApiResult<out T> {

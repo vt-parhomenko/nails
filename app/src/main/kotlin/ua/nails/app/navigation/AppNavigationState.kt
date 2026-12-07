@@ -29,7 +29,7 @@ internal class AppNavigationState(
     var currentTab: TopLevelDestination by currentTab
         private set
 
-    private val currentStack: NavBackStack<NavKey> get() = stacks.getValue(currentTab)
+    val currentStack: NavBackStack<NavKey> get() = stacks.getValue(currentTab)
 
     /**
      * Tabs whose entries are given to NavDisplay: the start tab under the current one, so predictive back from
