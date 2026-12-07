@@ -179,13 +179,14 @@ final class FindFreeSlotsTool extends MasterTool
         $duration ??= $target->cheapest()[0];
         $serviceLabel = $target->service->name.($target->addons === [] ? '' : ' + '.implode(' + ', array_map(static fn ($a): string => $a->name, $target->addons)));
         $label = (string) __('agent.card.slots_label', ['service' => $serviceLabel, 'duration' => AgentText::duration($duration)]);
-        $this->presentSlots($result, $label, $part, $window, $target, $range);
+        $off = self::daysOff($plans, $staffIds, $range);
+        $this->presentSlots($result, $label, $part, $window, $target, $range, $off);
 
         return array_filter([
             'service' => ['s_ref' => $this->ref($db, AgentRefType::Service, $target->service->id), 'name' => $target->service->name, 'duration_min' => $duration],
             'addons' => array_map(fn ($addon): array => ['s_ref' => $this->ref($db, AgentRefType::Service, $addon->id), 'name' => $addon->name], $target->addons) ?: null,
             'window' => $window === null ? null : ['from' => RelativeDateResolver::clock($window[0]), 'to' => RelativeDateResolver::clock($window[1])],
-            'days' => $this->daysResult($db, $result),
+            'days' => $this->daysResult($db, $result, $off),
             'truncated' => $truncated ?: null,
         ], static fn (mixed $value): bool => $value !== null);
     }
@@ -254,51 +255,79 @@ final class FindFreeSlotsTool extends MasterTool
         }
 
         $label = AgentText::duration($duration);
-        $this->presentSlots($result, $label, $part, $window, null, $range);
+        $off = self::daysOff($plans, [$staffId], $range);
+        $this->presentSlots($result, $label, $part, $window, null, $range, $off);
 
         return array_filter([
             'duration_min' => $duration,
             'window' => $window === null ? null : ['from' => RelativeDateResolver::clock($window[0]), 'to' => RelativeDateResolver::clock($window[1])],
-            'days' => $this->daysResult($db, $result),
+            'days' => $this->daysResult($db, $result, $off),
             'truncated' => $truncated ?: null,
         ], static fn (mixed $value): bool => $value !== null);
     }
 
     /**
      * @param  array<string, list<array{start: CarbonImmutable, recommended: bool, staff: string}>>  $days
+     * @param  list<string>  $off  дати без робочого часу
      * @return list<array<string, mixed>>
      */
-    private function daysResult(Connection $db, array $days): array
+    private function daysResult(Connection $db, array $days, array $off): array
     {
         $result = [];
 
         foreach ($days as $date => $slots) {
-            $result[] = [
+            $result[] = array_filter([
                 'date' => (string) $date,
                 'weekday' => AgentText::weekdayShort(CarbonImmutable::parse((string) $date, 'UTC')->dayOfWeekIso),
+                'day_off' => in_array((string) $date, $off, true) ?: null,
                 'slots' => array_map(fn (array $slot): array => array_filter([
                     'time' => $this->clock($slot['start']),
                     'recommended' => $slot['recommended'],
                     'master_ref' => $this->masterRef($db, $slot['staff']),
                 ], static fn (mixed $value): bool => $value !== null), $slots),
-            ];
+            ], static fn (mixed $value): bool => $value !== null);
         }
 
         return $result;
     }
 
     /**
+     * Дати періоду, коли жоден із майстрів не працює (вихідний за графіком чи винятком).
+     *
+     * @param  array<string, array<string, StaffDay>>  $plans
+     * @param  list<string>  $staffIds
+     * @return list<string>
+     */
+    private static function daysOff(array $plans, array $staffIds, LocalDateRange $range): array
+    {
+        return array_values(array_filter($range->dates(), static function (string $date) use ($plans, $staffIds): bool {
+            foreach ($staffIds as $staffId) {
+                if (($plans[$staffId][$date]->work ?? []) !== []) {
+                    return false;
+                }
+            }
+
+            return true;
+        }));
+    }
+
+    /**
      * Блоки slot_chips картки відповіді: по одному на дату (арх. 8.5.4, 8.5.7 сценарій 2). Тап на чип відкриває швидкий
      * запис у застосунку, тож чип несе момент, майстра й послуги.
      *
+     * Заголовок «після 14:00» — від кінця обідньої перерви першої дати; у вихідний її немає — «після обіду», а блок дати
+     * каже «вихідний».
+     *
      * @param  array<string, list<array{start: CarbonImmutable, recommended: bool, staff: string}>>  $days
      * @param  array{int, int}|null  $window
+     * @param  list<string>  $off  дати без робочого часу
      */
-    private function presentSlots(array $days, string $label, ?string $part, ?array $window, ?BookingTarget $target, LocalDateRange $range): void
+    private function presentSlots(array $days, string $label, ?string $part, ?array $window, ?BookingTarget $target, LocalDateRange $range, array $off): void
     {
         $single = $range->days() === 1;
         $partText = match (true) {
             $part === 'after_lunch' && $window !== null => (string) __('agent.parts_of_day.after_lunch', ['time' => RelativeDateResolver::clock($window[0])]),
+            $part === 'after_lunch' => (string) __('agent.parts_of_day.after_lunch_any'),
             $part !== null => (string) __('agent.parts_of_day.'.$part),
             default => null,
         };
@@ -308,7 +337,9 @@ final class FindFreeSlotsTool extends MasterTool
             : (string) __('agent.card.title_slots', ['date' => AgentText::date($first, true).($single ? '' : ' — '.AgentText::date($range->to->toDateString())), 'part' => $partText]);
 
         foreach ($days as $date => $slots) {
+            $dayOff = in_array((string) $date, $off, true);
             $dayLabel = $single ? $label : AgentText::date((string) $date, true).' · '.$label;
+            $dayLabel = $dayOff ? (string) __('agent.card.day_off_label', ['label' => $dayLabel]) : $dayLabel;
             $mark = (string) __('agent.card.recommended_mark');
             $times = array_map(fn (array $slot): string => $this->clock($slot['start']).($slot['recommended'] ? $mark : ''), $slots);
 
@@ -328,7 +359,12 @@ final class FindFreeSlotsTool extends MasterTool
                     'recommended' => $slot['recommended'],
                     'staff_id' => $slot['staff'],
                 ], $slots),
-                'fallback_text' => $slots === [] ? (string) __('agent.card.no_slots', ['label' => $dayLabel]) : $dayLabel.': '.implode(', ', $times),
+                'fallback_text' => match (true) {
+                    $slots !== [] => $dayLabel.': '.implode(', ', $times),
+                    // Порожній блок буває лише в картці однієї дати (порожні дати періоду пропущено вище).
+                    $dayOff => (string) __('agent.card.day_off_slots', ['label' => $label]),
+                    default => (string) __('agent.card.no_slots', ['label' => $dayLabel]),
+                },
             ], $title);
         }
     }

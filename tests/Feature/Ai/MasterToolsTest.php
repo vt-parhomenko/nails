@@ -124,6 +124,28 @@ it('finds free slots for a service by part of the day and for a bare duration', 
     expect(min(collect($today['days'][0]['slots'])->pluck('time')->all()))->toBeGreaterThan('10:15');
 });
 
+it('says «після обіду» and a day off, not a bare placeholder, for the afternoon of a day without work', function () {
+    $s1 = refFor($this, AgentRefType::Service, $this->s['services']['plain']);
+    // Субота — вихідний за шаблоном пн–пт: обідньої перерви, від якої рахувати «після», немає.
+    $saturday = tool($this, FindFreeSlotsTool::class, ['service_refs' => [$s1], 'date_from' => '2026-12-12', 'part_of_day' => 'after_lunch']);
+    $week = tool($this, FindFreeSlotsTool::class, ['duration_min' => 60, 'date_from' => '2026-12-12', 'date_to' => '2026-12-14', 'part_of_day' => 'after_lunch']);
+    [$single, $range] = array_slice($this->kit->log->calls(), -2);
+
+    expect($single['title'])->toBe('Сб, 12 грудня, після обіду')
+        ->and($single['title'])->not->toContain(':time')
+        ->and($single['card'][0])->toMatchArray([
+            'label' => 'Манікюр без покриття (1 год) · вихідний',
+            'slots' => [],
+            'fallback_text' => 'Манікюр без покриття (1 год): вихідний — вільного часу немає',
+        ])
+        ->and($saturday['days'][0])->toMatchArray(['date' => '2026-12-12', 'day_off' => true, 'slots' => []])
+        ->and($saturday)->not->toHaveKey('window')
+        // Період з вихідних і понеділка: заголовок «після обіду», понеділок — з вікнами після перерви.
+        ->and($range['title'])->toBe('Сб, 12 грудня — пн, 14 грудня, після обіду')
+        ->and(array_column($week['days'], 'day_off', 'date'))->toBe(['2026-12-12' => true, '2026-12-13' => true])
+        ->and(collect($range['card'])->pluck('label')->all())->toBe(['Пн, 14 грудня · 1 год']);
+});
+
 it('checks a slot: free, a conflict with the nearest alternatives, outside hours and a spoken hour', function () {
     $s1 = refFor($this, AgentRefType::Service, $this->s['services']['plain']);
     $s3 = refFor($this, AgentRefType::Service, $this->s['services']['correction']);

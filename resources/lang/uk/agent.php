@@ -25,6 +25,8 @@ return [
         'morning' => 'зранку',
         'day' => 'вдень',
         'after_lunch' => 'після :time',
+        // Дати без робочого часу (вихідний): кінця обідньої перерви немає.
+        'after_lunch_any' => 'після обіду',
         'evening' => 'увечері',
     ],
     'duration' => [
@@ -109,6 +111,8 @@ return [
         'slots_label' => ':service (:duration)',
         'slots_label_master' => ':service (:duration) · :master',
         'no_slots' => ':label: вільного часу немає',
+        'day_off_label' => ':label · вихідний',
+        'day_off_slots' => ':label: вихідний — вільного часу немає',
         'recommended_mark' => '★',
         'check_free' => ':date, :time — вільно (:service)',
         'check_outside' => ':date, :time — поза графіком (:service)',
