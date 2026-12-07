@@ -9,6 +9,7 @@ use App\Modules\Clients\Exceptions\ClientNotErasable;
 use App\Modules\Clients\Exceptions\ClientNotFound;
 use App\Modules\Clients\Support\ClientRows;
 use App\Modules\Clients\Support\ClientSideEffects;
+use App\Modules\Messaging\Actions\EraseIdentityConversations;
 use App\Modules\Tenants\Actions\BumpCalendarVersion;
 use App\Platform\Audit\ActionLog;
 use App\Platform\Audit\ActorKind;
@@ -25,7 +26,9 @@ use stdClass;
  * - записи: ім'я з форми → позначка, телефон, коментар клієнта, нотатка майстра (Booking, рядки записів блокуються
  *   першими, як у склейці);
  * - клієнти: ім'я → позначка, телефон і його підтвердження, нотатки, причина блокування; erased_at;
- * - розмовні назви — видаляються; ідентичності каналів — відв'язуються, профіль, телефон і зовнішній id стираються;
+ * - розмовні назви — видаляються; ідентичності каналів — відв'язуються (unlinked), профіль, телефон з джерелом і
+ *   підтвердженням і зовнішній id стираються; повідомлення їхніх розмов (текст, вкладення, контакт, розшифровка) і сирі
+ *   вхідні події — Messaging\Actions\EraseIdentityConversations (задача 2.1.1);
  * - згоди — усічений IP і хеш User-Agent (сам факт згоди з документом і версією лишається);
  * - знімки склейок — поля карток;
  * - append-only action_log і appointment_events — scrub_client_pii() (арх. 5.3);
@@ -42,6 +45,7 @@ final readonly class EraseClient
     public function __construct(
         private EraseClientAppointmentDetails $appointments,
         private EraseClientAiData $ai,
+        private EraseIdentityConversations $conversations,
         private BumpCalendarVersion $calendarVersion,
         private ClientSideEffects $effects,
     ) {}
@@ -90,12 +94,17 @@ final readonly class EraseClient
 
         $db->table('client_aliases')->where('tenant_id', $tenantId)->whereIn('client_id', $ids)->delete();
 
+        /** @var list<string> $identities */
+        $identities = $db->table('channel_identities')->where('tenant_id', $tenantId)->whereIn('client_id', $ids)
+            ->orderBy('id')->lockForUpdate()->pluck('id')->map(fn (mixed $id): string => (string) $id)->all();
+        $this->conversations->handle($db, $tenantId, $identities);
+
         $db->update(<<<'SQL'
             update channel_identities
-               set client_id = null, profile = '{}'::jsonb, phone_e164 = null,
-                   external_user_id = 'erased:' || id::text, updated_at = now()
-             where tenant_id = ? and client_id = any(?::uuid[])
-            SQL, [$tenantId, self::uuidArray($ids)]);
+               set client_id = null, link_status = 'unlinked', profile = '{}'::jsonb, phone_e164 = null, phone_source = null,
+                   phone_verified_at = null, external_user_id = 'erased:' || id::text, updated_at = now()
+             where tenant_id = ? and id = any(?::uuid[])
+            SQL, [$tenantId, self::uuidArray($identities)]);
 
         $db->table('client_consents')->where('tenant_id', $tenantId)->whereIn('client_id', $ids)
             ->update(['ip_truncated' => null, 'user_agent_hash' => null]);

@@ -2,6 +2,7 @@
 
 namespace App\Platform\Tenancy;
 
+use App\Platform\Tenancy\Contracts\ChannelAccountResolver;
 use App\Platform\Tenancy\Contracts\ManageCodeResolver;
 use App\Platform\Tenancy\Contracts\MembershipResolver;
 use App\Platform\Tenancy\Contracts\TenantSlugResolver;
@@ -9,6 +10,7 @@ use App\Platform\Tenancy\Database\RlsMacros;
 use App\Platform\Tenancy\Jobs\RunAsTenant;
 use App\Platform\Tenancy\Listeners\ResetDbOnLifecycle;
 use App\Platform\Tenancy\Support\DenyAllMemberships;
+use App\Platform\Tenancy\Support\NoChannelAccounts;
 use App\Platform\Tenancy\Support\NoManageCodes;
 use App\Platform\Tenancy\Support\NoTenantSlugs;
 use Illuminate\Contracts\Bus\Dispatcher;
@@ -34,6 +36,7 @@ final class TenancyServiceProvider extends ServiceProvider
         $this->app->bindIf(MembershipResolver::class, DenyAllMemberships::class);
         $this->app->bindIf(TenantSlugResolver::class, NoTenantSlugs::class);
         $this->app->bindIf(ManageCodeResolver::class, NoManageCodes::class);
+        $this->app->bindIf(ChannelAccountResolver::class, NoChannelAccounts::class);
     }
 
     public function boot(): void

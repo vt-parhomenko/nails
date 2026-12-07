@@ -6,6 +6,7 @@ use App\Modules\Booking\Console\AutocompleteAppointmentsCommand;
 use App\Modules\Booking\Contracts\AppointmentSelections;
 use App\Modules\Booking\Contracts\AppointmentStatistics;
 use App\Modules\Booking\Contracts\ClientAppointments;
+use App\Modules\Booking\Contracts\IdentityBookings;
 use App\Modules\Booking\Contracts\StaffAppointments;
 use App\Modules\Booking\Contracts\StaffOccupancy;
 use App\Modules\Booking\Events\AppointmentChanged;
@@ -14,6 +15,7 @@ use App\Modules\Booking\Support\DatabaseManageCodeResolver;
 use App\Modules\Booking\Support\EloquentAppointmentSelections;
 use App\Modules\Booking\Support\EloquentAppointmentStatistics;
 use App\Modules\Booking\Support\EloquentClientAppointments;
+use App\Modules\Booking\Support\EloquentIdentityBookings;
 use App\Modules\Booking\Support\EloquentStaffAppointments;
 use App\Modules\Booking\Support\EloquentStaffOccupancy;
 use App\Platform\Tenancy\Contracts\ManageCodeResolver;
@@ -37,6 +39,7 @@ final class BookingServiceProvider extends ServiceProvider
         $this->app->scoped(ClientAppointments::class, EloquentClientAppointments::class);
         $this->app->scoped(AppointmentStatistics::class, EloquentAppointmentStatistics::class);
         $this->app->scoped(AppointmentSelections::class, EloquentAppointmentSelections::class);
+        $this->app->scoped(IdentityBookings::class, EloquentIdentityBookings::class);
 
         // Запис за кодом посилання /b/{code} (задача 1.3.3) замість закритої заглушки ядра тенантності.
         $this->app->bind(ManageCodeResolver::class, DatabaseManageCodeResolver::class);

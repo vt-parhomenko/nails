@@ -2,6 +2,7 @@
 
 namespace App\Modules\Clients\Http\Resources;
 
+use App\Modules\Clients\Data\ChannelIdentityView;
 use App\Modules\Clients\Data\ClientView;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Support\ClientViews;
@@ -21,7 +22,10 @@ final class ClientResource extends JsonResource
 {
     private readonly ClientView $client;
 
-    public function __construct(Client|ClientView $client, private readonly string $timezone)
+    /**
+     * @param  list<ChannelIdentityView>|null  $channels  ідентичності в каналах — лише в картці (GET /clients/{id})
+     */
+    public function __construct(Client|ClientView $client, private readonly string $timezone, private readonly ?array $channels = null)
     {
         parent::__construct($client);
         $this->client = $client instanceof Client ? ClientViews::view($client) : $client;
@@ -67,6 +71,13 @@ final class ClientResource extends JsonResource
             'created_at' => (string) $this->moment($client->createdAt),
             /** Версія для `If-Match` у `PATCH`. */
             'version' => $client->version,
+            /**
+             * Клієнт у каналах (Telegram тощо): прив'язані за підтвердженим телефоном чи майстром, далі кандидати
+             * («Можливо, це …» — `POST /channel-identities/{id}/link`). Лише в картці клієнта.
+             */
+            'channels' => $this->when($this->channels !== null, fn (): array => collect($this->channels ?? [])
+                ->map(fn (ChannelIdentityView $identity): array => (new ChannelIdentityResource($identity, $this->timezone))->toArray(request()))
+                ->values()->all()),
         ];
     }
 

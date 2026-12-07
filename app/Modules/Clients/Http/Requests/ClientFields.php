@@ -34,7 +34,7 @@ final class ClientFields
     {
         $names = [];
 
-        foreach (['display_name', 'phone', 'notes', 'reason', 'q', 'from_client_id', 'into_client_id'] as $field) {
+        foreach (['display_name', 'phone', 'notes', 'reason', 'q', 'from_client_id', 'into_client_id', 'client_id'] as $field) {
             $names[$field] = (string) __("clients.attributes.{$field}");
         }
 

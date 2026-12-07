@@ -1,0 +1,10 @@
+{
+    "update_id": 900000009,
+    "message": {
+        "message_id": 9,
+        "from": {"id": 7770001, "is_bot": false, "first_name": "Олена", "last_name": "Фікстурна", "username": "olena_fixture", "language_code": "uk"},
+        "chat": {"id": 7770001, "type": "private"},
+        "date": 1796623620,
+        "write_access_allowed": {"web_app_name": "book"}
+    }
+}

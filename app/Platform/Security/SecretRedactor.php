@@ -24,7 +24,8 @@ use Throwable;
  * плейсхолдерами, без значень параметрів (і в зведенні, і в повідомленні запису). Імена клієнтів регулярним
  * виразом не розпізнати, тож тексти повідомлень і промпти в журнал не пишуться взагалі (арх. 14.5).
  *
- * Підключено до каналів журналу в config/logging.php (tap RedactSecretsInLogs).
+ * Підключено до каналів журналу в config/logging.php (tap RedactSecretsInLogs) і до Sentry (SentryScrubber у before_send
+ * і before_breadcrumb, задача 2.1.1).
  */
 final class SecretRedactor implements ProcessorInterface
 {
@@ -76,8 +77,8 @@ final class SecretRedactor implements ProcessorInterface
             '/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\|[A-Za-z0-9]{20,}/i' => self::REDACTED,
             // JWT (Mercure, Cloudflare Access): три base64url-частини, перша — заголовок {"…
             '/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/' => self::REDACTED,
-            // Токен Telegram-бота
-            '/\b\d{5,}:[A-Za-z0-9_-]{30,}/' => self::REDACTED,
+            // Токен Telegram-бота — і окремо, і в шляху Bot API (/bot<токен>/getMe: межі слова перед цифрами там немає)
+            '/(?<!\d)\d{5,}:[A-Za-z0-9_-]{30,}/' => self::REDACTED,
             // Код посилання керування записом: /b/{code}, /api/public/v1/b/{code}/… (12 символів [A-Za-z0-9])
             '#/b/[A-Za-z0-9]{12}(?![A-Za-z0-9])#' => '/b/'.self::REDACTED,
         ];
@@ -90,6 +91,23 @@ final class SecretRedactor implements ProcessorInterface
             static fn (array $m): string => PhoneNumber::mask($m[0]),
             $value,
         );
+    }
+
+    /**
+     * Те саме маскування для масиву поза журналом (скрабер Sentry, арх. 13.2.1): чутливі ключі, токени, телефони.
+     *
+     * @param  array<mixed>  $values
+     * @return array<mixed>
+     */
+    public static function redactValues(array $values): array
+    {
+        return self::redactArray($values, 0);
+    }
+
+    /** Одне значення з його ключем (метадані breadcrumb Sentry): чутливий ключ маскується повністю. */
+    public static function redactEntry(?string $key, mixed $value): mixed
+    {
+        return self::redactValue($key, $value, 0);
     }
 
     /**

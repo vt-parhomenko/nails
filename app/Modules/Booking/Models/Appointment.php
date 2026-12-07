@@ -22,6 +22,7 @@ use Illuminate\Support\Carbon;
  *
  * @property string $id
  * @property string $tenant_id
+ * @property string|null $channel_identity_id
  * @property string $public_id
  * @property string|null $manage_code_hash
  * @property Carbon|null $manage_code_expires_at

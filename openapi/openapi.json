@@ -3910,6 +3910,7 @@
         "/v1/clients/{client}": {
             "get": {
                 "operationId": "v1.clients.show",
+                "description": "\u041a\u0430\u0440\u0442\u043a\u0430 \u0437 \u043a\u0430\u043d\u0430\u043b\u0430\u043c\u0438 \u043a\u043b\u0456\u0454\u043d\u0442\u0430 (`channels`): Telegram-\u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u043e\u0441\u0442\u0456, \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u043d\u0456 \u0437\u0430 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u0438\u043c \u0442\u0435\u043b\u0435\u0444\u043e\u043d\u043e\u043c \u0447\u0438 \u043c\u0430\u0439\u0441\u0442\u0440\u043e\u043c,\n\u0456 \u043a\u0430\u043d\u0434\u0438\u0434\u0430\u0442\u0438 \u2014 \u00ab\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u0446\u0435 \u2026\u00bb \u0437 \u0434\u0456\u0454\u044e \u00ab\u041e\u0431'\u0454\u0434\u043d\u0430\u0442\u0438\u00bb (`POST /channel-identities/{id}/link`).",
                 "summary": "\u041a\u043b\u0456\u0454\u043d\u0442",
                 "tags": [
                     "Clients"
@@ -4518,6 +4519,179 @@
                     },
                     "422": {
                         "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/channel-identities/{identity}/link": {
+            "post": {
+                "operationId": "v1.channel-identities.link",
+                "description": "\u00ab\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u0446\u0435 \u041e\u043b\u0435\u043d\u0430\u00bb \u2192 \u00ab\u041e\u0431'\u0454\u0434\u043d\u0430\u0442\u0438\u00bb: \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u0456\u0441\u0442\u044c \u0441\u0442\u0430\u0454 `by_staff`, \u0456 \u0432 \u043a\u0430\u043d\u0430\u043b\u0456 (Telegram-\u0431\u043e\u0442, Mini App) \u043a\u043b\u0456\u0454\u043d\u0442 \u0431\u0430\u0447\u0438\u0442\u044c\n\u0443\u0441\u0456 \u0441\u0432\u043e\u0457 \u0437\u0430\u043f\u0438\u0441\u0438, \u0430 \u0440\u043e\u0437\u043c\u043e\u0432\u0430 \u0437'\u044f\u0432\u043b\u044f\u0454\u0442\u044c\u0441\u044f \u0432 \u043a\u043b\u0456\u0454\u043d\u0442\u0430. \u0423\u0436\u0435 \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u043d\u0430 \u0441\u0430\u043c\u0435 \u0434\u043e \u0446\u044c\u043e\u0433\u043e \u043a\u043b\u0456\u0454\u043d\u0442\u0430 (`verified` \u0447\u0438 `by_staff`) \u2014\n\u0431\u0435\u0437 \u0437\u043c\u0456\u043d. \u041d\u0435\u0432\u0456\u0434\u043e\u043c\u0438\u0439, \u043e\u0431'\u0454\u0434\u043d\u0430\u043d\u0438\u0439 \u0447\u0438 \u0432\u0438\u0434\u0430\u043b\u0435\u043d\u0438\u0439 \u043a\u043b\u0456\u0454\u043d\u0442 \u2014 422 \u0437 \u043f\u043e\u043b\u0435\u043c `client_id`. \u041b\u0438\u0448\u0435 \u0432\u043b\u0430\u0441\u043d\u0438\u043a.",
+                "summary": "\u041f\u0440\u0438\u0432'\u044f\u0437\u0430\u0442\u0438 \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u0456\u0441\u0442\u044c \u043a\u0430\u043d\u0430\u043b\u0443 \u0434\u043e \u043a\u043b\u0456\u0454\u043d\u0442\u0430",
+                "tags": [
+                    "Clients"
+                ],
+                "parameters": [
+                    {
+                        "name": "identity",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "required": true,
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "$ref": "#/components/schemas/LinkChannelIdentityRequest"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "description": "`ChannelIdentityResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ChannelIdentityResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
+                    },
+                    "422": {
+                        "$ref": "#/components/responses/ValidationException"
+                    },
+                    "401": {
+                        "$ref": "#/components/responses/AuthenticationException"
+                    },
+                    "429": {
+                        "$ref": "#/components/responses/ThrottleRequestsException"
+                    },
+                    "426": {
+                        "description": "\u0426\u044f \u0432\u0435\u0440\u0441\u0456\u044f \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443 \u0437\u0430\u0441\u0442\u0430\u0440\u0456\u043b\u0430. \u041e\u043d\u043e\u0432\u0456\u0442\u044c \u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043e\u043a. \u0420\u043e\u0437\u0448\u0438\u0440\u0435\u043d\u043d\u044f: `min_app_version` (`code`: `app_update_required`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    },
+                    "403": {
+                        "description": "\u041d\u0435\u0434\u043e\u0441\u0442\u0430\u0442\u043d\u044c\u043e \u043f\u0440\u0430\u0432. (`code`: `forbidden`)",
+                        "content": {
+                            "application/problem+json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/ProblemDetails"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/v1/channel-identities/{identity}/unlink": {
+            "post": {
+                "operationId": "v1.channel-identities.unlink",
+                "description": "\u0406\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u0456\u0441\u0442\u044c \u0441\u0442\u0430\u0454 `unlinked`: \u0443 \u043a\u0430\u043d\u0430\u043b\u0456 \u0432\u0438\u0434\u043d\u043e \u043b\u0438\u0448\u0435 \u0437\u0430\u043f\u0438\u0441\u0438, \u0441\u0442\u0432\u043e\u0440\u0435\u043d\u0456 \u043d\u0435\u044e \u0441\u0430\u043c\u043e\u044e, \u0430 \u0440\u043e\u0437\u043c\u043e\u0432\u0430 \u043b\u0438\u0448\u0430\u0454\u0442\u044c\u0441\u044f \u0431\u0435\u0437 \u043a\u043b\u0456\u0454\u043d\u0442\u0430\n(\u0457\u0457 \u0431\u0430\u0447\u0438\u0442\u044c \u043b\u0438\u0448\u0435 \u0432\u043b\u0430\u0441\u043d\u0438\u043a). \u0423\u0436\u0435 \u0440\u043e\u0437'\u0454\u0434\u043d\u0430\u043d\u0430 \u2014 \u0431\u0435\u0437 \u0437\u043c\u0456\u043d. \u041b\u0438\u0448\u0435 \u0432\u043b\u0430\u0441\u043d\u0438\u043a.",
+                "summary": "\u0420\u043e\u0437'\u0454\u0434\u043d\u0430\u0442\u0438 \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u0456\u0441\u0442\u044c \u043a\u0430\u043d\u0430\u043b\u0443 \u0437 \u043a\u043b\u0456\u0454\u043d\u0442\u043e\u043c",
+                "tags": [
+                    "Clients"
+                ],
+                "parameters": [
+                    {
+                        "name": "identity",
+                        "in": "path",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    },
+                    {
+                        "name": "X-App-Version",
+                        "in": "header",
+                        "description": "versionCode \u0437\u0431\u0456\u0440\u043a\u0438 Android-\u0437\u0430\u0441\u0442\u043e\u0441\u0443\u043d\u043a\u0443. \u0417\u0431\u0456\u0440\u043a\u0438, \u0441\u0442\u0430\u0440\u0448\u0456 \u0437\u0430 \u043c\u0456\u043d\u0456\u043c\u0430\u043b\u044c\u043d\u0443, \u043e\u0442\u0440\u0438\u043c\u0443\u044e\u0442\u044c 426.",
+                        "schema": {
+                            "type": "integer",
+                            "examples": [
+                                1
+                            ]
+                        }
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "`ChannelIdentityResource`",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "properties": {
+                                        "data": {
+                                            "$ref": "#/components/schemas/ChannelIdentityResource"
+                                        }
+                                    },
+                                    "required": [
+                                        "data"
+                                    ]
+                                }
+                            }
+                        }
+                    },
+                    "404": {
+                        "$ref": "#/components/responses/NotFoundHttpException"
                     },
                     "401": {
                         "$ref": "#/components/responses/AuthenticationException"
@@ -9792,6 +9966,101 @@
                 ],
                 "title": "CatalogCategoryResource"
             },
+            "ChannelIdentityResource": {
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string"
+                    },
+                    "channel": {
+                        "type": "string",
+                        "description": "\u041a\u0430\u043d\u0430\u043b: `telegram`, `viber`, `instagram`, `sms`.",
+                        "enum": [
+                            "telegram",
+                            "viber",
+                            "instagram",
+                            "sms"
+                        ]
+                    },
+                    "client_id": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u041a\u043b\u0456\u0454\u043d\u0442 \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u043e\u0441\u0442\u0456 \u0430\u0431\u043e `null` (\u043d\u0435 \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u043d\u0430)."
+                    },
+                    "link_status": {
+                        "type": "string",
+                        "description": "\u042f\u043a \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u043d\u0430: `verified` \u2014 \u0437\u0430 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u0438\u043c \u0442\u0435\u043b\u0435\u0444\u043e\u043d\u043e\u043c (\u0441\u0432\u0456\u0439 \u043a\u043e\u043d\u0442\u0430\u043a\u0442 \u0443 Telegram); `by_staff` \u2014 \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u0432\n\u043c\u0430\u0439\u0441\u0442\u0435\u0440; `candidate` \u2014 \u043d\u043e\u043c\u0435\u0440 \u043d\u0435 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043e (\u00ab\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u0446\u0435 \u2026\u00bb, \u00ab\u041e\u0431'\u0454\u0434\u043d\u0430\u0442\u0438\u00bb): \u0443 \u043a\u0430\u043d\u0430\u043b\u0456 \u0432\u0438\u0434\u043d\u043e \u043b\u0438\u0448\u0435 \u0437\u0430\u043f\u0438\u0441\u0438,\n\u0441\u0442\u0432\u043e\u0440\u0435\u043d\u0456 \u0441\u0430\u043c\u043e\u044e \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u0456\u0441\u0442\u044e; `unlinked` \u2014 \u0431\u0435\u0437 \u043a\u043b\u0456\u0454\u043d\u0442\u0430.",
+                        "enum": [
+                            "verified",
+                            "by_staff",
+                            "candidate",
+                            "unlinked"
+                        ]
+                    },
+                    "display_name": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u0406\u043c'\u044f \u0437 \u043f\u0440\u043e\u0444\u0456\u043b\u044e \u043a\u0430\u043d\u0430\u043b\u0443 \u0430\u0431\u043e `null`."
+                    },
+                    "username": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "Username \u0443 \u043a\u0430\u043d\u0430\u043b\u0456 (\u0431\u0435\u0437 `@`) \u0430\u0431\u043e `null`."
+                    },
+                    "phone": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "description": "\u0422\u0435\u043b\u0435\u0444\u043e\u043d \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u043e\u0441\u0442\u0456 \u0432 E.164 \u0430\u0431\u043e `null`."
+                    },
+                    "phone_verified": {
+                        "type": "boolean",
+                        "description": "\u0422\u0435\u043b\u0435\u0444\u043e\u043d \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043e (\u043a\u043b\u0456\u0454\u043d\u0442 \u043f\u043e\u0434\u0456\u043b\u0438\u0432\u0441\u044f \u0441\u0432\u043e\u0457\u043c \u043a\u043e\u043d\u0442\u0430\u043a\u0442\u043e\u043c)."
+                    },
+                    "can_message": {
+                        "type": "boolean",
+                        "description": "\u0411\u043e\u0442 \u043c\u043e\u0436\u0435 \u043d\u0430\u043f\u0438\u0441\u0430\u0442\u0438 \u043f\u0435\u0440\u0448\u0438\u043c: \u043a\u043b\u0456\u0454\u043d\u0442 \u043d\u0430\u0442\u0438\u0441\u043a\u0430\u0432 Start \u0447\u0438 \u0434\u0430\u0432 \u0434\u043e\u0437\u0432\u0456\u043b \u0456 \u043d\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0443\u0432\u0430\u0432 \u0431\u043e\u0442\u0430."
+                    },
+                    "bot_blocked": {
+                        "type": "boolean",
+                        "description": "\u041a\u043b\u0456\u0454\u043d\u0442 \u0437\u0430\u0431\u043b\u043e\u043a\u0443\u0432\u0430\u0432 \u0431\u043e\u0442\u0430: \u043d\u0430\u0433\u0430\u0434\u0443\u0432\u0430\u043d\u043d\u044f \u0439\u0434\u0443\u0442\u044c SMS."
+                    },
+                    "last_inbound_at": {
+                        "type": [
+                            "string",
+                            "null"
+                        ],
+                        "format": "date-time",
+                        "description": "\u041e\u0441\u0442\u0430\u043d\u043d\u0454 \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u043b\u0435\u043d\u043d\u044f \u0447\u0438 \u0434\u0456\u044f \u043a\u043b\u0456\u0454\u043d\u0442\u0430 \u0432 \u043a\u0430\u043d\u0430\u043b\u0456."
+                    },
+                    "created_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    }
+                },
+                "required": [
+                    "id",
+                    "channel",
+                    "client_id",
+                    "link_status",
+                    "display_name",
+                    "username",
+                    "phone",
+                    "phone_verified",
+                    "can_message",
+                    "bot_blocked",
+                    "last_inbound_at",
+                    "created_at"
+                ],
+                "title": "ChannelIdentityResource"
+            },
             "ClientDaysResource": {
                 "type": "object",
                 "properties": {
@@ -9985,6 +10254,104 @@
                     "version": {
                         "type": "integer",
                         "description": "\u0412\u0435\u0440\u0441\u0456\u044f \u0434\u043b\u044f `If-Match` \u0443 `PATCH`."
+                    },
+                    "channels": {
+                        "type": "array",
+                        "description": "\u041a\u043b\u0456\u0454\u043d\u0442 \u0443 \u043a\u0430\u043d\u0430\u043b\u0430\u0445 (Telegram \u0442\u043e\u0449\u043e): \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u043d\u0456 \u0437\u0430 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u0438\u043c \u0442\u0435\u043b\u0435\u0444\u043e\u043d\u043e\u043c \u0447\u0438 \u043c\u0430\u0439\u0441\u0442\u0440\u043e\u043c, \u0434\u0430\u043b\u0456 \u043a\u0430\u043d\u0434\u0438\u0434\u0430\u0442\u0438\n(\u00ab\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u0446\u0435 \u2026\u00bb \u2014 `POST /channel-identities/{id}/link`). \u041b\u0438\u0448\u0435 \u0432 \u043a\u0430\u0440\u0442\u0446\u0456 \u043a\u043b\u0456\u0454\u043d\u0442\u0430.",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "id": {
+                                    "type": "string"
+                                },
+                                "channel": {
+                                    "type": "string",
+                                    "description": "\u041a\u0430\u043d\u0430\u043b: `telegram`, `viber`, `instagram`, `sms`.",
+                                    "enum": [
+                                        "telegram",
+                                        "viber",
+                                        "instagram",
+                                        "sms"
+                                    ]
+                                },
+                                "client_id": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "\u041a\u043b\u0456\u0454\u043d\u0442 \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u043e\u0441\u0442\u0456 \u0430\u0431\u043e `null` (\u043d\u0435 \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u043d\u0430)."
+                                },
+                                "link_status": {
+                                    "type": "string",
+                                    "description": "\u042f\u043a \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u043d\u0430: `verified` \u2014 \u0437\u0430 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u0438\u043c \u0442\u0435\u043b\u0435\u0444\u043e\u043d\u043e\u043c (\u0441\u0432\u0456\u0439 \u043a\u043e\u043d\u0442\u0430\u043a\u0442 \u0443 Telegram); `by_staff` \u2014 \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u0432\n\u043c\u0430\u0439\u0441\u0442\u0435\u0440; `candidate` \u2014 \u043d\u043e\u043c\u0435\u0440 \u043d\u0435 \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043e (\u00ab\u041c\u043e\u0436\u043b\u0438\u0432\u043e, \u0446\u0435 \u2026\u00bb, \u00ab\u041e\u0431'\u0454\u0434\u043d\u0430\u0442\u0438\u00bb): \u0443 \u043a\u0430\u043d\u0430\u043b\u0456 \u0432\u0438\u0434\u043d\u043e \u043b\u0438\u0448\u0435 \u0437\u0430\u043f\u0438\u0441\u0438,\n\u0441\u0442\u0432\u043e\u0440\u0435\u043d\u0456 \u0441\u0430\u043c\u043e\u044e \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u0456\u0441\u0442\u044e; `unlinked` \u2014 \u0431\u0435\u0437 \u043a\u043b\u0456\u0454\u043d\u0442\u0430.",
+                                    "enum": [
+                                        "verified",
+                                        "by_staff",
+                                        "candidate",
+                                        "unlinked"
+                                    ]
+                                },
+                                "display_name": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "\u0406\u043c'\u044f \u0437 \u043f\u0440\u043e\u0444\u0456\u043b\u044e \u043a\u0430\u043d\u0430\u043b\u0443 \u0430\u0431\u043e `null`."
+                                },
+                                "username": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "Username \u0443 \u043a\u0430\u043d\u0430\u043b\u0456 (\u0431\u0435\u0437 `@`) \u0430\u0431\u043e `null`."
+                                },
+                                "phone": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "description": "\u0422\u0435\u043b\u0435\u0444\u043e\u043d \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u043e\u0441\u0442\u0456 \u0432 E.164 \u0430\u0431\u043e `null`."
+                                },
+                                "phone_verified": {
+                                    "type": "boolean",
+                                    "description": "\u0422\u0435\u043b\u0435\u0444\u043e\u043d \u043f\u0456\u0434\u0442\u0432\u0435\u0440\u0434\u0436\u0435\u043d\u043e (\u043a\u043b\u0456\u0454\u043d\u0442 \u043f\u043e\u0434\u0456\u043b\u0438\u0432\u0441\u044f \u0441\u0432\u043e\u0457\u043c \u043a\u043e\u043d\u0442\u0430\u043a\u0442\u043e\u043c)."
+                                },
+                                "can_message": {
+                                    "type": "boolean",
+                                    "description": "\u0411\u043e\u0442 \u043c\u043e\u0436\u0435 \u043d\u0430\u043f\u0438\u0441\u0430\u0442\u0438 \u043f\u0435\u0440\u0448\u0438\u043c: \u043a\u043b\u0456\u0454\u043d\u0442 \u043d\u0430\u0442\u0438\u0441\u043a\u0430\u0432 Start \u0447\u0438 \u0434\u0430\u0432 \u0434\u043e\u0437\u0432\u0456\u043b \u0456 \u043d\u0435 \u0437\u0430\u0431\u043b\u043e\u043a\u0443\u0432\u0430\u0432 \u0431\u043e\u0442\u0430."
+                                },
+                                "bot_blocked": {
+                                    "type": "boolean",
+                                    "description": "\u041a\u043b\u0456\u0454\u043d\u0442 \u0437\u0430\u0431\u043b\u043e\u043a\u0443\u0432\u0430\u0432 \u0431\u043e\u0442\u0430: \u043d\u0430\u0433\u0430\u0434\u0443\u0432\u0430\u043d\u043d\u044f \u0439\u0434\u0443\u0442\u044c SMS."
+                                },
+                                "last_inbound_at": {
+                                    "type": [
+                                        "string",
+                                        "null"
+                                    ],
+                                    "format": "date-time",
+                                    "description": "\u041e\u0441\u0442\u0430\u043d\u043d\u0454 \u043f\u043e\u0432\u0456\u0434\u043e\u043c\u043b\u0435\u043d\u043d\u044f \u0447\u0438 \u0434\u0456\u044f \u043a\u043b\u0456\u0454\u043d\u0442\u0430 \u0432 \u043a\u0430\u043d\u0430\u043b\u0456."
+                                },
+                                "created_at": {
+                                    "type": "string",
+                                    "format": "date-time"
+                                }
+                            },
+                            "required": [
+                                "id",
+                                "channel",
+                                "client_id",
+                                "link_status",
+                                "display_name",
+                                "username",
+                                "phone",
+                                "phone_verified",
+                                "can_message",
+                                "bot_blocked",
+                                "last_inbound_at",
+                                "created_at"
+                            ]
+                        }
                     }
                 },
                 "required": [
@@ -11062,6 +11429,21 @@
                     "version"
                 ],
                 "title": "LandingResource"
+            },
+            "LinkChannelIdentityRequest": {
+                "type": "object",
+                "description": "POST /api/v1/channel-identities/{id}/link (\u0430\u0440\u0445. 4.5, 7.4; \u0437\u0430\u0434\u0430\u0447\u0430 2.1.1).",
+                "properties": {
+                    "client_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "\u041a\u043b\u0456\u0454\u043d\u0442, \u0434\u043e \u044f\u043a\u043e\u0433\u043e \u043f\u0440\u0438\u0432'\u044f\u0437\u0430\u0442\u0438 \u0456\u0434\u0435\u043d\u0442\u0438\u0447\u043d\u0456\u0441\u0442\u044c: \u0443 \u043a\u0430\u043d\u0430\u043b\u0456 \u0441\u0442\u0430\u043d\u0443\u0442\u044c \u0432\u0438\u0434\u0438\u043c\u0456 \u0432\u0441\u0456 \u0439\u043e\u0433\u043e \u0437\u0430\u043f\u0438\u0441\u0438."
+                    }
+                },
+                "required": [
+                    "client_id"
+                ],
+                "title": "LinkChannelIdentityRequest"
             },
             "ManageRescheduleRequest": {
                 "type": "object",

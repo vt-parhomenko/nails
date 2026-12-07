@@ -14,6 +14,7 @@ use App\Modules\Booking\Support\ManageCode;
 use App\Modules\Catalog\Http\Controllers\CatalogController;
 use App\Modules\Catalog\Http\Controllers\ServiceController;
 use App\Modules\Catalog\Http\Controllers\StaffServiceController;
+use App\Modules\Clients\Http\Controllers\ChannelIdentityController;
 use App\Modules\Clients\Http\Controllers\ClientController;
 use App\Modules\Clients\Http\Controllers\ClientMergeController;
 use App\Modules\Clients\Http\Controllers\PublicConsentController;
@@ -172,6 +173,11 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::post('client-merges/{merge}/revert', [ClientMergeController::class, 'revert'])
                 ->where(['merge' => RoutePatterns::UUID])
                 ->name('client-merges.revert');
+            // Ідентичності клієнтів у каналах: «Об'єднати» кандидата й роз'єднання (задача 2.1.1, арх. 4.5).
+            Route::prefix('channel-identities/{identity}')->where(['identity' => RoutePatterns::UUID])->name('channel-identities.')->group(function () {
+                Route::post('link', [ChannelIdentityController::class, 'link'])->name('link');
+                Route::post('unlink', [ChannelIdentityController::class, 'unlink'])->name('unlink');
+            });
 
             Route::get('services', [ServiceController::class, 'index'])->name('services.index');
             Route::post('services', [ServiceController::class, 'store'])->name('services.store');

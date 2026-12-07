@@ -62,6 +62,10 @@
         <env name="OPENROUTER_KEY_HASH_BENCH" value="" force="true"/>
         <env name="OPENROUTER_BENCH_API_KEY" value="" force="true"/>
         <env name="AI_USER_HASH_KEY" value="test-user-hash-key" force="true"/>
+        <!-- Секрети каналів (задача 2.1.1, арх. 13.2.1): ключ лише для тестів; ротацію тести задають самі. -->
+        <env name="CHANNEL_SECRETS_KEY" value="base64:n3k8Dz58LuFlk2dEmJpcmR2bAXeL+HsOCM5sbMnRfh8=" force="true"/>
+        <env name="CHANNEL_SECRETS_PREVIOUS_KEYS" value="" force="true"/>
+        <env name="SENTRY_LARAVEL_DSN" value="" force="true"/>
         <env name="AI_STUB_TRANSCRIPT" value="" force="true"/>
         <env name="AI_PAYLOADS_ENABLED" value="true" force="true"/>
         <env name="QUEUE_CONNECTION" value="sync" force="true"/>

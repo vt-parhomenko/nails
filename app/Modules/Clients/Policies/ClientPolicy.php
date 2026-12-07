@@ -26,4 +26,10 @@ final class ClientPolicy
     {
         return $member->isOwner();
     }
+
+    /** Прив'язати чи роз'єднати ідентичність каналу (задача 2.1.1) — як склейка: зачіпає записи клієнта в каналі. */
+    public function linkChannel(Member $member): bool
+    {
+        return $member->isOwner();
+    }
 }

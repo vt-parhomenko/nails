@@ -41,6 +41,8 @@ x-ci-env: &ci-env
   DB_TEST_ADMIN_PASSWORD: nails
   REDIS_QUEUE_HOST: redis-queue
   REDIS_CACHE_HOST: redis-cache
+  # Ключ секретів каналів лише для CI (арх. 13.2.1): без нього застосунок не стартує.
+  CHANNEL_SECRETS_KEY: base64:Yz8nHVLpYVBxHr7mAhSVV/ccQj+NyDVK470M9Yd25g0=
 
 services:
 

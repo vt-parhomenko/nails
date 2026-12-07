@@ -1,0 +1,9 @@
+{
+    "update_id": 900000006,
+    "callback_query": {
+        "id": "4382bfdwdsb323b2d9",
+        "from": {"id": 7770001, "is_bot": false, "first_name": "Олена", "last_name": "Фікстурна", "username": "olena_fixture", "language_code": "uk"},
+        "chat_instance": "-8473629181",
+        "data": "c:Q9v2LmXr"
+    }
+}

@@ -46,8 +46,9 @@ final class ProblemRenderer
 
     public static function handles(Request $request): bool
     {
-        // internal/* — службові маршрути середовища eval (evals агента майстра, задача 1.5.7): раннеру теж problem+json.
-        return $request->is('api/*') || $request->is('internal/*');
+        // internal/* — службові маршрути середовища eval (evals агента майстра, задача 1.5.7): раннеру теж problem+json;
+        // webhooks/* — вебхуки каналів (задача 2.1.1).
+        return $request->is('api/*') || $request->is('internal/*') || $request->is('webhooks/*');
     }
 
     public static function render(Throwable $e, Request $request): ?Response

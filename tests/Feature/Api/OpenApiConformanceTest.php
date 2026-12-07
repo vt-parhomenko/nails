@@ -34,7 +34,8 @@ it('answers every JSON probe of the isolation matrix as openapi.json describes',
     $checked = 0;
 
     foreach (IsolationProbes::between($this->a, $this->b) as $probe) {
-        if ($probe->html) {
+        // Вебхуки каналів (2.1.1, арх. 7.6) — не API майстра: їх формат задає канал, а не openapi.json.
+        if ($probe->html || str_starts_with($probe->route, 'POST webhooks/')) {
             continue;
         }
 

@@ -169,3 +169,14 @@ it('keeps the appointment manage code out of the access log', function () {
         ->toContain('https://example.ua/b/REDACTED')
         ->not->toContain($code);
 });
+
+it('keeps the Telegram webhook secret out of the access log', function () {
+    // Задача 2.1.1 (арх. 13.2.1): Telegram шле секрет вебхука заголовком кожного запиту на /webhooks/telegram/{uuid}.
+    $secret = 'webhook-secret-0123456789abcdefghijklmnopqrstuvwxyz-ABCDEFGHIJ';
+
+    [$uris, $output] = accessLog(['/webhooks/telegram/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'], ['X-Telegram-Bot-Api-Secret-Token' => $secret]);
+
+    expect($uris)->toBe(['/webhooks/telegram/0193a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b'])
+        ->and($output)->toContain('X-Telegram-Bot-Api-Secret-Token')->toContain('REDACTED')
+        ->not->toContain($secret);
+});

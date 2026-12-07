@@ -35,6 +35,7 @@ use Tests\Support\Ai\OpenRouterFake;
 use Tests\Support\Api\MasterApi;
 use Tests\Support\Api\PublicApi;
 use Tests\Support\Media\TestPhotos;
+use Tests\Support\Messaging\Channels;
 use Tests\Support\Schema\Seed;
 use Tests\TestCase;
 
@@ -93,6 +94,10 @@ final readonly class TenantFixture
         public string $agentTurn,
         /** План дій агента (1.5.6): виконаний і відкочений (є й план відкату). */
         public string $agentPlan,
+        /** Бот Telegram тенанта (2.1.1): секрет вебхука — Channels::SECRET. */
+        public string $channelAccount,
+        /** Ідентичність клієнтки $client у боті (by_staff) з розмовою й повідомленнями. */
+        public string $channelIdentity,
     ) {}
 
     public static function create(TestCase $test, string $label): self
@@ -127,12 +132,6 @@ final readonly class TenantFixture
         $client = Seed::client($tenant, self::phone());
         $mergedClient = Seed::client($tenant, self::phone());
         Seed::db()->table('client_aliases')->insert(['tenant_id' => $tenant, 'client_id' => $client, 'alias_normalized' => 'іра', 'source' => 'manual']);
-        Seed::db()->table('channel_identities')->insert([
-            'tenant_id' => $tenant,
-            'channel' => 'telegram',
-            'external_user_id' => (string) random_int(100_000_000, 999_999_999),
-            'client_id' => $client,
-        ]);
         PublicApi::consent();
 
         $api = fn (string $method, string $uri, array $body = [], array $headers = []): TestResponse => self::call($test, $ownerToken, $method, $uri, $body, $headers);
@@ -158,6 +157,21 @@ final readonly class TenantFixture
         ])->assertCreated()->json('data.id');
         $apiClient = $api('POST', '/api/v1/clients', ['display_name' => 'Оксана', 'phone' => self::localPhone()])->assertCreated()->json('data.id');
         $merge = $api('POST', '/api/v1/clients/merge', ['from_client_id' => $mergedClient, 'into_client_id' => $client])->assertCreated()->json('data.id');
+
+        // Канали (2.1.1): бот тенанта, клієнтка пише йому (вебхук → inbound_events → ідентичність, розмова, повідомлення
+        // на фейковому драйвері telegram), власниця прив'язує ідентичність до клієнтки; токен deep link на неї.
+        Channels::useFakeDriver();
+        $channelAccount = Channels::account($tenant);
+        $telegramUser = random_int(100_000_000, 999_999_999);
+        foreach (['start', 'text'] as $n => $fixture) {
+            Channels::deliver($test, $channelAccount, Channels::from($telegramUser, $fixture, $n + 1))->assertOk();
+        }
+        $channelIdentity = (string) Seed::db()->table('channel_identities')->where('tenant_id', $tenant)->where('external_user_id', (string) $telegramUser)->value('id');
+        $api('POST', "/api/v1/channel-identities/{$channelIdentity}/link", ['client_id' => $client])->assertOk();
+        Seed::db()->table('channel_link_tokens')->insert([
+            'tenant_id' => $tenant, 'token_hash' => hash('sha256', Str::random(32)), 'purpose' => 'client_link', 'client_id' => $client,
+            'channel_identity_id' => $channelIdentity, 'expires_at' => now()->addDay(),
+        ]);
 
         $book = fn (string $token, array $body): string => self::call(
             $test, $token, 'POST', '/api/v1/appointments', $body, ['Idempotency-Key' => (string) Str::uuid()],
@@ -222,6 +236,8 @@ final readonly class TenantFixture
             monday: $monday->toDateString(),
             agentTurn: $agentTurn,
             agentPlan: $agentPlan,
+            channelAccount: $channelAccount,
+            channelIdentity: $channelIdentity,
         );
     }
 

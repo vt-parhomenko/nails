@@ -18,6 +18,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\Api\MasterApi;
 use Tests\Support\Billing\Credits;
+use Tests\Support\Messaging\Channels;
 use Tests\Support\Schema\Seed;
 
 /*
@@ -205,10 +206,14 @@ it('leaves no personal data of the client in any table', function () {
         'rendered_sha256' => str_repeat('b', 64), 'purpose' => 'booking_and_reminders', 'source' => 'web',
         'ip_truncated' => '203.0.113.0', 'user_agent_hash' => $userAgentHash, 'evidence' => json_encode(['appointment_id' => $appointment]),
     ]);
-    Seed::db()->table('channel_identities')->insert([
-        'id' => (string) Str::uuid7(), 'tenant_id' => $this->tenant, 'channel' => 'telegram', 'external_user_id' => 'tg-7770001',
-        'client_id' => $client, 'profile' => json_encode(['username' => 'yaroslava_pd', 'first_name' => 'Ярослава']), 'phone_e164' => '+380671239876',
-    ]);
+    // Telegram (задача 2.1.1): клієнтка пише боту й ділиться своїм контактом — ідентичність, розмова, повідомлення й сирі
+    // вхідні події з її іменем, username, телефоном і текстом.
+    Channels::useFakeDriver();
+    $account = Channels::account($this->tenant);
+    $profile = ['id' => 987650123, 'first_name' => 'Ярослава', 'last_name' => 'Стиранко', 'username' => 'yaroslava_pd'];
+    Channels::deliver($this, $account, Channels::from(987650123, 'text', 1, ['message' => ['from' => $profile, 'text' => 'Добрий день, це Ярослава, ПД-321']]))->assertOk();
+    Channels::deliver($this, $account, Channels::from(987650123, 'contact_own', 2, ['message' => ['from' => $profile, 'contact' => ['phone_number' => '380671239876', 'first_name' => 'Ярослава']]]))->assertOk();
+    expect(Seed::db()->table('channel_identities')->where('external_user_id', '987650123')->value('client_id'))->toBe($client);
     app(TenantDb::class)->run($this->tenant, fn ($db) => app(RememberClientAlias::class)->handle($db, $this->tenant, $client, 'Ярчик'));
     // ПД, які могли б потрапити в append-only журнали: їх прибирає scrub_client_pii().
     Seed::db()->table('action_log')->insert([
@@ -224,7 +229,7 @@ it('leaves no personal data of the client in any table', function () {
 
     // «Ярослав» — і відмінки в командах майстра («запиши Ярославу»), «Ярославо» — у тексті розсилки.
     $needles = ['Ярослав', 'Стиранко', 'Ярка', 'Злитенко', '671239876', '501239876', 'ПД-777', 'ПД-555', 'ПД-888', 'ПД-999', 'ПД-444',
-        'ярчик', 'yaroslava_pd', 'tg-7770001', '203.0.113', $userAgentHash];
+        'ярчик', 'yaroslava_pd', '987650123', 'ПД-321', '203.0.113', $userAgentHash];
 
     // Журнал дій застосунку (GET /action-log, задача 1.6.6) показує видиму клієнтку коротким ім'ям — до стирання.
     $journal = fn (): string => (string) json_encode(eraseApi($this, 'GET', 'action-log?per_page=100')->assertOk()->json(), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
@@ -232,7 +237,7 @@ it('leaves no personal data of the client in any table', function () {
 
     expect(array_keys(tablesContaining($needles)))->toEqualCanonicalizing([
         'action_log', 'appointment_events', 'appointments', 'channel_identities', 'client_aliases', 'client_consents', 'client_merges',
-        'clients', 'idempotency_keys',
+        'clients', 'idempotency_keys', 'messages', 'inbound_events',
         'agent_sessions', 'agent_turns', 'agent_steps', 'ai_payloads', 'voice_inputs', 'action_plans', 'action_items', 'ai_feedback',
     ])
         ->and(Storage::disk('voice')->allFiles())->toHaveCount(2);
@@ -271,7 +276,8 @@ it('leaves no personal data of the client in any table', function () {
         ->and(Seed::db()->table('usage_events')->where('turn_id', $ai['turns'][0])->count())->toBe(1)
         ->and(Seed::db()->table('voice_inputs')->whereIn('id', $ai['voice'])->whereNull('audio_path')->whereNotNull('audio_deleted_at')->where('keep_for_dataset', false)->count())->toBe(2)
         ->and(Storage::disk('voice')->allFiles())->toBe([])
-        ->and(CarbonImmutable::parse((string) Seed::db()->table('action_plans')->where('id', $ai['plan'])->value('expires_at'))->lessThanOrEqualTo(CarbonImmutable::now()->addSecond()))->toBeTrue()
+        // Відкритий план прострочено моментом БД (now() у SQL не підкоряється годиннику тесту).
+        ->and(Seed::db()->selectOne('select expires_at <= now() as expired from action_plans where id = ?', [$ai['plan']])->expired)->toBeTrue()
         ->and(json_decode((string) Seed::db()->table('action_items')->where('plan_id', $ai['plan'])->value('options'), true)['client'][0]['label'])
         ->toBe(__('clients.erased_name').' '.__('clients.erased_name'))
         ->and(json_decode((string) Seed::db()->table('ai_feedback')->where('turn_id', $ai['turns'][0])->value('diff'), true))->toBe(['erased' => true]);

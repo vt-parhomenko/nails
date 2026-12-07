@@ -36,9 +36,20 @@ use App\Modules\Clients\Enums\ClientAliasSource;
 use App\Modules\Clients\Enums\ConsentDocumentKind;
 use App\Modules\Clients\Enums\ConsentSource;
 use App\Modules\Clients\Enums\IdentityChannel;
+use App\Modules\Clients\Enums\IdentityLinkStatus;
+use App\Modules\Clients\Enums\IdentityPhoneSource;
 use App\Modules\Clients\Enums\MergeReason;
 use App\Modules\Identity\Enums\MembershipRole;
 use App\Modules\Identity\Enums\MembershipStatus;
+use App\Modules\Messaging\Enums\ChannelAccountStatus;
+use App\Modules\Messaging\Enums\ChannelKind;
+use App\Modules\Messaging\Enums\ConversationAiState;
+use App\Modules\Messaging\Enums\InboundSource;
+use App\Modules\Messaging\Enums\LinkTokenPurpose;
+use App\Modules\Messaging\Enums\MessageAuthor;
+use App\Modules\Messaging\Enums\MessageDeliveryStatus;
+use App\Modules\Messaging\Enums\MessageDirection;
+use App\Modules\Messaging\Enums\MessageGuardStatus;
 use App\Modules\Notifications\Enums\StaffNotificationType;
 use App\Modules\Scheduling\Enums\ConfirmationMode;
 use App\Modules\Scheduling\Enums\ExceptionMode;
@@ -397,6 +408,18 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [MergeReason::class, 'client_merges', 'client_merges_reason_check'],
     [ActorKind::class, 'client_merges', 'client_merges_performed_by_type_check'],
     [IdentityChannel::class, 'channel_identities', 'channel_identities_channel_check'],
+    [IdentityLinkStatus::class, 'channel_identities', 'channel_identities_link_status_check'],
+    [IdentityPhoneSource::class, 'channel_identities', 'channel_identities_phone_source_check'],
+    [ChannelKind::class, 'channel_accounts', 'channel_accounts_channel_check'],
+    [ChannelAccountStatus::class, 'channel_accounts', 'channel_accounts_status_check'],
+    [InboundSource::class, 'inbound_events', 'inbound_events_source_check'],
+    [LinkTokenPurpose::class, 'channel_link_tokens', 'channel_link_tokens_purpose_check'],
+    [ChannelKind::class, 'conversations', 'conversations_channel_check'],
+    [ConversationAiState::class, 'conversations', 'conversations_ai_state_check'],
+    [MessageDirection::class, 'messages', 'messages_direction_check'],
+    [MessageAuthor::class, 'messages', 'messages_author_type_check'],
+    [MessageDeliveryStatus::class, 'messages', 'messages_delivery_status_check'],
+    [MessageGuardStatus::class, 'messages', 'messages_guard_status_check'],
     [ConsentDocumentKind::class, 'consent_documents', 'consent_documents_kind_check'],
     [AppointmentStatus::class, 'appointments', 'appointments_status_check'],
     [AppointmentSource::class, 'appointments', 'appointments_source_check'],

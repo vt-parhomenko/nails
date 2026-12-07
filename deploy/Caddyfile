@@ -66,7 +66,8 @@
 		# Поле request>uri приймає лише один фільтр, тож шлях і параметри — одним multi_regexp (Caddy 2.11). Новий
 		# query-параметр з ПД чи секрет у шляху додається сюди й у тест.
 		# Referer — про всяк випадок теж: сторінка /b/{code} має Referrer-Policy: no-referrer, але старий чи нестандартний
-		# браузер міг би передати її адресу в запитах до API.
+		# браузер міг би передати її адресу в запитах до API. Заголовки Authorization і Cookie Caddy не пише й так, а секрет
+		# вебхука Telegram (X-Telegram-Bot-Api-Secret-Token) — замінюється.
 		format filter {
 			wrap {$CADDY_SERVER_LOGGER}
 			fields {
@@ -75,6 +76,8 @@
 					regexp "([?&](?:authorization|q|cursor)=)[^&#]*" "${1}REDACTED"
 				}
 				request>headers>Referer regexp "/b/[^/?.#]+" "/b/REDACTED"
+				# Секрет вебхука Telegram (задача 2.1.1, арх. 13.2.1): заголовок запиту на /webhooks/telegram/{uuid}.
+				request>headers>X-Telegram-Bot-Api-Secret-Token replace REDACTED
 			}
 		}
 	}

@@ -15,6 +15,7 @@
         "laravel/sanctum": "4.5.0",
         "laravel/tinker": "3.2.0",
         "propaganistas/laravel-phone": "6.1.0",
+        "sentry/sentry-laravel": "4.31.0",
         "web-token/jwt-library": "4.3.1"
     },
     "require-dev": {

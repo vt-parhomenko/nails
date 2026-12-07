@@ -11,6 +11,7 @@ use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\Api\MasterApi;
 use Tests\Support\Api\PublicApi;
+use Tests\Support\Messaging\Channels;
 use Tests\Support\Schema\Seed;
 
 /*
@@ -345,7 +346,8 @@ describe('merge and revert', function () {
             'rendered_sha256' => str_repeat('b', 64), 'purpose' => 'booking_and_reminders', 'source' => 'web',
         ]);
         $identity = Seed::db()->table('channel_identities')->insertGetId([
-            'id' => (string) Str::uuid7(), 'tenant_id' => $this->tenant, 'channel' => 'telegram', 'external_user_id' => '12345', 'client_id' => $from,
+            'id' => (string) Str::uuid7(), 'tenant_id' => $this->tenant, 'channel' => 'telegram', 'channel_account_id' => Channels::account($this->tenant),
+            'external_user_id' => '12345', 'client_id' => $from, 'link_status' => 'by_staff',
         ]);
         app(TenantDb::class)->run($this->tenant, function ($db) use ($from, $into) {
             app(RememberClientAlias::class)->handle($db, $this->tenant, $from, 'Леночка');

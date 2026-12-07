@@ -16,6 +16,7 @@ use App\Modules\Clients\Http\Requests\UpdateClientRequest;
 use App\Modules\Clients\Http\Resources\ClientResource;
 use App\Modules\Clients\Models\Client;
 use App\Modules\Clients\Policies\ClientPolicy;
+use App\Modules\Clients\Support\ChannelIdentityViews;
 use App\Modules\Clients\Support\ClientViews;
 use App\Modules\Identity\Contracts\MemberDirectory;
 use App\Modules\Identity\Data\Member;
@@ -73,13 +74,17 @@ final class ClientController
     /**
      * Клієнт.
      *
+     * Картка з каналами клієнта (`channels`): Telegram-ідентичності, прив'язані за підтвердженим телефоном чи майстром,
+     * і кандидати — «Можливо, це …» з дією «Об'єднати» (`POST /channel-identities/{id}/link`).
+     *
      * @throws NotFoundHttpException
      */
-    public function show(string $client, MemberDirectory $members, TenantDirectory $tenants, ClientViews $views): ClientResource
+    public function show(string $client, MemberDirectory $members, TenantDirectory $tenants, ClientViews $views, ChannelIdentityViews $identities): ClientResource
     {
         $member = self::member($members);
+        $view = self::view($views, $member, $client);
 
-        return new ClientResource(self::view($views, $member, $client), self::timezone($tenants, $member));
+        return new ClientResource($view, self::timezone($tenants, $member), $identities->forClients([$view->id])[$view->id] ?? []);
     }
 
     /**

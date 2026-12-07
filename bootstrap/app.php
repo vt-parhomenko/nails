@@ -7,6 +7,7 @@ use App\Platform\Http\Middleware\PreventCaching;
 use App\Platform\Http\Middleware\ProtectSecretUrl;
 use App\Platform\Http\Middleware\RequireIfMatch;
 use App\Platform\Http\ProblemRenderer;
+use App\Platform\Tenancy\Middleware\TenantFromChannelAccount;
 use App\Platform\Tenancy\Middleware\TenantFromManageCode;
 use App\Platform\Tenancy\Middleware\TenantFromSlug;
 use App\Platform\Tenancy\Middleware\TenantFromToken;
@@ -31,6 +32,9 @@ return Application::configure(basePath: dirname(__DIR__))
         // Публічні сторінки клієнтів (/{slug}/book тощо, арх. 11.3) — окрема група без сесії, cookies і CSRF.
         then: function (): void {
             Route::middleware('public')->group(base_path('routes/public.php'));
+
+            // Вебхуки каналів (задача 2.1.1, арх. 7.6): без сесії й CSRF, тенант — за акаунтом в адресі.
+            Route::group([], base_path('routes/webhooks.php'));
 
             // Evals агента майстра (арх. 8.10, задача 1.5.7): /internal/ai-eval/* існує лише в середовищі eval.
             if (app()->environment('eval')) {
@@ -61,6 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'tenant.manual' => TenantManual::class,
             'tenant.slug' => TenantFromSlug::class,
             'tenant.manage_code' => TenantFromManageCode::class,
+            'tenant.channel_account' => TenantFromChannelAccount::class,
             // Мінімальна збірка Android-застосунку (арх. 7.1).
             'api.version' => EnsureSupportedAppVersion::class,
             // Idempotency-Key і повтор збереженої відповіді (арх. 7.8): idempotent:{scope}.
@@ -97,7 +102,7 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
-            fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
+            fn (Request $request) => $request->is('api/*') || $request->is('webhooks/*') || $request->expectsJson(),
         );
 
         // Усі помилки /api/* — application/problem+json з машинним кодом (арх. 7.1, 7.11).

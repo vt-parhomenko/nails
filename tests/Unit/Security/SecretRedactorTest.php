@@ -37,6 +37,12 @@ it('masks access tokens, JWT and bot tokens', function (string $secret) {
     'telegram bot token' => '1234567890:AAH5x_example-bot-token-value-0123456789',
 ]);
 
+it('masks a bot token inside a Bot API URL', function () {
+    // Задача 2.1.1 (арх. 13.2.1): у шляху /bot<токен>/ межі слова перед цифрами немає.
+    expect(redactRecord('GET https://api.telegram.org/bot1234567890:AAH5x_example-bot-token-value-0123456789/getMe failed')->message)
+        ->toBe('GET https://api.telegram.org/bot'.SecretRedactor::REDACTED.'/getMe failed');
+});
+
 it('masks the appointment manage code in paths and URLs', function () {
     $redacted = SecretRedactor::REDACTED;
 

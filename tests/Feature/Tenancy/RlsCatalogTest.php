@@ -38,10 +38,10 @@ it('checks the tenant tables built by the migration macros', function () {
     ))->pluck('relname')->sort()->values()->all();
 
     expect($tables)->toBe([
-        'action_items', 'action_log', 'action_plans', 'agent_refs', 'agent_sessions', 'agent_steps', 'agent_turns', 'ai_feedback', 'ai_payloads', 'ai_settings', 'appointment_events', 'appointment_items', 'appointments', 'booking_rules', 'channel_identities',
-        'client_aliases', 'client_consents', 'client_merges', 'clients',
+        'action_items', 'action_log', 'action_plans', 'agent_refs', 'agent_sessions', 'agent_steps', 'agent_turns', 'ai_feedback', 'ai_payloads', 'ai_settings', 'appointment_events', 'appointment_items', 'appointments', 'booking_rules', 'channel_accounts', 'channel_identities',
+        'channel_link_tokens', 'client_aliases', 'client_consents', 'client_merges', 'clients', 'conversations',
         'credit_allowances', 'credit_balances', 'credit_daily_usage', 'credit_ledger',
-        'idempotency_keys', 'portfolio_items', 'rls_probe_comments', 'rls_probe_events', 'rls_probe_notes',
+        'idempotency_keys', 'inbound_events', 'messages', 'portfolio_items', 'rls_probe_comments', 'rls_probe_events', 'rls_probe_notes',
         'schedule_exception_intervals', 'schedule_exceptions', 'schedule_template_intervals', 'schedule_templates',
         'service_addons', 'service_aliases', 'service_combo_items', 'services', 'staff', 'staff_notifications', 'staff_services',
         'tenant_landing', 'tenant_slug_history', 'tenants', 'usage_events', 'voice_inputs',

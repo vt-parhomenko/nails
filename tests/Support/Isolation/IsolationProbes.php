@@ -3,6 +3,7 @@
 namespace Tests\Support\Isolation;
 
 use Tests\Support\Isolation\IsolationProbe as P;
+use Tests\Support\Messaging\Channels;
 use Tests\Support\Schema\Seed;
 
 /**
@@ -235,6 +236,16 @@ final class IsolationProbes
             new P('GET api/v1/clients/{}/history', 'other', $owner, 'GET', "{$foreignClient}/history", expect: [404]),
             new P('GET api/v1/clients/{}/history', 'own', $owner, 'GET', "/api/v1/clients/{$s->client}/history"),
             new P('POST api/v1/client-merges/{}/revert', 'other', $owner, 'POST', "/api/v1/client-merges/{$o->merge}/revert", expect: [404]),
+            // Ідентичності каналів (2.1.1): чужа ідентичність — 404, чужий клієнт у тілі — 422.
+            new P('POST api/v1/channel-identities/{}/link', 'other identity', $owner, 'POST', "/api/v1/channel-identities/{$o->channelIdentity}/link", ['client_id' => $s->client], expect: [404]),
+            new P('POST api/v1/channel-identities/{}/link', 'own identity to other client', $owner, 'POST', "/api/v1/channel-identities/{$s->channelIdentity}/link", ['client_id' => $o->client], expect: [422]),
+            new P('POST api/v1/channel-identities/{}/link', 'own', $master, 'POST', "/api/v1/channel-identities/{$s->channelIdentity}/link", ['client_id' => $s->client], expect: [403]),
+            new P('POST api/v1/channel-identities/{}/unlink', 'other identity', $owner, 'POST', "/api/v1/channel-identities/{$o->channelIdentity}/unlink", expect: [404]),
+            new P('POST api/v1/channel-identities/{}/unlink', 'own', $owner, 'POST', "/api/v1/channel-identities/{$s->channelIdentity}/unlink"),
+            new P('POST api/v1/channel-identities/{}/link', 'own again', $owner, 'POST', "/api/v1/channel-identities/{$s->channelIdentity}/link", ['client_id' => $s->client]),
+            // Вебхук каналу (2.1.1): секрет іншого тенанта не підходить (401); у E2E драйвера telegram немає — 404.
+            new P('POST webhooks/{}/{}', 'other account with own secret', $anonymous, 'POST', "/webhooks/telegram/{$o->channelAccount}", Channels::from(7770001, 'text', 990001), ['X-Telegram-Bot-Api-Secret-Token' => 'not-'.Channels::SECRET], [401, 404]),
+            new P('POST webhooks/{}/{}', 'own account', $anonymous, 'POST', "/webhooks/telegram/{$s->channelAccount}", Channels::from(7770001, 'text', 990002), ['X-Telegram-Bot-Api-Secret-Token' => Channels::SECRET], e2e: false),
 
             // Послуги.
             new P('GET api/v1/services', 'own', $owner, 'GET', '/api/v1/services'),

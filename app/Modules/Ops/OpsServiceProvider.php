@@ -3,6 +3,7 @@
 namespace App\Modules\Ops;
 
 use App\Modules\Ops\Console\Commands\CatalogSeedCommand;
+use App\Modules\Ops\Console\Commands\ChannelsReencryptSecretsCommand;
 use App\Modules\Ops\Console\Commands\ClientEraseCommand;
 use App\Modules\Ops\Console\Commands\ConsentPublishCommand;
 use App\Modules\Ops\Console\Commands\CreditsGrantCommand;
@@ -42,6 +43,7 @@ final class OpsServiceProvider extends ServiceProvider
                 DemoSeedCommand::class,
                 NamesSeedCommand::class,
                 ClientEraseCommand::class,
+                ChannelsReencryptSecretsCommand::class,
                 TenantStaffAddCommand::class,
                 TenantSuspendCommand::class,
                 TenantResumeCommand::class,

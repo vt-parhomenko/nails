@@ -206,6 +206,20 @@
   плану — і в нормалізацію `EvalRunner::item()`. Змінили промпт, інструменти чи план — `docker compose -f deploy/compose.ci.yaml
   --profile evals run --rm evals`: на заглушці кожен кейс із `evals/baselines/ci.json` має проходити (інакше CI падає); свідома
   зміна — `--update-baseline` і коміт бази. Ключ prod у CI й workflow — ніколи (`evals/scripts/check-keys.mjs`).
+- Канали (арх. 13.6, задача 2.1.1): драйвер каналу — лише `Messaging\Contracts\ChannelDriver`, зареєстрований у `config/channels.php`
+  (`drivers`); без стану, секрети розшифровує сам у момент виклику API каналу. Вхідне — лише конвеєр: вебхук (`routes/webhooks.php`,
+  `tenant.channel_account`) → `RecordInboundEvents` → `ProcessInboundEvent` → `HandleInboundEvent`; ідентичність і склейку за
+  телефоном робить лише `Clients\Actions\ResolveChannelIdentity` (нових клієнтів не створює), прив'язку майстром —
+  `Link|UnlinkChannelIdentity`. `conversations.client_id` веде тригер БД — не оновлюйте його вручну. Що бачить клієнт у каналі —
+  `Booking\Contracts\IdentityBookings` (`candidate`/`unlinked` — лише записи з `appointments.channel_identity_id`). Реакція на
+  нове повідомлення (Mercure, push, агент, охоронець) — синхронний слухач `Messaging\Events\MessageReceived`. Тести каналів —
+  `Tests\Support\Messaging\{Channels, FakeChannelDriver}` і JSON-фікстури Bot API. Нова таблиця каналів з ПД — у
+  `EraseIdentityConversations`/`EraseClient` і `ClientEraseTest`.
+- Секрети каналів (токени ботів, арх. 13.2.1): у БД — лише через каст `Platform\Security\Casts\EncryptedChannelSecret` або
+  `ChannelSecretsEncrypter` (шифротекст прив'язаний до `id` рядка — задайте його до секрету); у коді — `ChannelSecret`
+  (`reveal()` лише в момент виклику API, у задачі черги — тільки id акаунта). Ключ — `CHANNEL_SECRETS_KEY` (без нього сервер
+  не стартує, `ChannelSecretsKeyCheck`); новий заголовок чи параметр із секретом — у `SecretRedactor`, фільтр журналу
+  доступу `deploy/Caddyfile` і `AccessLogTest`. Sentry — лише через `config/sentry.php` зі `SentryScrubber`.
 - Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (стрічка `staff_notifications` у транзакції тенанта,
   push через `StaffPush` після коміту); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
   (журнал і пошта), без ПД.

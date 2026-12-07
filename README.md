@@ -86,6 +86,7 @@ docker compose run --rm ops demo:seed --studio --slug=demo-studio --name=Дем�
 docker compose run --rm ops credits:set-allowance olena-nails --monthly-usd=10 --daily-ai-usd=3 --per-turn-usd=0.05   # ліміт кредитів
 docker compose run --rm ops credits:grant olena-nails --usd=5 --reason="Пілот: додатковий обсяг"   # разове поповнення місяця
 docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-12]          # витрати: тенант або всі
+docker compose run --rm ops channels:reencrypt-secrets           # після ротації CHANNEL_SECRETS_KEY (розділ «Канали»)
 ```
 
 ## API майстра
@@ -102,7 +103,7 @@ docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-
 `GET|PUT booking-rules` (загальні правила запису), `GET|POST booking-rules/periods`, `PATCH|DELETE booking-rules/periods/{id}`
 (періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
-`POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `GET staff`, `PATCH staff/{id}` (майстри студії:
+`POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `POST channel-identities/{id}/link|unlink` (клієнт у месенджерах: «Об'єднати» кандидата, роз'єднати; картка клієнта має `channels`), `GET staff`, `PATCH staff/{id}` (майстри студії:
 ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»), `GET agent/vocabulary` (словник розпізнавання мовлення, розділ «Розпізнавання мовлення»), `POST agent/turns`, `GET agent/turns/{id}`, `POST agent/turns/{id}/cancel` (команди голосовому агенту, розділ «Агент майстра»), `GET agent/plans/{id}`, `PATCH agent/plans/{id}/items/{seq}`, `POST agent/plans/{id}/confirm|reject|undo` (план дій помічника), `GET action-log` (журнал дій). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Справжні відповіді кожного маршруту звіряє з ним `tests/Feature/Api/OpenApiConformanceTest.php`
 (типи полів, обов'язкові й зайві ключі, розширення problem, задокументовані статуси). Після будь-якої зміни маршрутів, запитів чи ресурсів:
@@ -354,6 +355,32 @@ docker compose -f deploy/compose.ci.yaml --profile evals down -v
 Справжньої моделі в evals ще не було (немає ключа `nonprod`, Z5): на заглушці раннер проходить наскрізно, а точність,
 стабільність, вартість і вибір моделі з'являться після першого прогону з ключем (`evals/README.md`).
 
+## Канали (Telegram, SMS — вхідний конвеєр)
+
+Модель каналів і конвеєр (арх. 4.5, 4.7, 13.1, 13.6; задача 2.1.1). Справжніх драйверів ще немає (Telegram — 2.3, TurboSMS —
+2.2): канал без драйвера в `config/channels.php` (`drivers`) вимкнено — вебхук відповідає 404. У тестах — фейковий драйвер
+`tests/Support/Messaging/FakeChannelDriver` і JSON-фікстури оновлень Bot API (`tests/Support/Messaging/fixtures/telegram`).
+
+- Вебхук `POST /webhooks/{telegram|viber}/{uuid акаунта}` (`routes/webhooks.php`): тенант — за акаунтом (`channel_account_route()`),
+  секрет перевіряє драйвер (401), нові події — в `inbound_events` (повтор того самого `update_id` нічого не додає), далі задача
+  `ProcessInboundEvent` (черга `webhooks`): ідентичність клієнта (`Clients\Actions\ResolveChannelIdentity` — склейка за
+  підтвердженим телефоном, кандидат за непідтвердженим), розмова, повідомлення, подія `MessageReceived`.
+- Ідентичності в API майстра: `POST /api/v1/channel-identities/{id}/link` {client_id} і `/unlink` (лише власник), `channels` у
+  `GET /api/v1/clients/{id}`. Які записи бачить клієнт у каналі — `Booking\Contracts\IdentityBookings` (`candidate` — лише створені ним).
+- **Секрети каналів** (токени ботів) у БД — лише шифротекст окремим ключем `CHANNEL_SECRETS_KEY` (AES-256-GCM, прив'язаний до
+  id рядка; `Platform\Security\ChannelSecretsEncrypter`, каст `EncryptedChannelSecret`). Без ключа застосунок (HTTP-воркер,
+  Octane, Horizon, черги, планувальник, `optimize`) не стартує. У dev ключ задано в `deploy/env/dev.env`, у CI — у
+  `deploy/compose.ci.yaml`, на сервері — `env/app.env`:
+
+  ```sh
+  php -r "echo 'base64:'.base64_encode(random_bytes(32)), PHP_EOL;"   # у контейнері: dc run --rm --no-deps app php -r …
+  ```
+
+  Ротація: новий ключ → `CHANNEL_SECRETS_KEY`, старий → `CHANNEL_SECRETS_PREVIOUS_KEYS`, деплой,
+  `ops channels:reencrypt-secrets`, старий ключ прибрати. Секрети й токени маскують журнали (`SecretRedactor`), Sentry
+  (`SentryScrubber`, `config/sentry.php`; без `SENTRY_LARAVEL_DSN` нічого не надсилається) і журнал доступу Caddy
+  (заголовок `X-Telegram-Bot-Api-Secret-Token`).
+
 ## Realtime
 
 Події в застосунок (арх. 7.7; спайк 1.1.S1 — [`docs/spike-1.1.S1.md`](docs/spike-1.1.S1.md)) йдуть через хаб Mercure 1.x, вбудований
@@ -563,6 +590,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Billing`, `Notifications`, `Ops` |
 | `app/Modules/Billing/` | Облік витрат (арх. 8.11): `CostMeter` (`Support/DatabaseCostMeter`, баланс — `Support/CreditBalances`), `CostEstimator`, `ModelCatalog`, `CreditUsage`; Actions ліміту, поповнення, факту, корекції, повернення, переходу періоду й довідників; `GET usage`; команди `credits:rollover`, `reports:usage-staff`, `fx:sync-nbu`, `openrouter:sync-models` (`Console/`) |
 | `app/Modules/Ai/` | AI (арх. 8.12–8.15): агент майстра `Agent/` (хід `MasterTurn`, промпт `MasterPrompt`, інструменти `Tools/` — читання й пропозиції, чернетка плану `PlanDraft`, `ToolRefGuard`, `RelativeDateResolver`, картка `AnswerCard`, події `TurnEvents`), план дій `Plan/` (пункти й обробники типів `Items/`, пробний прогін і виконання `PlanRunner`, картка `CardRenderer`, відкат `PlanUndo`/`Inverses`) з Actions `UpdatePlanItem`, `ConfirmPlan`, `RejectPlan`, `UndoPlan`, задача `Jobs/RunMasterTurn`, прийом команди `Actions/StartMasterTurn`; шлюзи `AgentGateway`/`SttGateway` (`Support/OpenRouter*Gateway`, спільний запит STT — `Support/SttTranscriber`), заглушка `Stub/`, словник STT `Support/VocabularyBuilder`, голосові входи (`Actions/StoreVoiceInput`, `Support/VoiceRecognition`, диск `voice`), бенч `Bench/` і `Console/SttBenchCommand`, команди каталогу, ключів і звірки |
+| `app/Modules/Messaging/` | Канали (арх. 13.6): контракт `ChannelDriver` і реєстр драйверів (`config/channels.php`), вебхук `Http/Controllers/ChannelWebhookController` (`routes/webhooks.php`, middleware `tenant.channel_account`), `Actions/{RecordInboundEvents, HandleInboundEvent, StoreChannelCredentials, ReencryptChannelSecrets, EraseIdentityConversations}`, задача `Jobs/ProcessInboundEvent`, стрічка розмови `Support/ConversationFeed`, моделі `ChannelAccount` (секрет — каст `EncryptedChannelSecret`), `Conversation`, `Message`, подія `MessageReceived` |
 | `app/Modules/Notifications/` | Стрічка майстра `staff_notifications` (`Actions/NotifyTenantOwners`), push (`Contracts/StaffPush`, до FCM — `Support/LogStaffPush`), алерти власнику системи (`Support/OwnerAlerts`), сповіщення про кредити (`Listeners/CreditAlerts`) |
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |
@@ -581,7 +609,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Platform/Realtime/`, `config/realtime.php` | Realtime (арх. 7.7): токени Mercure (`MercureTokens`), топіки, `MercurePublisher` / `NullRealtimePublisher`, задача `PublishRealtimeUpdate`, директиви хаба (`MercureHub`); слухачі `calendar.changed` — `Booking\Listeners`, `Scheduling\Listeners` |
 | `evals/` | Evals агента майстра (арх. 8.17): датасети, фікстури кабінетів, базова точність, конфігурація promptfoo, раннер і звіт (`evals/README.md`); ендпоінт — `routes/internal.php` (лише `APP_ENV=eval`), сервер — `app/Modules/Ai/Evals`, кабінети — `Ops/Support/EvalFixtureBuilder` |
 | `docs/` | Висновки спайків сервера (`spike-1.1.S1.md` — Mercure, `spike-1.1.S2.md` — OpenRouter без ключа), бенч STT (`stt-bench.md` — набір фраз, запуск, метрики) |
-| `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`); `Turnstile/TurnstileVerifier` — siteverify |
+| `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`) і `SentryScrubber` для Sentry; секрети каналів — `ChannelSecretsEncrypter`, `Casts/EncryptedChannelSecret`, `ChannelSecret`, перевірка ключа на старті `ChannelSecretsKeyCheck`; `Turnstile/TurnstileVerifier` — siteverify |
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |
 | `tests/Feature/PublicApi/`, `tests/Support/Concurrency/` | Тести публічного API; гонки — справжні паралельні запити окремими процесами PHP |
 | `openapi/openapi.json` | Згенерований контракт API (`php artisan scramble:export`, CI-джоб `openapi`) |
