@@ -203,6 +203,13 @@ it('keeps every row of tenant B out of reach of tenant A', function () {
         if ($scrubbed !== 0) {
             $violations[] = "scrub_client_pii(): changed {$scrubbed} rows of B";
         }
+
+        // Те саме для AI-таблиць (client:erase): ходи, плани, голосові входи B (і їхнє аудіо) не зачіпаються.
+        $ai = $db->selectOne('select turns, audio_paths from scrub_client_ai_data(?, ?)', [$this->b->client, 'x']);
+
+        if ((int) $ai->turns !== 0 || $ai->audio_paths !== '{}') {
+            $violations[] = "scrub_client_ai_data(): reached {$ai->turns} turns of B, audio {$ai->audio_paths}";
+        }
     });
 
     expect($violations)->toBe([])

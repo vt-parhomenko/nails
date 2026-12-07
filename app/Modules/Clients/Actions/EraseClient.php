@@ -2,6 +2,7 @@
 
 namespace App\Modules\Clients\Actions;
 
+use App\Modules\Ai\Actions\EraseClientAiData;
 use App\Modules\Booking\Actions\EraseClientAppointmentDetails;
 use App\Modules\Clients\Data\ErasedClient;
 use App\Modules\Clients\Exceptions\ClientNotErasable;
@@ -28,7 +29,10 @@ use stdClass;
  * - згоди — усічений IP і хеш User-Agent (сам факт згоди з документом і версією лишається);
  * - знімки склейок — поля карток;
  * - append-only action_log і appointment_events — scrub_client_pii() (арх. 5.3);
- * - збережені відповіді idempotency_keys, де є клієнт (відповідь POST /appointments містить ім'я й телефон).
+ * - збережені відповіді idempotency_keys, де є клієнт (відповідь POST /appointments містить ім'я й телефон);
+ * - AI-таблиці (Ai\Actions\EraseClientAiData, до знеособлення клієнта — функція бере його ім'я й телефон): ходи
+ *   агента, де модель чи майстер бачили клієнта, їхні кроки й сирі запити, голосові входи з аудіо, плани й пункти,
+ *   правки майстра.
  *
  * Далі action_log client.erase (актор — оператор), calendar_version++ (імена в календарі змінилися) і ClientsChanged.
  * Повторний запуск безпечний.
@@ -37,6 +41,7 @@ final readonly class EraseClient
 {
     public function __construct(
         private EraseClientAppointmentDetails $appointments,
+        private EraseClientAiData $ai,
         private BumpCalendarVersion $calendarVersion,
         private ClientSideEffects $effects,
     ) {}
@@ -65,6 +70,8 @@ final readonly class EraseClient
             SQL, [$clientId, $tenantId]));
 
         $erasedName = (string) __('clients.erased_name');
+        // Плани агента — першими: підтвердження плану теж блокує рядок плану раніше за записи.
+        $turns = $this->ai->handle($db, $ids, $erasedName);
         $appointments = $this->appointments->handle($db, $tenantId, $ids, $erasedName);
 
         ClientRows::lockMany($db, $tenantId, $ids);
@@ -118,7 +125,7 @@ final readonly class EraseClient
             entityType: 'client',
             entityId: $clientId,
             operation: 'client.erase',
-            after: ['erased_client_ids' => $ids, 'appointments' => $appointments],
+            after: ['erased_client_ids' => $ids, 'appointments' => $appointments, 'agent_turns' => $turns],
         );
 
         $this->calendarVersion->handle($db, $tenantId);

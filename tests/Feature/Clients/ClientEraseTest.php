@@ -1,11 +1,23 @@
 <?php
 
+use App\Modules\Ai\Actions\RecordVoiceTranscript;
+use App\Modules\Ai\Actions\StoreAiPayload;
+use App\Modules\Ai\Actions\StoreVoiceInput;
+use App\Modules\Ai\Data\NewVoiceInput;
+use App\Modules\Ai\Data\Transcript;
+use App\Modules\Billing\Actions\RecordUsage;
+use App\Modules\Billing\Data\UsageRecord;
+use App\Modules\Billing\Enums\UsageKind;
+use App\Modules\Billing\Enums\UsagePurpose;
 use App\Modules\Clients\Actions\RememberClientAlias;
 use App\Platform\Tenancy\TenantDb;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Connection;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\Api\MasterApi;
+use Tests\Support\Billing\Credits;
 use Tests\Support\Schema\Seed;
 
 /*
@@ -62,6 +74,113 @@ function tablesContaining(array $needles): array
     return $found;
 }
 
+/**
+ * Сліди клієнтки в AI-таблицях (1.5.3–1.5.8): голосовий хід майстра «запиши Ярославу…» з ref клієнтки й запису в
+ * сесії, кроками LLM з її іменем і телефоном, сирим запитом, аудіо й стенограмою, планом з карткою (повний телефон у
+ * contact_action) і пунктом з вибором між нею та склеєною, правкою стенограми; ще хід тієї самої сесії без імені й
+ * окремий голосовий вхід без ходу з її телефоном. Поруч — хід про іншу клієнтку в іншій сесії: його стерти не можна.
+ *
+ * @return array{turns: list<string>, bystander_turn: string, voice: list<string>, audio: list<string>, plan: string}
+ */
+function aiTracesOf(object $test, string $client, string $merged, string $appointment): array
+{
+    Storage::fake('voice');
+    Credits::allowance($test->tenant);
+    $tenant = $test->tenant;
+    $owner = $test->owner;
+    $db = Seed::db();
+    $now = CarbonImmutable::now();
+    $session = (string) Str::uuid7();
+    $other = (string) Str::uuid7();
+    [$turn, $next, $bystander] = [(string) Str::uuid7(), (string) Str::uuid7(), (string) Str::uuid7()];
+    $plan = (string) Str::uuid7();
+
+    foreach ([$session => 'Ярослава просила перенести', $other => null] as $id => $summary) {
+        $db->table('agent_sessions')->insert(['id' => $id, 'tenant_id' => $tenant, 'user_id' => $owner['user'], 'staff_id' => $owner['staff'], 'summary' => $summary, 'last_activity_at' => $now]);
+    }
+
+    foreach ([
+        [$turn, $session, 'запиши Ярославу Стиранко на завтра на десяту', 'Пропоную записати Ярославу С. (***76) — перевірте картку.', ['client_id' => $client]],
+        [$next, $session, 'а на пізніше?', 'Ярославу можна й на 12:00.', []],
+        [$bystander, $other, 'що вільне на завтра для Лишенко?', 'Завтра вільно з 14:00.', []],
+    ] as [$id, $in, $transcript, $answer, $context]) {
+        $db->table('agent_turns')->insert([
+            'id' => $id, 'tenant_id' => $tenant, 'actor' => 'master_agent', 'session_id' => $in, 'user_id' => $owner['user'],
+            'staff_id' => $owner['staff'], 'client_turn_id' => (string) Str::uuid7(), 'input_type' => 'voice_server',
+            'status' => 'completed', 'transcript' => $transcript, 'response_text' => $answer, 'context' => json_encode((object) $context),
+            'answer' => json_encode(['kind' => 'answer', 'title' => $answer, 'blocks' => []]),
+        ]);
+    }
+
+    foreach (['agent_refs' => [['c1', 'client', $client], ['c2', 'client', $merged], ['a1', 'appointment', $appointment]]] as $table => $refs) {
+        foreach ($refs as [$ref, $type, $entity]) {
+            $db->table($table)->insert(['tenant_id' => $tenant, 'session_id' => $session, 'ref' => $ref, 'entity_type' => $type, 'entity_id' => $entity, 'expires_at' => $now->addDay()]);
+        }
+    }
+
+    $usage = app(TenantDb::class)->run($tenant, function (Connection $c) use ($tenant, $turn, $now): array {
+        $llm = app(RecordUsage::class)->handle($c, new UsageRecord(
+            tenantId: $tenant, kind: UsageKind::Llm, purpose: UsagePurpose::MasterAgent, provider: 'openrouter', externalId: 'gen-erase-1',
+            costMicros: 1_000, model: 'anthropic/claude-haiku-5.5', promptTokens: 900, completionTokens: 100, turnId: $turn,
+        ), $now);
+        app(StoreAiPayload::class)->handle($c, $tenant, $llm->usageEventId, ['messages' => [['role' => 'user', 'content' => 'Команда майстра: «запиши Ярославу Стиранко»']]], ['choices' => [['message' => ['content' => 'Ярослава Стиранко, +380671239876']]]], $now);
+
+        return [$llm->usageEventId];
+    });
+
+    $db->table('agent_steps')->insert([
+        'tenant_id' => $tenant, 'turn_id' => $turn, 'seq' => 1, 'model' => 'anthropic/claude-haiku-5.5', 'generation_id' => 'gen-erase-1',
+        'tool_calls' => json_encode([['name' => 'find_clients', 'arguments' => ['query' => 'Ярослава']]]),
+        'tool_results' => json_encode([['result' => ['ok' => true, 'candidates' => [['name' => 'Ярослава Стиранко', 'c_ref' => 'c1', 'phone_tail' => '***76']]]]]),
+        'finish_reason' => 'tool_calls', 'latency_ms' => 900, 'usage_event_id' => $usage[0],
+    ]);
+
+    // Голосовий вхід ходу (аудіо, стенограма зі словами, виправлення майстра) і вхід без ходу з її номером.
+    [$voice, $loose] = app(TenantDb::class)->run($tenant, function (Connection $c) use ($tenant, $turn, $now): array {
+        $audio = (string) file_get_contents(dirname(__DIR__, 2).'/Support/Media/audio/tone-2500ms.m4a');
+        $ids = [];
+
+        foreach ([[$turn, 'запиши Ярославу Стиранко на завтра'], [null, 'передзвонити 067 123 98 76 — номер 0671239876']] as [$for, $text]) {
+            $input = app(StoreVoiceInput::class)->handle($c, new NewVoiceInput($tenant, $audio, 'audio/mp4', turnId: $for), $now);
+            app(RecordVoiceTranscript::class)->handle($c, $input->id, new Transcript(
+                text: $text, words: [['word' => 'Ярославу', 'start' => 0.4, 'end' => 0.9, 'confidence' => 0.4]], language: 'uk',
+                model: 'elevenlabs/scribe-v2', generationId: 'gen-voice-'.Str::random(6), fallbackUsed: false, costMicros: 100, audioSeconds: '2.500',
+                latencyMs: 700, usageEventId: null, failedAttempts: [],
+            ), $now);
+            $ids[] = $input->id;
+        }
+
+        return $ids;
+    });
+    $db->table('voice_inputs')->where('id', $voice)->update(['corrected_text' => 'запиши Ярчик на завтра', 'keep_for_dataset' => true]);
+    $audio = $db->table('voice_inputs')->whereIn('id', [$voice, $loose])->pluck('audio_path')->all();
+
+    $db->table('action_plans')->insert([
+        'id' => $plan, 'tenant_id' => $tenant, 'origin' => 'master_agent', 'turn_id' => $turn, 'session_id' => $session,
+        'created_by_user_id' => $owner['user'], 'staff_id' => $owner['staff'], 'status' => 'proposed', 'title' => 'Новий запис: Ярослава С.',
+        'expires_at' => $now->addHour(), 'notices' => json_encode([['source' => 'client_name', 'label' => 'Ярка З.', 'signals' => ['command']]]),
+        'card' => json_encode(['kind' => 'plan', 'items' => [['blocks' => [['type' => 'contact_action', 'client_id' => $client, 'label' => 'Ярослава', 'phone' => '+380671239876', 'text' => 'Добрий день, Ярославо!']]]]]),
+    ]);
+    $db->table('agent_turns')->where('id', $turn)->update(['plan_id' => $plan]);
+    $item = (string) Str::uuid7();
+    $db->table('action_items')->insert([
+        'id' => $item, 'tenant_id' => $tenant, 'plan_id' => $plan, 'seq' => 1, 'group_key' => 'g1', 'type' => 'create_appointment',
+        'params' => json_encode(['client' => ['candidates' => [$client, $merged]], 'alias' => 'Ярчик', 'start' => '2026-12-08T10:00:00+02:00']),
+        'validation' => json_encode(['preview' => ['client' => null, 'date' => '2026-12-08', 'start' => '10:00', 'services' => 'Манікюр']]),
+        'options' => json_encode(['client' => [
+            ['value' => $client, 'label' => 'Ярослава Стиранко', 'hint' => '20.11 · манікюр · ***76'],
+            ['value' => $merged, 'label' => 'Ярка Злитенко', 'hint' => 'ще не була'],
+        ]]),
+        'validation_status' => 'needs_input', 'idempotency_key' => (string) Str::uuid7(),
+    ]);
+    $db->table('ai_feedback')->insert([
+        'tenant_id' => $tenant, 'turn_id' => $turn, 'user_id' => $owner['user'], 'kind' => 'transcript_corrected',
+        'diff' => json_encode(['before' => 'запиши Ярославу Стиранко', 'after' => 'запиши Ярчик']),
+    ]);
+
+    return ['turns' => [$turn, $next], 'bystander_turn' => $bystander, 'voice' => [$voice, $loose], 'audio' => $audio, 'plan' => $plan];
+}
+
 it('leaves no personal data of the client in any table', function () {
     $userAgentHash = hash('sha256', 'Mozilla/5.0 (Linux; Android 14; ПД-UA)');
     $client = eraseApi($this, 'POST', 'clients', ['display_name' => 'Ярослава Стиранко', 'phone' => '0671239876', 'notes' => 'Нотатка ПД-777'])
@@ -101,13 +220,18 @@ it('leaves no personal data of the client in any table', function () {
         'data' => json_encode(['client_name' => 'Ярка Злитенко', 'kept' => 1]),
     ]);
 
-    $needles = ['Ярослава', 'Стиранко', 'Ярка', 'Злитенко', '671239876', '501239876', 'ПД-777', 'ПД-555', 'ПД-888', 'ПД-999', 'ПД-444',
+    $ai = aiTracesOf($this, $client, $merged, $appointment);
+
+    // «Ярослав» — і відмінки в командах майстра («запиши Ярославу»), «Ярославо» — у тексті розсилки.
+    $needles = ['Ярослав', 'Стиранко', 'Ярка', 'Злитенко', '671239876', '501239876', 'ПД-777', 'ПД-555', 'ПД-888', 'ПД-999', 'ПД-444',
         'ярчик', 'yaroslava_pd', 'tg-7770001', '203.0.113', $userAgentHash];
 
     expect(array_keys(tablesContaining($needles)))->toEqualCanonicalizing([
         'action_log', 'appointment_events', 'appointments', 'channel_identities', 'client_aliases', 'client_consents', 'client_merges',
         'clients', 'idempotency_keys',
-    ]);
+        'agent_sessions', 'agent_turns', 'agent_steps', 'ai_payloads', 'voice_inputs', 'action_plans', 'action_items', 'ai_feedback',
+    ])
+        ->and(Storage::disk('voice')->allFiles())->toHaveCount(2);
 
     $this->artisan('client:erase', ['tenant' => 'erase-test', 'client' => $client])
         ->expectsOutputToContain('клієнтів — 2, знеособлено записів — 1')
@@ -125,6 +249,22 @@ it('leaves no personal data of the client in any table', function () {
         ->and(json_decode((string) Seed::db()->table('action_log')->where('operation', 'client.legacy')->value('after'), true))->toBe(['kept' => 1])
         ->and(Seed::db()->table('client_consents')->where('client_id', $client)->count())->toBe(1)
         ->and(Seed::db()->table('action_log')->where('operation', 'client.erase')->value('actor_type'))->toBe('ops');
+
+    // AI: ходи сесії, де модель бачила клієнтку, — без команд і відповідей; кроки й сирі запити — без викликів; аудіо
+    // видалено; план прострочено, а пункт можна намалювати (ім'я в ньому — позначка). Облік лишився.
+    $turns = Seed::db()->table('agent_turns')->whereIn('id', $ai['turns'])->get();
+    expect($turns->pluck('transcript')->filter()->all())->toBe([])
+        ->and($turns->pluck('status')->unique()->all())->toBe(['completed'])
+        ->and(Seed::db()->table('agent_turns')->where('id', $ai['bystander_turn'])->value('transcript'))->toBe('що вільне на завтра для Лишенко?')
+        ->and(Seed::db()->table('agent_steps')->where('turn_id', $ai['turns'][0])->value('tool_calls'))->toBe('[]')
+        ->and(Seed::db()->table('ai_payloads')->count())->toBe(0)
+        ->and(Seed::db()->table('usage_events')->where('turn_id', $ai['turns'][0])->count())->toBe(1)
+        ->and(Seed::db()->table('voice_inputs')->whereIn('id', $ai['voice'])->whereNull('audio_path')->whereNotNull('audio_deleted_at')->where('keep_for_dataset', false)->count())->toBe(2)
+        ->and(Storage::disk('voice')->allFiles())->toBe([])
+        ->and(CarbonImmutable::parse((string) Seed::db()->table('action_plans')->where('id', $ai['plan'])->value('expires_at'))->lessThanOrEqualTo(CarbonImmutable::now()->addSecond()))->toBeTrue()
+        ->and(json_decode((string) Seed::db()->table('action_items')->where('plan_id', $ai['plan'])->value('options'), true)['client'][0]['label'])
+        ->toBe(__('clients.erased_name').' '.__('clients.erased_name'))
+        ->and(json_decode((string) Seed::db()->table('ai_feedback')->where('turn_id', $ai['turns'][0])->value('diff'), true))->toBe(['erased' => true]);
 
     eraseApi($this, 'GET', "clients/{$client}")->assertNotFound();
     eraseApi($this, 'GET', 'clients')->assertOk()->assertJsonPath('data.*.id', [$bystander]);
