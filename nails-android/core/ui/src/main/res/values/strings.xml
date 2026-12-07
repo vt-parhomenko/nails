@@ -1,0 +1,81 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <!-- Errors of any screen (UserError, architecture 7.11). -->
+    <string name="error_network">Немає зв’язку із сервером. Перевірте інтернет.</string>
+    <string name="error_update_required">Ця версія застосунку застаріла. Оновіть її.</string>
+    <string name="error_too_many_requests">Забагато запитів. Зачекайте хвилину й спробуйте знову.</string>
+    <string name="error_stale">Дані вже змінилися. Оновіть екран і спробуйте ще раз.</string>
+    <string name="error_forbidden">Недостатньо прав для цієї дії.</string>
+    <string name="error_tenant_suspended">Кабінет призупинено. Зверніться до адміністратора сервісу.</string>
+    <string name="error_not_found">Не знайдено. Можливо, це вже видалено.</string>
+    <string name="error_signed_out">Сесія завершилась. Увійдіть знову.</string>
+    <string name="error_server">Сервер тимчасово недоступний. Спробуйте пізніше.</string>
+
+    <!-- Offline banner (architecture 10.7). -->
+    <string name="offline">Немає зв’язку</string>
+    <string name="offline_updated_at">Немає зв’язку · оновлено о %1$s</string>
+    <string name="offline_updated_on">Немає зв’язку · оновлено %1$s о %2$s</string>
+
+    <!-- Amounts and durations (UkFormats, MoneyText.kt). -->
+    <string name="money_uah">%1$s ₴</string>
+    <string name="money_other">%1$s %2$s</string>
+    <string name="money_from">від %1$s</string>
+    <string name="duration_minutes">%1$d хв</string>
+    <string name="duration_hours">%1$d год</string>
+    <string name="duration_hours_minutes">%1$d год %2$d хв</string>
+
+    <!-- Appointment status in lists, the details and a client's history (AppointmentStatusUi.kt). -->
+    <string name="appointment_status_pending">Очікує підтвердження</string>
+    <string name="appointment_status_completed">Виконано</string>
+    <string name="appointment_status_cancelled">Скасовано</string>
+    <string name="appointment_status_declined">Відхилено</string>
+    <string name="appointment_status_no_show">Неявка</string>
+    <string name="appointment_status_confirmed">Підтверджено</string>
+    <string name="appointment_status_unknown">Невідомий статус</string>
+
+    <!-- Where an appointment came from: the details and the statistics of sources (AppointmentSourceUi.kt). -->
+    <string name="source_web">Сторінка запису</string>
+    <string name="source_telegram_mini_app">Telegram (запис у боті)</string>
+    <string name="source_telegram_chat">Telegram</string>
+    <string name="source_viber">Viber</string>
+    <string name="source_instagram">Instagram</string>
+    <string name="source_staff_app">Записав майстер</string>
+    <string name="source_staff_voice">Голосовий помічник</string>
+    <string name="source_web_admin">Веб-кабінет</string>
+    <string name="source_unknown">Невідомо</string>
+    <string name="referral_qr">QR-код</string>
+    <string name="referral_link">посилання</string>
+    <string name="referral_ig">Instagram</string>
+    <string name="referral_tg">Telegram</string>
+
+    <!-- Date and time pickers (picker/Pickers.kt). -->
+    <string name="picker_ok">Готово</string>
+    <string name="picker_back">Назад</string>
+
+    <!-- 426 app_update_required. -->
+    <string name="update_required_title">Оновіть застосунок</string>
+    <string name="update_required_text">Ця версія застосунку більше не підтримується. Встановіть оновлення, щоб продовжити роботу.</string>
+    <string name="update_required_action">Оновити</string>
+
+    <!-- States of the day grid (plan 1.4.13): the day screen and the widget's strip of the day (grid/TileLooks.kt). -->
+    <string name="grid_legend_open">Відкритий для клієнтів</string>
+    <string name="grid_legend_not_open">Ще не відкритий</string>
+    <string name="grid_legend_free">Вільно</string>
+    <string name="grid_legend_gap">Коротке вікно</string>
+    <string name="grid_legend_booked">Зайнято</string>
+    <string name="grid_legend_break">Перерва</string>
+    <string name="grid_legend_past">Минув</string>
+    <string name="grid_legend_off">Не працюю</string>
+    <string name="grid_seat_past">минув</string>
+    <!-- Short reasons fit a cell of a 360 dp phone without cutting a word («притримано» did not). -->
+    <string name="reason_short_compaction">у резерві</string>
+    <string name="reason_short_min_lead">надто скоро</string>
+    <string name="reason_short_beyond_horizon">надто далеко</string>
+    <string name="reason_short_online_off">онлайн вимк.</string>
+    <string name="reason_short_unknown">ще ні</string>
+    <string name="reason_compaction">У резерві: клієнти бачать лише кілька вікон поруч із записами («Показувати лише кілька вікон» у правилах запису)</string>
+    <string name="reason_min_lead">Надто скоро: клієнти не записуються ближче, ніж за мінімальний час до запису (правила запису)</string>
+    <string name="reason_beyond_horizon">Надто далеко: клієнти записуються лише на кілька днів уперед («На скільки днів уперед» у правилах запису)</string>
+    <string name="reason_online_off">Онлайн-запис вимкнено</string>
+    <string name="reason_unknown">Ще не відкритий для клієнтів</string>
+</resources>

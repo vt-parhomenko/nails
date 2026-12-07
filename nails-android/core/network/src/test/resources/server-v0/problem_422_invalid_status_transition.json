@@ -1,0 +1,1 @@
+{"type": "about:blank", "title": "Дію не можна виконати із записом у цьому статусі.", "status": 422, "code": "invalid_status_transition", "detail": "Запис ще не почався.", "appointment_status": "confirmed"}

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <string name="login_title">Вхід</string>
+    <string name="login_subtitle">Введіть номер телефону, за яким вас зареєстровано, і одноразовий код.</string>
+    <string name="login_phone_label">Телефон</string>
+    <string name="login_phone_invalid">Введіть 9 цифр номера після +380</string>
+    <string name="login_code_label">Код</string>
+    <string name="login_code_hint">6 цифр із SMS або від оператора</string>
+    <string name="login_code_invalid">Код має містити 6 цифр</string>
+    <string name="login_submit">Увійти</string>
+    <string name="login_error_invalid">Неправильний номер або код. Перевірте й спробуйте ще раз.</string>
+    <string name="login_error_no_membership">У цього номера немає доступу до жодного кабінету. Зверніться до власника студії або в підтримку.</string>
+    <string name="login_error_suspended">Кабінет призупинено. Зверніться до адміністратора сервісу.</string>
+    <string name="login_error_too_many">Забагато спроб. Зачекайте кілька хвилин і спробуйте знову.</string>
+    <string name="login_error_network">Немає зв’язку із сервером. Перевірте інтернет.</string>
+    <string name="login_error_update">Ця версія застосунку застаріла. Оновіть її, щоб увійти.</string>
+    <string name="login_error_server">Сервер тимчасово недоступний. Спробуйте пізніше.</string>
+</resources>

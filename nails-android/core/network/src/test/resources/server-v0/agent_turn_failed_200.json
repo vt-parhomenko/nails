@@ -1,0 +1,19 @@
+{
+  "data": {
+    "id": "01a24f32-237a-73a9-9b04-29068e707279",
+    "client_turn_id": "2219c1fe-fa04-4941-81ba-ed1e2ccebc8b",
+    "status": "failed",
+    "input": "text",
+    "transcript": "який доступний час є на манікюр післязавтра після обіду?",
+    "message": null,
+    "answer": null,
+    "plan_id": null,
+    "clarification": null,
+    "error": {
+      "code": "turn_budget_exceeded",
+      "message": "Команда вийшла задовгою — спробуйте розбити на частини."
+    },
+    "created_at": "2026-12-07T06:30:16+00:00",
+    "finished_at": "2026-12-07T06:30:16+00:00"
+  }
+}

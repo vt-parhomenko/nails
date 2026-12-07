@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <string name="back">Назад</string>
+    <string name="form_close">Закрити</string>
+    <string name="action_save">Зберегти</string>
+    <string name="action_delete">Видалити</string>
+    <string name="action_cancel">Скасувати</string>
+    <string name="action_more">Ще</string>
+    <string name="retry">Повторити</string>
+    <string name="minutes_suffix">хв</string>
+    <string name="uah_suffix">₴</string>
+
+    <!-- «Послуги» (architecture 10.4, 7.16). -->
+    <string name="services_title">Послуги</string>
+    <string name="services_new">Нова послуга</string>
+    <string name="services_empty">Послуг ще немає. Додайте першу — клієнти побачать її на сторінці запису.</string>
+    <string name="services_other_category">Інше</string>
+    <string name="services_owner_only">Послуги спільні для студії, змінює їх власник.</string>
+    <string name="services_kind_addon">Додаткова</string>
+    <string name="services_kind_combo">Комбо</string>
+    <string name="services_inactive">Вимкнена</string>
+    <string name="services_offline_only">Лише вручну</string>
+    <string name="services_move_up">Вище</string>
+    <string name="services_move_down">Нижче</string>
+    <string name="services_turn_off">Вимкнути</string>
+    <string name="services_turn_on">Увімкнути</string>
+    <string name="services_online_off">Не показувати клієнтам</string>
+    <string name="services_online_on">Показувати клієнтам</string>
+
+    <!-- Choosing from the catalog (architecture 4.3.1). -->
+    <string name="service_new_title">Нова послуга</string>
+    <string name="service_edit_title">Послуга</string>
+    <string name="service_choose_hint">Знайдіть послугу в довіднику — назву й тип буде підставлено, ціну й тривалість задаєте ви.</string>
+    <string name="service_search">Пошук у довіднику</string>
+    <string name="service_own">Своя послуга</string>
+    <string name="service_own_hint">Якої немає в довіднику</string>
+    <string name="service_catalog_empty">У довіднику такої немає. Створіть свою послугу.</string>
+    <string name="service_from_catalog">З довідника: %1$s</string>
+    <string name="service_change_choice">Змінити</string>
+
+    <!-- Service form. -->
+    <string name="service_category">Категорія</string>
+    <string name="service_category_none">Інше (без категорії)</string>
+    <string name="service_name">Назва</string>
+    <string name="service_name_hint">Як її бачать клієнти</string>
+    <string name="service_kind">Тип</string>
+    <string name="service_kind_main">Основна</string>
+    <string name="service_kind_main_hint">Окремий запис</string>
+    <string name="service_kind_addon">Додаткова</string>
+    <string name="service_kind_addon_hint">Клієнт додає її до основної послуги</string>
+    <string name="service_kind_combo">Комбо</string>
+    <string name="service_kind_combo_hint">Кілька послуг разом за своєю ціною</string>
+    <string name="service_kind_fixed">Тип: %1$s. Після створення він не змінюється.</string>
+    <string name="service_duration">Тривалість</string>
+    <string name="service_price">Ціна</string>
+    <string name="service_price_from">Ціна «від»</string>
+    <string name="service_price_from_hint">Остаточна залежить від роботи</string>
+    <string name="service_buffer_after">Перерва після</string>
+    <string name="service_buffer_after_hint">Порожньо — як у правилах запису</string>
+    <string name="service_buffer_after_rules">як у правилах</string>
+    <string name="service_description">Опис</string>
+    <string name="service_description_hint">Необов’язково</string>
+    <string name="service_online">Онлайн-запис</string>
+    <string name="service_online_hint">Клієнти можуть записатися самі</string>
+    <string name="service_active">Активна</string>
+    <string name="service_active_hint">Вимкнену не пропонують ні клієнтам, ні вам у формі запису</string>
+    <string name="service_combo_items">Склад комбо</string>
+    <string name="service_combo_items_hint">Щонайменше дві послуги. Ціну й тривалість комбо задаєте самі.</string>
+    <string name="service_combo_sum">Разом окремо: %1$s · %2$s</string>
+    <string name="service_combo_use_sum">Підставити</string>
+    <string name="service_addons">Додаткові послуги</string>
+    <string name="service_addons_hint">Що клієнт може додати до цієї послуги</string>
+    <string name="service_addons_none">Додаткових послуг ще немає</string>
+    <string name="service_parents">До яких послуг пропонувати</string>
+    <string name="service_parents_none">Основних послуг ще немає</string>
+    <string name="service_aliases">Розмовні назви</string>
+    <string name="service_aliases_hint">Як ви називаєте послугу голосом: «манік», «гелька». Помічник її впізнає.</string>
+    <string name="service_alias_new">Ще одна назва</string>
+    <string name="service_alias_add">Додати</string>
+    <string name="service_alias_remove">Прибрати «%1$s»</string>
+    <string name="service_staff">Майстри</string>
+    <string name="service_staff_hint">Хто виконує послугу і, якщо інакше, за якою ціною й скільки часу</string>
+    <string name="service_staff_same">Порожньо — як у послузі</string>
+    <string name="service_delete_title">Видалити послугу?</string>
+    <string name="service_delete_text">Наявні записи на неї лишаться. Клієнти більше не зможуть її обрати.</string>
+    <string name="service_in_use">Послуга входить до комбо %1$s. Спершу приберіть її зі складу.</string>
+    <string name="service_not_found">Послугу вже видалено. Поверніться до списку.</string>
+
+    <!-- Field checks. -->
+    <string name="error_duration">Від %1$d до %2$d хв</string>
+    <string name="error_price">Сума в гривнях, наприклад 650 або 650,50</string>
+    <string name="error_buffer">Від 0 до %1$d хв</string>
+    <string name="error_combo_items">Оберіть щонайменше дві послуги</string>
+</resources>

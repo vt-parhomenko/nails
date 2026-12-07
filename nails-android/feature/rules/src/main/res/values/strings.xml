@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <string name="back">Назад</string>
+    <string name="form_close">Закрити</string>
+    <string name="action_save">Зберегти</string>
+    <string name="action_change">Змінити</string>
+    <string name="action_delete">Видалити</string>
+    <string name="action_cancel">Скасувати</string>
+    <string name="retry">Повторити</string>
+    <string name="saved">Збережено</string>
+    <string name="minutes_suffix">хв</string>
+    <string name="days_suffix">дн.</string>
+
+    <!-- «Графік роботи» (architecture 10.4, 7.17). -->
+    <string name="schedule_title">Графік роботи</string>
+    <string name="schedule_weekly">Тижневий графік</string>
+    <string name="schedule_weekly_hint">Так ви працюєте щотижня. Клієнти бачать вільні вікна лише в робочий час.</string>
+    <string name="schedule_weekly_empty">Графік ще не задано, тож клієнти не бачать вільних вікон.</string>
+    <string name="schedule_weekly_set">Задати графік</string>
+    <string name="schedule_version_from">З %1$s</string>
+    <string name="schedule_version_now">Діє зараз</string>
+    <string name="schedule_version_until">Діє до %1$s</string>
+    <string name="schedule_day_off">Вихідний</string>
+    <string name="schedule_break">перерва %1$s</string>
+    <string name="schedule_exceptions">Винятки</string>
+    <string name="schedule_exceptions_hint">Вихідні, інші години чи зайнятість на окремі дати. Вони важливіші за тижневий графік.</string>
+    <string name="schedule_exceptions_empty">Винятків немає</string>
+    <string name="schedule_exception_add">Додати виняток</string>
+    <string name="schedule_no_staff">Не вдалося визначити майстра. Оновіть екран.</string>
+
+    <!-- Exception modes (architecture 4.4). -->
+    <string name="mode_day_off">Вихідний</string>
+    <string name="mode_replace">Інші години роботи</string>
+    <string name="mode_add_work">Додатковий робочий час</string>
+    <string name="mode_add_break">Перерва або зайнятість</string>
+    <string name="mode_day_off_hint">Цього дня записів немає.</string>
+    <string name="mode_replace_hint">Замість звичайного графіка — ці години.</string>
+    <string name="mode_add_work_hint">До звичайного графіка додається цей час.</string>
+    <string name="mode_add_break_hint">У цей час клієнти не зможуть записатися.</string>
+    <string name="exception_from_agent">Додав голосовий помічник</string>
+
+    <!-- Weekly template editor. -->
+    <string name="template_title">Тижневий графік</string>
+    <string name="template_valid_from">Діє з</string>
+    <string name="template_replaces_later">Пізніший графік (з %1$s) буде замінено цим.</string>
+    <string name="template_add_work">Час роботи</string>
+    <string name="template_add_break">Перерва</string>
+    <string name="template_hint">Кілька проміжків на день — наприклад, 09:00–13:00 і 15:00–19:00. Перерва має бути в межах робочого часу.</string>
+
+    <!-- Interval rows. -->
+    <string name="interval_work">Робота</string>
+    <string name="interval_break">Перерва</string>
+    <string name="interval_start">Початок</string>
+    <string name="interval_end">Кінець</string>
+    <string name="interval_remove">Прибрати проміжок</string>
+    <string name="interval_end_after_start">Кінець має бути пізніше за початок</string>
+
+    <!-- Exception editor. -->
+    <string name="exception_new_title">Новий виняток</string>
+    <string name="exception_edit_title">Виняток</string>
+    <string name="exception_date_from">З</string>
+    <string name="exception_date_to">По</string>
+    <string name="exception_what">Що змінюється</string>
+    <string name="exception_hours">Години</string>
+    <string name="exception_note">Примітка для себе</string>
+    <string name="exception_note_hint">Наприклад, «лікар». Клієнти її не бачать.</string>
+    <string name="exception_delete_title">Видалити виняток?</string>
+    <string name="exception_delete_text">Ці дати знову будуть за тижневим графіком.</string>
+    <string name="exception_not_found">Виняток уже видалено або змінено. Поверніться до графіка.</string>
+
+    <!-- «Правила запису» (architecture 10.4, 7.18). -->
+    <string name="rules_title">Правила запису</string>
+    <string name="rules_owner_only">Правила спільні для студії, змінює їх власник.</string>
+    <string name="rules_confirmation">Підтвердження записів</string>
+    <string name="rules_confirmation_auto">Автоматично</string>
+    <string name="rules_confirmation_auto_hint">Запис клієнта одразу підтверджено.</string>
+    <string name="rules_confirmation_manual">Вручну</string>
+    <string name="rules_confirmation_manual_hint">Запис чекає, доки ви його підтвердите.</string>
+    <string name="rules_windows">Вільні вікна для клієнтів</string>
+    <string name="rules_step">Як пропонувати час</string>
+    <string name="rules_step_back_to_back">Впритул</string>
+    <string name="rules_step_back_to_back_hint">Наступне вікно — одразу після попереднього з перервою.</string>
+    <string name="rules_step_every">Кожні N хвилин</string>
+    <string name="rules_step_every_hint">Наприклад, кожні 30 хв: 10:00, 10:30, 11:00…</string>
+    <string name="rules_step_minutes">Крок</string>
+    <string name="rules_compaction">Показувати лише кілька вікон</string>
+    <string name="rules_compaction_hint">Клієнти бачать вікна поруч із наявними записами, тож у графіку не буде довгих пауз.</string>
+    <string name="rules_compaction_slots">Скільки вікон показувати</string>
+    <string name="rules_min_lead">Мінімальний час до запису</string>
+    <string name="rules_min_lead_hint">Клієнт не запишеться ближче, ніж за цей час. Вас це не обмежує.</string>
+    <string name="rules_horizon">На скільки днів уперед</string>
+    <string name="rules_horizon_hint">Далі клієнти вікон не бачать.</string>
+    <string name="rules_buffers">Перерви між записами</string>
+    <string name="rules_buffers_hint">Для послуг без власної перерви.</string>
+    <string name="rules_buffer_before">Перед записом</string>
+    <string name="rules_buffer_after">Після запису</string>
+    <string name="rules_any_staff">«Будь-який вільний майстер»</string>
+    <string name="rules_any_staff_hint">Клієнт може не обирати майстра на сторінці запису.</string>
+    <string name="rules_reminders">Нагадування клієнтам</string>
+    <string name="rules_reminders_switch">Нагадувати за день до візиту</string>
+    <string name="rules_reminders_hint">Нагадування надсилатимуться, коли з’являться месенджери й SMS.</string>
+    <string name="rules_reminder_time">Час нагадування</string>
+    <string name="rules_periods">Періоди з іншими правилами</string>
+    <string name="rules_periods_hint">Наприклад, перед святами — підтвердження вручну.</string>
+    <string name="rules_periods_empty">Періодів немає</string>
+    <string name="rules_period_add">Додати період</string>
+    <string name="rules_period_open_end">без кінця</string>
+    <string name="rules_period_dates">%1$s – %2$s</string>
+    <string name="rules_value_range">Від %1$d до %2$d</string>
+    <string name="rules_lead_value">= %1$s</string>
+    <string name="rules_lead_none">Без обмежень</string>
+
+    <!-- Summary of a period. -->
+    <string name="summary_confirmation_manual">підтвердження вручну</string>
+    <string name="summary_confirmation_auto">підтвердження автоматично</string>
+    <string name="summary_step">крок %1$d хв</string>
+    <string name="summary_compaction_on">%1$d вікна</string>
+    <string name="summary_compaction_off">усі вікна</string>
+    <string name="summary_lead">за %1$s</string>
+    <string name="summary_horizon">на %1$d дн.</string>
+    <string name="summary_buffers">перерви %1$s / %2$s хв</string>
+    <string name="summary_any_staff_on">будь-який майстер</string>
+    <string name="summary_any_staff_off">без «будь-якого майстра»</string>
+
+    <!-- Period editor. -->
+    <string name="period_new_title">Новий період</string>
+    <string name="period_edit_title">Період</string>
+    <string name="period_open_ended">Без дати завершення</string>
+    <string name="period_hint">Позначте, що в цей період інакше. Решта — як у загальних правилах.</string>
+    <string name="period_general_value">Загальне: %1$s</string>
+    <string name="period_need_rule">Позначте хоча б одне правило.</string>
+    <string name="period_delete_title">Видалити період?</string>
+    <string name="period_delete_text">На ці дати діятимуть загальні правила.</string>
+    <string name="period_not_found">Період уже видалено або змінено. Поверніться до правил.</string>
+    <string name="period_override">Інакше в цей період</string>
+</resources>

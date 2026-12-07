@@ -1,0 +1,12 @@
+{
+  "name": "nails-android-palettes",
+  "private": true,
+  "description": "Generates the Material 3 color schemes of :core:designsystem (plan 1.4.12).",
+  "type": "module",
+  "scripts": {
+    "generate": "node --import ./register.mjs generate.mjs > ../../core/designsystem/src/main/kotlin/ua/nails/core/designsystem/theme/ColorSchemes.kt"
+  },
+  "dependencies": {
+    "@material/material-color-utilities": "0.4.0"
+  }
+}

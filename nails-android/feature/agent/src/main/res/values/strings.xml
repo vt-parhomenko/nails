@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <!-- The voice layer of the assistant (plan 1.6.1, architecture 10.5). -->
+    <string name="agent_mic">Голосова команда</string>
+    <string name="agent_mic_hint_hold">Затисніть і говоріть</string>
+    <string name="agent_title">Помічник</string>
+    <string name="agent_close">Закрити</string>
+    <string name="agent_new_conversation">Нова розмова</string>
+    <string name="agent_input_placeholder">Напишіть команду</string>
+    <string name="agent_send">Надіслати</string>
+    <string name="agent_offline">Немає зв’язку: помічник працює лише з інтернетом.</string>
+    <string name="agent_empty">Затисніть кнопку мікрофона й скажіть, що зробити, або напишіть. Нічого не зміниться, доки ви не підтвердите.</string>
+    <string name="agent_examples">Наприклад:</string>
+    <string name="agent_example_free">Який вільний час є на манікюр післязавтра після обіду?</string>
+    <string name="agent_example_book">Запиши Лену на 15:00 на манікюр</string>
+    <string name="agent_example_week">Наступного тижня працюю в понеділок, середу й четвер з 10 до 18</string>
+    <string name="agent_hold_hint">Затисніть кнопку мікрофона й говоріть, а коли закінчите — відпустіть. Якщо утримувати незручно, у «Налаштуваннях» → «Голос» оберіть «Натиснути, говорити, натиснути ще раз».</string>
+
+    <!-- Recording. -->
+    <string name="agent_recording">Записую</string>
+    <string name="agent_recording_locked">Записую без утримання</string>
+    <string name="agent_recording_hold_hint">Відпустіть — надіслати · вгору — без утримання · вліво — скасувати</string>
+    <string name="agent_recording_toggle_hint">Натисніть «Надіслати», коли закінчите</string>
+    <string name="agent_recording_left">Ще %1$d с</string>
+    <string name="agent_recording_cancel">Скасувати</string>
+    <string name="agent_recording_send">Надіслати</string>
+    <string name="agent_recording_level">Гучність</string>
+
+    <!-- A command on its way (phases for TalkBack too). -->
+    <string name="agent_voice_command">Голосова команда · %1$s</string>
+    <string name="agent_phase_uploading">Надсилаю…</string>
+    <string name="agent_phase_uploading_retry">Немає зв’язку, пробую ще раз (%1$d з %2$d)…</string>
+    <string name="agent_phase_transcribing">Розпізнаю команду…</string>
+    <string name="agent_phase_running">Помічник думає…</string>
+    <string name="agent_phase_done">Готово</string>
+    <string name="agent_phase_plan">Перевірте й підтвердьте</string>
+    <string name="agent_phase_cancelled">Скасовано</string>
+    <string name="agent_phase_error">Не вдалося</string>
+    <string name="agent_retry">Повторити</string>
+    <string name="agent_retry_kept">Запис збережено на телефоні на 10 хвилин.</string>
+
+    <!-- What the assistant did with a command (plan 1.6.2). -->
+    <string name="agent_cancel_turn">Скасувати</string>
+    <string name="agent_turn_failed">Не вдалося виконати команду. Спробуйте ще раз.</string>
+    <string name="agent_interrupted">Команду не надіслано: застосунок закрився, поки вона надсилалася.</string>
+    <string name="agent_plan_loading">Завантажую картку…</string>
+    <string name="agent_plan_proposed">Поки нічого не змінено: план чекає підтвердження. Кнопки підтвердження з’являться в наступній версії застосунку.</string>
+    <string name="agent_plan_executed">Виконано</string>
+    <string name="agent_plan_partially_executed">Виконано частково</string>
+    <string name="agent_plan_rejected">Відхилено</string>
+    <string name="agent_plan_expired">Час на підтвердження минув — дайте команду ще раз.</string>
+    <string name="agent_plan_superseded">Оновлено наступною командою</string>
+    <string name="agent_plan_reverted">Відкочено</string>
+    <string name="agent_unseen">Помічник відповів</string>
+
+    <!-- Why a command did not go. -->
+    <string name="agent_error_network">Немає зв’язку з сервером. Команду не надіслано.</string>
+    <string name="agent_error_server">Сервер тимчасово недоступний. Спробуйте ще раз трохи пізніше.</string>
+    <string name="agent_error_credits">Кредити на помічника вичерпано. Дії можна виконати вручну.</string>
+    <string name="agent_error_daily_limit">Денний ліміт помічника вичерпано, він оновиться о 00:00. Дії можна виконати вручну.</string>
+    <string name="agent_error_too_many">Забагато команд за хвилину. Зачекайте трохи й спробуйте ще раз.</string>
+    <string name="agent_error_audio">Запис не вдався. Запишіть команду ще раз.</string>
+    <string name="agent_error_context">Відкритий запис чи клієнт уже недоступний. Повторіть команду з іншого екрана.</string>
+    <string name="agent_error_other">Команду не надіслано. Спробуйте ще раз.</string>
+    <string name="agent_mic_unavailable">Мікрофон зараз недоступний: можливо, ним користується інший застосунок.</string>
+    <string name="agent_recording_too_short">Запис закоротий. Затисніть кнопку й говоріть.</string>
+
+    <!-- The microphone permission. -->
+    <string name="agent_permission_title">Мікрофон для голосових команд</string>
+    <string name="agent_permission_text">Застосунок записує голос лише поки ви тримаєте кнопку мікрофона й надсилає запис помічнику, щоб розпізнати команду. Без дозволу команди можна писати текстом.</string>
+    <string name="agent_permission_allow">Дозволити</string>
+    <string name="agent_permission_later">Не зараз</string>
+    <string name="agent_permission_denied_text">Доступ до мікрофона вимкнено. Увімкніть його в налаштуваннях застосунку: «Дозволи» → «Мікрофон».</string>
+    <string name="agent_permission_settings">Відкрити налаштування</string>
+</resources>

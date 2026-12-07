@@ -1,0 +1,16 @@
+{
+  "data": {
+    "id": "01a24f30-b4da-7d37-b327-6dc34a3a8e13",
+    "client_turn_id": "ea51fd57-637a-47d8-8d31-147cbe6aecc9",
+    "status": "completed",
+    "input": "voice_server",
+    "transcript": "відміни всі мої записи на завтра, я захворіла",
+    "message": "Пропоную скасувати записи на завтра, закрити день і написати клієнткам — перевірте картку й підтвердьте.",
+    "answer": null,
+    "plan_id": "01a24f30-b8f6-708b-b353-4c6a7fbd9840",
+    "clarification": null,
+    "error": null,
+    "created_at": "2026-12-07T06:28:42+00:00",
+    "finished_at": "2026-12-07T06:28:43+00:00"
+  }
+}

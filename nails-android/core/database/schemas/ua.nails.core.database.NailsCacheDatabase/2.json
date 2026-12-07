@@ -1,0 +1,318 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 2,
+    "identityHash": "611744fd44463bc16a3dea0ce551651a",
+    "entities": [
+      {
+        "tableName": "calendar_days",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date` TEXT NOT NULL, `fetched_at` INTEGER NOT NULL, `calendar_version` INTEGER NOT NULL, PRIMARY KEY(`date`))",
+        "fields": [
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fetchedAt",
+            "columnName": "fetched_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "calendarVersion",
+            "columnName": "calendar_version",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "date"
+          ]
+        }
+      },
+      {
+        "tableName": "calendar_staff_days",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`date` TEXT NOT NULL, `staff_id` TEXT NOT NULL, `position` INTEGER NOT NULL, PRIMARY KEY(`date`, `staff_id`), FOREIGN KEY(`date`) REFERENCES `calendar_days`(`date`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "staffId",
+            "columnName": "staff_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "date",
+            "staff_id"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "calendar_days",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "date"
+            ],
+            "referencedColumns": [
+              "date"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "calendar_intervals",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `staff_id` TEXT NOT NULL, `kind` TEXT NOT NULL, `starts_at` TEXT NOT NULL, `ends_at` TEXT NOT NULL, FOREIGN KEY(`date`, `staff_id`) REFERENCES `calendar_staff_days`(`date`, `staff_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "staffId",
+            "columnName": "staff_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "kind",
+            "columnName": "kind",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startsAt",
+            "columnName": "starts_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endsAt",
+            "columnName": "ends_at",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_calendar_intervals_date_staff_id",
+            "unique": false,
+            "columnNames": [
+              "date",
+              "staff_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_calendar_intervals_date_staff_id` ON `${TABLE_NAME}` (`date`, `staff_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "calendar_staff_days",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "date",
+              "staff_id"
+            ],
+            "referencedColumns": [
+              "date",
+              "staff_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "calendar_appointments",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `date` TEXT NOT NULL, `staff_id` TEXT NOT NULL, `status` TEXT NOT NULL, `starts_at` TEXT NOT NULL, `ends_at` TEXT NOT NULL, `buffer_before_min` INTEGER NOT NULL, `buffer_after_min` INTEGER NOT NULL, `client_name` TEXT, `service_names` TEXT NOT NULL, PRIMARY KEY(`id`), FOREIGN KEY(`date`, `staff_id`) REFERENCES `calendar_staff_days`(`date`, `staff_id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "date",
+            "columnName": "date",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "staffId",
+            "columnName": "staff_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startsAt",
+            "columnName": "starts_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endsAt",
+            "columnName": "ends_at",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bufferBeforeMin",
+            "columnName": "buffer_before_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bufferAfterMin",
+            "columnName": "buffer_after_min",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "clientName",
+            "columnName": "client_name",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "serviceNames",
+            "columnName": "service_names",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_calendar_appointments_date_staff_id",
+            "unique": false,
+            "columnNames": [
+              "date",
+              "staff_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_calendar_appointments_date_staff_id` ON `${TABLE_NAME}` (`date`, `staff_id`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "calendar_staff_days",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "date",
+              "staff_id"
+            ],
+            "referencedColumns": [
+              "date",
+              "staff_id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "client_merges",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`merge_id` TEXT NOT NULL, `into_client_id` TEXT NOT NULL, `from_client_id` TEXT NOT NULL, `from_name` TEXT NOT NULL, `from_phone` TEXT, `merged_at` INTEGER NOT NULL, PRIMARY KEY(`merge_id`))",
+        "fields": [
+          {
+            "fieldPath": "mergeId",
+            "columnName": "merge_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "intoClientId",
+            "columnName": "into_client_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromClientId",
+            "columnName": "from_client_id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromName",
+            "columnName": "from_name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fromPhone",
+            "columnName": "from_phone",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "mergedAt",
+            "columnName": "merged_at",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "merge_id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_client_merges_into_client_id",
+            "unique": false,
+            "columnNames": [
+              "into_client_id"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_client_merges_into_client_id` ON `${TABLE_NAME}` (`into_client_id`)"
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '611744fd44463bc16a3dea0ce551651a')"
+    ]
+  }
+}

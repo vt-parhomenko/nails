@@ -1,0 +1,82 @@
+{
+  "data": {
+    "id": "01a24f30-1bb2-7a56-8a33-832ab85a9c7c",
+    "client_turn_id": "ae5ad860-9418-4c26-a5ba-4d3ac0f2840f",
+    "status": "completed",
+    "input": "text",
+    "transcript": "який доступний час є на манікюр післязавтра після обіду?",
+    "message": "Ось вільний час на манікюр післязавтра після обіду.",
+    "answer": {
+      "card_schema": 1,
+      "kind": "answer",
+      "title": "Ср, 9 грудня, після 13:00",
+      "blocks": [
+        {
+          "type": "slot_chips",
+          "fallback_text": "Манікюр із покриттям гель-лаком (1,5 год): 13:45★, 15:15★",
+          "text": null,
+          "lines": null,
+          "label": "Манікюр із покриттям гель-лаком (1,5 год)",
+          "date": "2026-12-09",
+          "service_id": "01a24f2f-856d-7ce5-8a3f-ea9f0b2d5850",
+          "addon_ids": [],
+          "slots": [
+            {
+              "time": "13:45",
+              "start": "2026-12-09T13:45:00+02:00",
+              "recommended": true,
+              "staff_id": "01a24f2f-8567-71be-a3b0-54b1ec6557fb"
+            },
+            {
+              "time": "15:15",
+              "start": "2026-12-09T15:15:00+02:00",
+              "recommended": true,
+              "staff_id": "01a24f2f-8567-71be-a3b0-54b1ec6557fb"
+            }
+          ]
+        },
+        {
+          "type": "slot_chips",
+          "fallback_text": "Манікюр гігієнічний (1 год): 13:45★, 14:45, 15:45★, 16:00★",
+          "text": null,
+          "lines": null,
+          "label": "Манікюр гігієнічний (1 год)",
+          "date": "2026-12-09",
+          "service_id": "01a24f2f-8570-70cc-ab0c-70cddc7bd134",
+          "addon_ids": [],
+          "slots": [
+            {
+              "time": "13:45",
+              "start": "2026-12-09T13:45:00+02:00",
+              "recommended": true,
+              "staff_id": "01a24f2f-8567-71be-a3b0-54b1ec6557fb"
+            },
+            {
+              "time": "14:45",
+              "start": "2026-12-09T14:45:00+02:00",
+              "recommended": false,
+              "staff_id": "01a24f2f-8567-71be-a3b0-54b1ec6557fb"
+            },
+            {
+              "time": "15:45",
+              "start": "2026-12-09T15:45:00+02:00",
+              "recommended": true,
+              "staff_id": "01a24f2f-8567-71be-a3b0-54b1ec6557fb"
+            },
+            {
+              "time": "16:00",
+              "start": "2026-12-09T16:00:00+02:00",
+              "recommended": true,
+              "staff_id": "01a24f2f-8567-71be-a3b0-54b1ec6557fb"
+            }
+          ]
+        }
+      ]
+    },
+    "plan_id": null,
+    "clarification": null,
+    "error": null,
+    "created_at": "2026-12-07T06:28:03+00:00",
+    "finished_at": "2026-12-07T06:28:03+00:00"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "data": {
+    "id": "01a24f31-3f97-7e1c-93fc-dddee5af7bb5",
+    "client_turn_id": "7c63ed89-68ef-44a0-af13-394633112b5e",
+    "status": "cancelled",
+    "input": "text",
+    "transcript": "що в мене завтра?",
+    "message": null,
+    "answer": null,
+    "plan_id": null,
+    "clarification": null,
+    "error": null,
+    "created_at": "2026-12-07T06:29:17+00:00",
+    "finished_at": "2026-12-07T06:29:17+00:00"
+  }
+}

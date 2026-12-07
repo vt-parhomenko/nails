@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="uk">
+    <!-- Home screen widget of the schedule (plan 1.4.11, architecture 10.21). -->
+    <string name="widget_name">Розклад</string>
+    <string name="widget_description">Записи, вільні вікна й перерви на сьогодні, завтра і тиждень</string>
+    <string name="widget_title">Розклад</string>
+    <string name="widget_signed_out_hint">Увійдіть у застосунок, щоб бачити записи</string>
+    <string name="widget_sign_in">Увійдіть</string>
+    <string name="widget_mode_today">Сьогодні</string>
+    <string name="widget_mode_tomorrow">Завтра</string>
+    <string name="widget_mode_week">Тиждень</string>
+    <string name="widget_refresh">Оновити</string>
+    <string name="widget_not_loaded">Розклад на цей день ще не завантажено. Оновіть віджет або відкрийте застосунок.</string>
+    <string name="widget_day_off">Вихідний</string>
+    <string name="widget_day_empty">Записів немає</string>
+    <string name="widget_client_unknown">Клієнт без імені</string>
+    <string name="widget_free">Вільно</string>
+    <string name="widget_week_not_loaded">Не завантажено</string>
+    <plurals name="widget_week_appointments">
+        <item quantity="one">%d запис</item>
+        <item quantity="few">%d записи</item>
+        <item quantity="many">%d записів</item>
+        <item quantity="other">%d запису</item>
+    </plurals>
+    <string name="widget_week_occupancy">%1$d%%</string>
+    <!-- The strip of the day (plan 1.4.13): the day screen's grid in small tiles. -->
+    <string name="widget_strip_off">—</string>
+    <string name="widget_strip_open_count">Відкрито для клієнтів: %1$d</string>
+    <string name="widget_strip_open_none">Зараз клієнтам нічого не відкрито</string>
+    <string name="widget_strip_states_unknown">Які вікна відкриті для клієнтів, видно в застосунку</string>
+    <string name="widget_master_unnamed">Майстер без імені</string>
+    <string name="widget_updated_at_time">Оновлено о %1$s</string>
+    <string name="widget_updated_at_date">Оновлено %1$s о %2$s</string>
+</resources>

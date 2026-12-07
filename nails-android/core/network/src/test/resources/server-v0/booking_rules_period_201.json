@@ -1,0 +1,1 @@
+{"data":{"id":"01a24c52-3a69-7f2f-bc52-50680f5982fb","date_from":"2027-01-05","date_to":"2027-01-15","min_lead_minutes":null,"horizon_days":null,"slot_step_minutes":30,"default_buffer_before_min":null,"default_buffer_after_min":null,"compaction_enabled":null,"compaction_slots":null,"confirmation_mode":"manual","allow_any_staff":null,"version":1}}
