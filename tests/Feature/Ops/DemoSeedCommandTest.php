@@ -162,61 +162,78 @@ function demoAppointments(): array
         ->all();
 }
 
-it('adds appointments on the nearest working days with only future times', function () {
-    // Понеділок 01.02.2027, 11:00 за Києвом: 10:00 уже минуло; субота й неділя — вихідні шаблону пн–пт.
+it('adds appointments on the nearest working days with only future times and past visits of the clients', function () {
+    // Понеділок 01.02.2027, 11:00 за Києвом: 09:30 уже минуло; субота й неділя — вихідні шаблону пн–пт.
     $this->travelTo(CarbonImmutable::parse('2027-02-01 11:00', 'Europe/Kyiv'));
 
     $this->artisan('demo:seed', ['--owner-phone' => '+380501234567', '--appointments' => true])
-        ->expectsOutputToContain('Додано демо-записів на найближчі робочі дні: 8')
+        ->expectsOutputToContain('Додано демо-записів (на найближчі робочі дні й минулі візити клієнток): 12')
         ->assertSuccessful();
 
     [$gel, $hygienic, $pedicure] = array_column(array_slice(DemoSeedCommand::SERVICES, 0, 3), 'name');
     [$olena, $iryna, $natalia] = array_column(DemoAppointments::CLIENTS, 0);
 
     expect(demoAppointments())->toBe([
-        ['2027-02-01 12:30', $hygienic, $iryna, 'confirmed', 'ops'],
-        ['2027-02-01 15:00', $pedicure, $natalia, 'confirmed', 'ops'],
-        ['2027-02-02 10:00', $gel, $iryna, 'confirmed', 'ops'],
-        ['2027-02-02 12:30', $hygienic, $natalia, 'confirmed', 'ops'],
-        ['2027-02-02 15:00', $pedicure, $olena, 'confirmed', 'ops'],
-        ['2027-02-03 10:00', $gel, $natalia, 'confirmed', 'ops'],
-        ['2027-02-03 12:30', $hygienic, $olena, 'confirmed', 'ops'],
-        ['2027-02-03 15:00', $pedicure, $iryna, 'confirmed', 'ops'],
+        // Минулі візити (графік діє з дня створення тенанта — внесено «поза графіком»): останні послуги Олени для
+        // «запиши Лену» і Надія, яка «вже була», для заміни запису на заглушці AI.
+        ['2027-01-11 11:00', $gel, $olena, 'completed', 'ops'],
+        ['2027-01-18 15:00', $pedicure, $iryna, 'completed', 'ops'],
+        ['2027-01-22 12:00', $hygienic, 'Надія Демо', 'completed', 'ops'],
+        ['2027-01-25 11:00', $hygienic, $olena, 'completed', 'ops'],
+        // 15:00 вільна щодня — для «запиши Лену на 15:00»; 12:00 зайнята — для «завтра на дванадцяту відміна».
+        ['2027-02-01 12:00', $gel, $iryna, 'confirmed', 'ops'],
+        ['2027-02-01 17:00', $hygienic, $natalia, 'confirmed', 'ops'],
+        ['2027-02-02 09:30', $pedicure, $iryna, 'confirmed', 'ops'],
+        ['2027-02-02 12:00', $gel, $natalia, 'confirmed', 'ops'],
+        ['2027-02-02 17:00', $hygienic, $olena, 'confirmed', 'ops'],
+        ['2027-02-03 09:30', $pedicure, $natalia, 'confirmed', 'ops'],
+        ['2027-02-03 12:00', $gel, $olena, 'confirmed', 'ops'],
+        ['2027-02-03 17:00', $hygienic, $iryna, 'confirmed', 'ops'],
     ])
-        ->and(Seed::db()->table('clients')->orderBy('phone_e164')->pluck('phone_e164')->all())
-        ->toBe(array_column(DemoAppointments::CLIENTS, 1))
+        ->and(Seed::db()->table('clients')->orderBy('phone_e164')->get(['phone_e164', 'completed_visits_count'])->map(fn (object $c): array => [$c->phone_e164, $c->completed_visits_count])->all())
+        ->toBe([['+380670000001', 2], ['+380670000002', 1], ['+380670000003', 0], ['+380670000004', 1]])
         // Як будь-яка зміна запису: журнал і calendar_version.
-        ->and(Seed::db()->table('action_log')->where('operation', 'appointment.create')->where('actor_type', 'ops')->count())->toBe(8)
-        ->and((int) Seed::db()->table('tenants')->value('calendar_version'))->toBeGreaterThanOrEqual(8);
+        ->and(Seed::db()->table('action_log')->where('operation', 'appointment.create')->where('actor_type', 'ops')->count())->toBe(12)
+        ->and(Seed::db()->table('action_log')->where('operation', 'appointment.complete')->where('actor_type', 'ops')->count())->toBe(4)
+        ->and((int) Seed::db()->table('tenants')->value('calendar_version'))->toBeGreaterThanOrEqual(16);
 });
 
-it('keeps the demo appointments while upcoming ones exist and adds new ones after they pass', function () {
-    // П'ятниця 05.02.2027, 16:00: сьогодні вже нічого, далі — понеділок, вівторок, середа.
-    $this->travelTo(CarbonImmutable::parse('2027-02-05 16:00', 'Europe/Kyiv'));
+it('tops up the nearest days without appointments on each run and never duplicates', function () {
+    $upcomingDays = fn (): array => array_values(array_unique(array_map(fn (array $a) => substr($a[0], 0, 10), array_filter(demoAppointments(), fn (array $a) => $a[3] === 'confirmed'))));
+
+    // П'ятниця 05.02.2027, 18:00: сьогодні вже нічого, далі — понеділок, вівторок, середа.
+    $this->travelTo(CarbonImmutable::parse('2027-02-05 18:00', 'Europe/Kyiv'));
     $this->artisan('demo:seed', ['--owner-phone' => '+380501234567', '--appointments' => true])->assertSuccessful();
 
-    expect(array_values(array_unique(array_map(fn (array $a) => substr($a[0], 0, 10), demoAppointments()))))
-        ->toBe(['2027-02-08', '2027-02-09', '2027-02-10']);
+    expect($upcomingDays())->toBe(['2027-02-08', '2027-02-09', '2027-02-10'])
+        ->and(demoAppointments())->toHaveCount(13);
 
-    // Наступний підйом dev-стека того самого тижня: майбутні записи є — нічого не додається.
+    // Наступний підйом dev-стека у вівторок: вівторок і середа мають записи, четвер доповнено — «завтра» є що скасувати.
     $this->travelTo(CarbonImmutable::parse('2027-02-09 09:00', 'Europe/Kyiv'));
     $this->artisan('demo:seed', ['--owner-phone' => '+380501234567', '--appointments' => true])
         ->expectsOutputToContain('Демо-тенант «demo» уже існує')
-        ->expectsOutputToContain('Майбутні записи вже є')
+        ->expectsOutputToContain('Додано демо-записів (на найближчі робочі дні й минулі візити клієнток): 3')
         ->assertSuccessful();
 
-    expect(demoAppointments())->toHaveCount(9);
+    expect($upcomingDays())->toBe(['2027-02-08', '2027-02-09', '2027-02-10', '2027-02-11']);
+
+    // Ще раз того самого дня: нічого не додається, минулі візити не дублюються.
+    $this->artisan('demo:seed', ['--owner-phone' => '+380501234567', '--appointments' => true])
+        ->expectsOutputToContain('Демо-записи на найближчі дні й минулі візити вже є')
+        ->assertSuccessful();
+
+    expect(demoAppointments())->toHaveCount(16);
 
     // Через тиждень усі минули: нові записи на найближчі дні з тими самими клієнтами.
     $this->travelTo(CarbonImmutable::parse('2027-02-15 08:00', 'Europe/Kyiv'));
     $this->artisan('demo:seed', ['--owner-phone' => '+380501234567', '--appointments' => true])
-        ->expectsOutputToContain('Додано демо-записів на найближчі робочі дні: 9')
+        ->expectsOutputToContain('Додано демо-записів (на найближчі робочі дні й минулі візити клієнток): 9')
         ->assertSuccessful();
 
-    expect(demoAppointments())->toHaveCount(18)
-        ->and(array_values(array_unique(array_map(fn (array $a) => substr($a[0], 0, 10), array_slice(demoAppointments(), 9)))))
-        ->toBe(['2027-02-15', '2027-02-16', '2027-02-17'])
-        ->and(Seed::db()->table('clients')->count())->toBe(count(DemoAppointments::CLIENTS));
+    expect(demoAppointments())->toHaveCount(25)
+        ->and(array_slice($upcomingDays(), -3))->toBe(['2027-02-15', '2027-02-16', '2027-02-17'])
+        ->and(Seed::db()->table('appointments')->where('status', 'completed')->count())->toBe(count(DemoAppointments::PAST_VISITS))
+        ->and(Seed::db()->table('clients')->count())->toBe(count(DemoAppointments::CLIENTS) + 1);
 });
 
 it('adds no appointments without the option', function () {

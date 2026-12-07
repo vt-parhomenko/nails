@@ -74,7 +74,8 @@ it('walks through the five phrases of the spec with the read tools and the propo
     'free_slots' => ['free_slots', ['find_free_slots', 'find_free_slots'], 'Вт, 8 грудня, після 14:00', null],
     'book' => ['book', ['find_clients', 'get_client', 'check_slot', 'propose_booking'], null, 'Новий запис: нд, 6 грудня, 15:00'],
     'cancel_rebook' => ['cancel_rebook', ['get_appointments', 'find_clients', 'propose_cancel', 'propose_booking'], null, 'Заміна запису: пн, 7 грудня, 12:00'],
-    'sick_day' => ['sick_day', ['get_appointments', 'propose_bulk_cancel', 'propose_day_off', 'draft_broadcast'], null, 'Пн, 7 грудня: скасувати 1 запис і закрити день'],
+    // Спершу найближчий день із записами (тиждень від завтра), потім записи цього дня — їм і пишемо.
+    'sick_day' => ['sick_day', ['get_appointments', 'get_appointments', 'propose_bulk_cancel', 'propose_day_off', 'draft_broadcast'], null, 'Пн, 7 грудня: скасувати 1 запис і закрити день'],
 ]);
 
 it('resolves the refs and dates of the stub steps against the real data', function () {
@@ -112,7 +113,7 @@ it('takes the phrase from ai:stub-transcript for a voice command', function () {
 
     expect($turn['status'])->toBe('completed')
         ->and($turn['transcript'])->toBe('відміни всі мої записи на завтра, я захворіла')
-        ->and($types)->toBe(['turn.accepted', 'turn.status', 'turn.transcript', 'turn.status', 'turn.status', 'turn.status', 'turn.status', 'turn.status', 'turn.plan', 'turn.message', 'turn.completed'])
+        ->and($types)->toBe(['turn.accepted', 'turn.status', 'turn.transcript', 'turn.status', 'turn.status', 'turn.status', 'turn.status', 'turn.status', 'turn.status', 'turn.plan', 'turn.message', 'turn.completed'])
         ->and(DB::connection('pgsql_migrator')->table('usage_events')->where('turn_id', $id)->pluck('provider')->unique()->all())->toBe(['stub']);
 
     Http::assertNothingSent();

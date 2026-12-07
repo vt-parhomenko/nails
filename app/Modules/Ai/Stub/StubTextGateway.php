@@ -28,8 +28,10 @@ use Laravel\Ai\Tools\ToolNameResolver;
  * Детермінована заглушка LLM для dev без ключа OpenRouter (AI_DRIVER=stub, лише local/testing): за останньою реплікою
  * користувача (для агента майстра — за самою командою) обирає правило StubScenarios, крок правила — за кількістю
  * відповідей агента після цієї репліки: виклик інструмента (якщо такий інструмент є в запиті; аргументи — з
- * підстановками дат, ref каталогу й результатів попередніх інструментів, «*» — список з усіх елементів) або текст;
- * охоронцю — структурована відповідь. Відповідь має форму
+ * підстановками дат, ref каталогу й результатів попередніх інструментів цього ходу, «*» — список з усіх елементів) або
+ * текст; охоронцю — структурована відповідь. Підстановка без значення (порожній результат) — замість виклику текст
+ * no_data_text правила; текст правила з пропозиціями, жодна з яких не вдалась, — теж no_data_text: заглушка не каже
+ * «перевірте картку», коли картки немає. Відповідь має форму
  * відповіді OpenRouter (id, model, usage.cost за цінами каталогу), тож облік, бюджет і ai_payloads працюють так само.
  */
 final readonly class StubTextGateway implements StepTextGateway
@@ -55,16 +57,26 @@ final readonly class StubTextGateway implements StepTextGateway
         $toolCalls = [];
         $structured = null;
 
+        $turn = self::sinceLastUser($messages);
+
         if (is_array($step) && is_string($step['tool'] ?? null) && in_array($step['tool'], $toolNames, true)) {
+            $missing = false;
             $arguments = is_array($step['arguments'] ?? null) ? $step['arguments'] : [];
-            $arguments = self::substitute($arguments, (string) $instructions, $messages);
-            $toolCalls[] = new ToolCall('call_stub_'.($answered + 1), $step['tool'], $arguments);
-            $text = '';
+            $arguments = self::substitute($arguments, (string) $instructions, $turn, $missing);
+
+            if ($missing) {
+                $text = $scenarios->noDataText($rule);
+            } else {
+                $toolCalls[] = new ToolCall('call_stub_'.($answered + 1), $step['tool'], $arguments);
+                $text = '';
+            }
         } elseif ($schema !== null && $schema !== []) {
             $structured = $rule['structured'] ?? $scenarios->structured;
             $text = (string) json_encode($structured, JSON_UNESCAPED_UNICODE);
+        } elseif (is_array($step) && is_string($step['text'] ?? null)) {
+            $text = self::proposes($rule) && ! self::proposalSucceeded($turn) ? $scenarios->noDataText($rule) : $step['text'];
         } else {
-            $text = is_array($step) && is_string($step['text'] ?? null) ? $step['text'] : $scenarios->defaultText;
+            $text = $scenarios->defaultText;
         }
 
         $promptTokens = intdiv(strlen((string) $instructions) + strlen((string) json_encode(array_map(fn (Message $m): ?string => $m->content, $messages))) + 3, 4) + 20;
@@ -134,6 +146,73 @@ final readonly class StubTextGateway implements StepTextGateway
     }
 
     /**
+     * Повідомлення ходу: усе після останньої репліки користувача (результати інструментів попередніх ходів сесії не
+     * беруться).
+     *
+     * @param  array<int, Message>  $messages
+     * @return list<Message>
+     */
+    private static function sinceLastUser(array $messages): array
+    {
+        $turn = [];
+
+        foreach (array_reverse($messages) as $message) {
+            if ($message->role === MessageRole::User) {
+                break;
+            }
+
+            array_unshift($turn, $message);
+        }
+
+        return $turn;
+    }
+
+    /**
+     * Чи є в правилі пропозиції (propose_*, draft_broadcast): його текст обіцяє картку плану.
+     *
+     * @param  array{steps: list<array<string, mixed>>}|null  $rule
+     */
+    private static function proposes(?array $rule): bool
+    {
+        foreach ($rule['steps'] ?? [] as $step) {
+            if (is_string($step['tool'] ?? null) && self::isProposal($step['tool'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Чи вдалась у ході хоч одна пропозиція (результат з ok: true).
+     *
+     * @param  list<Message>  $turn
+     */
+    private static function proposalSucceeded(array $turn): bool
+    {
+        foreach ($turn as $message) {
+            if (! $message instanceof ToolResultMessage) {
+                continue;
+            }
+
+            foreach ($message->toolResults as $result) {
+                $value = is_string($result->result) ? json_decode($result->result, true) : $result->result;
+
+                if (self::isProposal($result->name) && is_array($value) && ($value['ok'] ?? false) === true) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static function isProposal(string $tool): bool
+    {
+        return str_starts_with($tool, 'propose_') || $tool === 'draft_broadcast';
+    }
+
+    /**
      * Команда майстра з повідомлення агента майстра («Команда майстра: «…»», MasterPrompt): правило обирається за нею,
      * а не за контекстом (календар і розклад теж містять слова на кшталт «вільно»).
      */
@@ -144,37 +223,53 @@ final readonly class StubTextGateway implements StepTextGateway
 
     /**
      * Підстановки в аргументах кроку (StubScenarios): дати, ref послуг з каталогу промпту, значення з результатів
-     * інструментів. Рядок, що цілком є підстановкою, замінюється значенням будь-якого типу.
+     * інструментів ходу. Рядок, що цілком є підстановкою, замінюється значенням будь-якого типу; без значення (null чи
+     * порожній список) лишається як є, а $missing стає true.
      *
      * @param  array<array-key, mixed>  $arguments
-     * @param  array<int, Message>  $messages
+     * @param  list<Message>  $turn
      * @return array<array-key, mixed>
      */
-    private static function substitute(array $arguments, string $instructions, array $messages): array
+    private static function substitute(array $arguments, string $instructions, array $turn, bool &$missing): array
     {
         foreach ($arguments as $key => $value) {
             if (is_array($value)) {
-                $arguments[$key] = self::substitute($value, $instructions, $messages);
+                $arguments[$key] = self::substitute($value, $instructions, $turn, $missing);
             } elseif (is_string($value) && preg_match('/^\{(date|catalog|result):([^}]+)\}$/u', $value, $m) === 1) {
-                $arguments[$key] = match ($m[1]) {
+                $resolved = match ($m[1]) {
                     'date' => self::stubDate($m[2]),
                     'catalog' => self::catalogRef($m[2], $instructions),
-                    default => self::resultValue($m[2], $messages),
-                } ?? $value;
+                    default => self::resultValue($m[2], $turn),
+                };
+
+                if ($resolved === null || $resolved === []) {
+                    $missing = true;
+                } else {
+                    $arguments[$key] = $resolved;
+                }
             }
         }
 
         return $arguments;
     }
 
-    /** today+2, next_monday+6 → Y-m-d у поясі ai.stub.timezone. */
+    /**
+     * today+2, next_monday+6 → Y-m-d у поясі ai.stub.timezone; next@15:00 — сьогодні, якщо 15:00 ще не настало, інакше
+     * завтра («запиши на 15:00» увечері — на завтра).
+     */
     private static function stubDate(string $spec): ?string
     {
+        $now = CarbonImmutable::now((string) config('ai.stub.timezone', 'Europe/Kyiv'));
+        $today = $now->startOfDay();
+
+        if (preg_match('/^next@([01]\d|2[0-3]):([0-5]\d)$/', $spec, $m) === 1) {
+            return ($now->lessThan($today->setTime((int) $m[1], (int) $m[2])) ? $today : $today->addDay())->toDateString();
+        }
+
         if (preg_match('/^(today|next_monday)([+-]\d+)?$/', $spec, $m) !== 1) {
             return null;
         }
 
-        $today = CarbonImmutable::now((string) config('ai.stub.timezone', 'Europe/Kyiv'))->startOfDay();
         $base = $m[1] === 'today' ? $today : $today->startOfWeek(CarbonImmutable::MONDAY)->addWeek();
 
         return $base->addDays((int) ($m[2] ?? 0))->toDateString();
@@ -191,15 +286,15 @@ final readonly class StubTextGateway implements StepTextGateway
     }
 
     /**
-     * «інструмент.шлях» → значення з останнього результату інструмента (крапки — ключі й індекси).
+     * «інструмент.шлях» → значення з останнього результату інструмента в ході (крапки — ключі й індекси).
      *
-     * @param  array<int, Message>  $messages
+     * @param  list<Message>  $turn
      */
-    private static function resultValue(string $spec, array $messages): mixed
+    private static function resultValue(string $spec, array $turn): mixed
     {
         [$tool, $path] = array_pad(explode('.', $spec, 2), 2, '');
 
-        foreach (array_reverse($messages) as $message) {
+        foreach (array_reverse($turn) as $message) {
             if (! $message instanceof ToolResultMessage) {
                 continue;
             }

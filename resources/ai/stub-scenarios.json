@@ -1,5 +1,5 @@
 {
-  "_comment": "Заглушка AI для dev без ключа OpenRouter (AI_DRIVER=stub, App\\Modules\\Ai\\Stub). transcript — що «розпізнає» будь-яке аудіо; його перекривають AI_STUB_TRANSCRIPT і, ще сильніше, ai:stub-transcript (стенограма в кеші: довільний текст або --phrase=<ключ transcripts>). transcripts — п'ять фраз ТЗ дослівно (арх. 8.5.7): ai:stub-transcript --phrase=book. agent — правила за командою майстра (для агента майстра — текст після «Команда майстра:»): match — регулярний вираз (без урахування регістру), правило береться, лише якщо його перший інструмент є в запиті; steps — по кроку на кожну відповідь моделі: {tool, arguments} викликає інструмент, {text} — відповідь. Підстановки в аргументах: {date:today+2}, {date:next_monday+6} (пояс ai.stub.timezone), {catalog:N:вираз} — N-й ref послуги з каталогу в промпті, чий рядок містить вираз, {result:інструмент.шлях} — значення з останнього результату інструмента («*» — список з усіх елементів: find_clients.candidates.*.c_ref). Перші п'ять правил — п'ять фраз ТЗ (арх. 8.5.7): інструменти читання (1.5.5) і пропозиції (propose_*, draft_broadcast — 1.5.6), тож Android проходить їх у dev з подіями turn.*, карткою плану (turn.plan) чи відповіді (turn.answer), підтвердженням і відкатом.",
+  "_comment": "Заглушка AI для dev без ключа OpenRouter (AI_DRIVER=stub, App\\Modules\\Ai\\Stub). transcript — що «розпізнає» будь-яке аудіо; його перекривають AI_STUB_TRANSCRIPT і, ще сильніше, ai:stub-transcript (стенограма в кеші: довільний текст або --phrase=<ключ transcripts>). transcripts — п'ять фраз ТЗ дослівно (арх. 8.5.7): ai:stub-transcript --phrase=book. agent — правила за командою майстра (для агента майстра — текст після «Команда майстра:»): match — регулярний вираз (без урахування регістру), правило береться, лише якщо його перший інструмент є в запиті; steps — по кроку на кожну відповідь моделі: {tool, arguments} викликає інструмент, {text} — відповідь. Підстановки в аргументах: {date:today+2}, {date:next_monday+6} (пояс ai.stub.timezone), {date:next@15:00} — сьогодні, якщо цей час ще не настав, інакше завтра, {catalog:N:вираз} — N-й ref послуги з каталогу в промпті, чий рядок містить вираз, {result:інструмент.шлях} — значення з останнього результату інструмента в цьому ході («*» — список з усіх елементів: find_clients.candidates.*.c_ref). Підстановка без значення (немає записів, клієнток, візитів) — інструмент не викликається, хід завершується текстом no_data_text правила (чи типовим no_data_text) без плану; той самий текст замість фінального, якщо жодна пропозиція не вдалась. Перші п'ять правил — п'ять фраз ТЗ (арх. 8.5.7): інструменти читання (1.5.5) і пропозиції (propose_*, draft_broadcast — 1.5.6), тож Android проходить їх у dev з подіями turn.*, карткою плану (turn.plan) чи відповіді (turn.answer), підтвердженням і відкатом. Щоб фрази давали картку на демо-кабінеті (demo:seed --appointments) будь-якого дня, «завтра» заміни й хвороби — найближчий день із записами в межах тижня від завтра (на кабінеті з тестів і в evals це і є завтра), «на 15:00» — сьогодні, поки 15:00 не настало, інакше завтра; клієнток з візитами (Олена, Надія) засіває demo:seed.",
   "transcript": "Який доступний час на післязавтра після обіду?",
   "transcripts": {
     "schedule": "наступний тиждень я працює в понеділок середу четверг за 10 до 6 вечора а в тятницю з обіду до пяти",
@@ -10,6 +10,7 @@
     "undo": "верни як було"
   },
   "default_text": "Це відповідь заглушки AI: у dev немає ключа OpenRouter, тож модель не викликалась.",
+  "no_data_text": "Заглушка AI: у кабінеті немає даних для цієї команди — план не складено.",
   "structured": {
     "verdict": "benign",
     "confidence": 0.99,
@@ -27,7 +28,8 @@
         {
           "text": "Пропоную повернути останню дію як було — перевірте картку."
         }
-      ]
+      ],
+      "no_data_text": "Заглушка AI: немає дії, яку можна повернути."
     },
     {
       "match": "захвор|всі (мої )?записи",
@@ -35,13 +37,22 @@
         {
           "tool": "get_appointments",
           "arguments": {
-            "date_from": "{date:today+1}"
+            "date_from": "{date:today+1}",
+            "date_to": "{date:today+7}",
+            "status": "active"
+          }
+        },
+        {
+          "tool": "get_appointments",
+          "arguments": {
+            "date_from": "{result:get_appointments.appointments.0.date}",
+            "status": "active"
           }
         },
         {
           "tool": "propose_bulk_cancel",
           "arguments": {
-            "date_from": "{date:today+1}",
+            "date_from": "{result:get_appointments.appointments.0.date}",
             "reason": "master_unavailable",
             "notify_clients": true
           }
@@ -49,7 +60,7 @@
         {
           "tool": "propose_day_off",
           "arguments": {
-            "date_from": "{date:today+1}"
+            "date_from": "{result:get_appointments.appointments.0.date}"
           }
         },
         {
@@ -67,7 +78,8 @@
         {
           "text": "Пропоную скасувати записи на завтра, закрити день і написати клієнткам — перевірте картку й підтвердьте."
         }
-      ]
+      ],
+      "no_data_text": "Заглушка AI: на тиждень уперед записів немає — скасовувати нічого."
     },
     {
       "match": "тиждень.*працю|працю.*тиждень",
@@ -139,7 +151,9 @@
           "tool": "get_appointments",
           "arguments": {
             "date_from": "{date:today+1}",
-            "time": "12:00"
+            "date_to": "{date:today+7}",
+            "time": "12:00",
+            "status": "active"
           }
         },
         {
@@ -163,7 +177,7 @@
             "client": {
               "candidates": "{result:find_clients.candidates.*.c_ref}"
             },
-            "date": "{date:today+1}",
+            "date": "{result:get_appointments.appointments.0.date}",
             "time": "12:00",
             "service_refs": "{result:get_appointments.appointments.0.service_refs}",
             "replaces_appointment_ref": "{result:get_appointments.appointments.0.a_ref}",
@@ -171,9 +185,10 @@
           }
         },
         {
-          "text": "Пропоную замінити запис на завтра о 12:00 — оберіть у картці, яку Надію записати."
+          "text": "Пропоную замінити запис о 12:00 — оберіть у картці, яку Надію записати."
         }
-      ]
+      ],
+      "no_data_text": "Заглушка AI: на тиждень уперед немає запису на 12:00 чи клієнтки Наді з візитами — заміну не складено."
     },
     {
       "match": "доступн|вільн",
@@ -221,7 +236,7 @@
         {
           "tool": "check_slot",
           "arguments": {
-            "date": "{date:today}",
+            "date": "{date:next@15:00}",
             "time": "15:00",
             "service_refs": "{result:get_client.recent.0.service_refs}"
           }
@@ -233,7 +248,7 @@
               "ref": "{result:find_clients.candidates.0.c_ref}",
               "candidates": "{result:find_clients.candidates.*.c_ref}"
             },
-            "date": "{date:today}",
+            "date": "{date:next@15:00}",
             "time": "15:00",
             "service_refs": "{result:get_client.recent.0.service_refs}",
             "spoken_name": "Лена"
@@ -242,7 +257,8 @@
         {
           "text": "Пропоную записати Олену на 15:00 — перевірте картку й підтвердьте."
         }
-      ]
+      ],
+      "no_data_text": "Заглушка AI: немає клієнтки «Лена» з візитами — запис не складено."
     },
     {
       "match": "вільн|доступн|слот|вікн",

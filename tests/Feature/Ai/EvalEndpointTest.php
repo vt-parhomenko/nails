@@ -132,7 +132,8 @@ it('runs a case of the dataset end to end on the stub: the turn, the normalized 
         ->and($result['observed']['items'][0])->toMatchArray(['appointment' => 'a_mon_1000', 'reason' => 'master_unavailable'])
         ->and($result['metrics']['cost_micros'])->toBeGreaterThan(0)
         ->and($result['metrics']['cost_usd'])->toMatch('/^0\.\d{6}$/')
-        ->and($result['metrics']['steps'])->toBe(5)
+        // Заглушка: найближчий день із записами, записи цього дня, три пропозиції й текст.
+        ->and($result['metrics']['steps'])->toBe(6)
         ->and($result['signature'])->toMatch('/^[0-9a-f]{16}$/')
         ->and($result['run'])->toMatchArray(['cases' => 1, 'spent_usd' => $result['metrics']['cost_usd']]);
 
