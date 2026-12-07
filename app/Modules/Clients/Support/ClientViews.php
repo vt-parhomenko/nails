@@ -11,6 +11,7 @@ use App\Modules\Identity\Data\Member;
 use App\Platform\Support\Casts\PostgresTextArray;
 use App\Platform\Tenancy\TenantDb;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Database\DatabaseManager;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Pagination\CursorPaginator;
@@ -69,11 +70,13 @@ final readonly class ClientViews
     }
 
     /**
-     * Найкращі збіги пошуку, щонайбільше $limit.
+     * Найкращі збіги пошуку, щонайбільше $limit. $constrain — додаткові умови для агента (ClientMatcher, 1.5.5: «вже
+     * була в нас», «та, що з педикюром»).
      *
+     * @param  (Closure(Builder<Client>): mixed)|null  $constrain
      * @return list<ClientView>
      */
-    public function search(Member $member, string $search, bool $blockedOnly, int $limit): array
+    public function search(Member $member, string $search, bool $blockedOnly, int $limit, ?Closure $constrain = null): array
     {
         $tokens = NameNormalizer::tokens($search);
         $digits = (string) preg_replace('/\D+/', '', $search);
@@ -84,6 +87,11 @@ final readonly class ClientViews
 
         $connection = $this->db->connection(TenantDb::CONNECTION);
         $query = $this->query($member)->when($blockedOnly, fn (Builder $q) => $q->whereNotNull('blocked_at'));
+
+        if ($constrain !== null) {
+            $constrain($query);
+        }
+
         $score = ['0'];
         $scoreBindings = [];
 

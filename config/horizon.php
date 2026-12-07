@@ -113,10 +113,12 @@ return [
             'backoff' => $backoff,
         ],
 
+        // sleep = 1 с: порожня черга опитується щосекунди, бо хід агента — інтерактивний (задача 1.5.5, арх. 9.4).
         'ai-master' => [
             ...$common,
             'connection' => 'redis-long',
             'queue' => ['ai-master'],
+            'sleep' => 1,
             'balance' => false,
             'minProcesses' => 1,
             'maxProcesses' => 3,

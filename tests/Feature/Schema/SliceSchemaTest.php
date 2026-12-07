@@ -1,5 +1,10 @@
 <?php
 
+use App\Modules\Ai\Enums\AgentActor;
+use App\Modules\Ai\Enums\AgentRefType;
+use App\Modules\Ai\Enums\AgentSurface;
+use App\Modules\Ai\Enums\AgentTurnInput;
+use App\Modules\Ai\Enums\AgentTurnStatus;
 use App\Modules\Ai\Enums\OpenRouterKey;
 use App\Modules\Ai\Enums\VoiceInputStatus;
 use App\Modules\Ai\Enums\VoiceSttMode;
@@ -408,4 +413,9 @@ it('matches every PHP enum to the CHECK constraint of its column', function (str
     [OpenRouterKey::class, 'ai_key_usage_snapshots', 'ai_key_usage_snapshots_key_check'],
     [VoiceSttMode::class, 'voice_inputs', 'voice_inputs_stt_mode_check'],
     [VoiceInputStatus::class, 'voice_inputs', 'voice_inputs_status_check'],
+    [AgentSurface::class, 'agent_sessions', 'agent_sessions_surface_check'],
+    [AgentActor::class, 'agent_turns', 'agent_turns_actor_check'],
+    [AgentTurnInput::class, 'agent_turns', 'agent_turns_input_type_check'],
+    [AgentTurnStatus::class, 'agent_turns', 'agent_turns_status_check'],
+    [AgentRefType::class, 'agent_refs', 'agent_refs_entity_type_check'],
 ]);

@@ -4,9 +4,11 @@ namespace App\Modules\Scheduling;
 
 use App\Modules\Scheduling\Availability\AvailabilityEngine;
 use App\Modules\Scheduling\Availability\BookingTargetResolver;
+use App\Modules\Scheduling\Availability\StaffCalendar;
 use App\Modules\Scheduling\Contracts\Availability;
 use App\Modules\Scheduling\Contracts\BookingRules;
 use App\Modules\Scheduling\Contracts\BookingTargets;
+use App\Modules\Scheduling\Contracts\StaffCalendars;
 use App\Modules\Scheduling\Events\ScheduleChanged;
 use App\Modules\Scheduling\Listeners\PublishCalendarChanged;
 use App\Modules\Scheduling\Support\EloquentBookingRules;
@@ -26,6 +28,7 @@ final class SchedulingServiceProvider extends ServiceProvider
         $this->app->scoped(Availability::class, AvailabilityEngine::class);
         $this->app->scoped(BookingTargets::class, BookingTargetResolver::class);
         $this->app->scoped(BookingRules::class, EloquentBookingRules::class);
+        $this->app->scoped(StaffCalendars::class, StaffCalendar::class);
     }
 
     public function boot(): void

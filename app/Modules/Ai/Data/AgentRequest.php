@@ -20,6 +20,9 @@ final readonly class AgentRequest
      * @param  string|null  $turnId  хід (agent_turns з 1.5.5): session_id запиту й usage_events.turn_id
      * @param  int|null  $timeoutSeconds  скільки лишилося до межі ходу (менше за ai.roles.*.run_timeout, коли частину
      *                                    часу вже забрало STT: 45 с ходу + 2 × 15 с STT не вміщаються в 70 с Horizon)
+     * @param  int|null  $budgetMicros  скільки лишилося з бюджету ходу (менше за CostMeter::runBudget(), коли частину вже
+     *                                  витратила попередня спроба: ескалація ділить бюджет ходу з першою, арх. 8.4, 8.9)
+     * @param  (Closure(): bool)|null  $cancelled  чи скасовано хід: перевіряється перед кожним кроком (StopReason::Cancelled)
      */
     public function __construct(
         public string $tenantId,
@@ -31,5 +34,7 @@ final readonly class AgentRequest
         public ?Closure $schema = null,
         public ?string $turnId = null,
         public ?int $timeoutSeconds = null,
+        public ?int $budgetMicros = null,
+        public ?Closure $cancelled = null,
     ) {}
 }

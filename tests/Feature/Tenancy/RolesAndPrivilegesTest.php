@@ -187,6 +187,16 @@ it('keeps the credit ledger and the allowance history append-only and lets nails
     // Голосові входи (1.5.3): рядки живуть разом із ходами, аудіо видаляє ai:prune-voice-audio (оновленням рядка).
     expect(sqlStateAsApp('delete from voice_inputs'))->toBe('42501');
 
+    // Ходи агента майстра (1.5.5): сесії й ходи не видаляються застосунком (строк — окремий retention), кроки й ref сесії
+    // пишуться один раз.
+    foreach (['agent_sessions', 'agent_turns', 'agent_steps', 'agent_refs'] as $table) {
+        expect(sqlStateAsApp("delete from {$table}"))->toBe('42501');
+    }
+
+    foreach (['agent_steps' => 'seq', 'agent_refs' => 'ref'] as $table => $column) {
+        expect(sqlStateAsApp("update {$table} set {$column} = {$column}"))->toBe('42501');
+    }
+
     $privileges = Probe::migrator()->selectOne(<<<'SQL'
         select has_table_privilege('nails_app', 'ai_models', 'INSERT, UPDATE') as models,
                has_table_privilege('nails_app', 'fx_rates', 'INSERT, UPDATE') as rates,

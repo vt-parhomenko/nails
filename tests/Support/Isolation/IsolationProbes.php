@@ -138,6 +138,28 @@ final class IsolationProbes
             new P('GET api/v1/usage', 'own', $master, 'GET', '/api/v1/usage'),
             new P('GET api/v1/agent/vocabulary', 'own', $owner, 'GET', '/api/v1/agent/vocabulary'),
             new P('GET api/v1/agent/vocabulary', 'own', $master, 'GET', '/api/v1/agent/vocabulary'),
+
+            // Агент майстра (1.5.5): хід бачить і скасовує лише той, хто його почав; запис, клієнт і майстер контексту
+            // екрана — лише видимі учаснику (чужі — 422). У процесі хід виконує заглушка AI, в E2E — сервер без ключа
+            // OpenRouter (хід завершується ai_unavailable).
+            new P('POST api/v1/agent/turns', 'own text command', $owner, 'POST', '/api/v1/agent/turns', [
+                'client_turn_id' => '{uuid}', 'input' => 'text', 'text' => 'Що в мене в цей день?',
+                'context' => ['screen' => 'day', 'date' => $s->day(1), 'appointment_id' => $s->ownerAppointment, 'staff_id' => $s->owner['staff']],
+            ], expect: [202]),
+            new P('POST api/v1/agent/turns', 'other appointment in context', $owner, 'POST', '/api/v1/agent/turns', [
+                'client_turn_id' => '{uuid}', 'input' => 'text', 'text' => 'Що з цим записом?', 'context' => ['appointment_id' => $o->ownerAppointment],
+            ], expect: [422]),
+            new P('POST api/v1/agent/turns', 'other client in context', $master, 'POST', '/api/v1/agent/turns', [
+                'client_turn_id' => '{uuid}', 'input' => 'text', 'text' => 'Коли вона була?', 'context' => ['client_id' => $o->client],
+            ], expect: [422]),
+            new P('POST api/v1/agent/turns', 'other staff in context', $owner, 'POST', '/api/v1/agent/turns', [
+                'client_turn_id' => '{uuid}', 'input' => 'text', 'text' => 'Що в неї завтра?', 'context' => ['staff_id' => $o->owner['staff']],
+            ], expect: [422]),
+            new P('GET api/v1/agent/turns/{}', 'own', $owner, 'GET', "/api/v1/agent/turns/{$s->agentTurn}"),
+            new P('GET api/v1/agent/turns/{}', 'other', $owner, 'GET', "/api/v1/agent/turns/{$o->agentTurn}", expect: [404]),
+            new P('GET api/v1/agent/turns/{}', 'owner turn by the master', $master, 'GET', "/api/v1/agent/turns/{$s->agentTurn}", expect: [404]),
+            new P('POST api/v1/agent/turns/{}/cancel', 'own finished', $owner, 'POST', "/api/v1/agent/turns/{$s->agentTurn}/cancel"),
+            new P('POST api/v1/agent/turns/{}/cancel', 'other', $owner, 'POST', "/api/v1/agent/turns/{$o->agentTurn}/cancel", expect: [404]),
             new P('PATCH api/v1/tenant', 'slug of the other tenant', $owner, 'PATCH', '/api/v1/tenant', ['slug' => $o->slug], ['If-Match' => '2'], [412, 422]),
 
             // Лендінг і портфоліо.

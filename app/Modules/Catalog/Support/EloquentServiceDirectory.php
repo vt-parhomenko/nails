@@ -144,6 +144,18 @@ final class EloquentServiceDirectory implements ServiceDirectory
             ->all());
     }
 
+    public function activeServices(): array
+    {
+        return array_values(Service::query()
+            ->where('is_active', true)
+            ->orderBy('position')
+            ->orderBy('name')
+            ->orderBy('id')
+            ->get()
+            ->map(fn (Service $service): ServiceDetails => self::details($service))
+            ->all());
+    }
+
     public function spokenNames(): array
     {
         $services = Service::query()

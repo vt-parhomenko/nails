@@ -4,6 +4,7 @@ namespace App\Modules\Clients\Contracts;
 
 use App\Modules\Clients\Data\ClientSpokenNames;
 use App\Modules\Clients\Data\ClientSummary;
+use App\Modules\Clients\Data\ClientView;
 use App\Modules\Identity\Data\Member;
 use Carbon\CarbonImmutable;
 
@@ -31,6 +32,12 @@ interface ClientDirectory
      * зі своїми записами й створених ним), — для історії записів клієнта (задача 1.2.6); інакше null.
      */
     public function visibleTo(Member $member, string $clientId): ?ClientSummary;
+
+    /**
+     * Картка живого клієнта, якого учасник бачить (VisibleToActor), — для інструмента агента get_client (задача 1.5.5,
+     * арх. 8.5.3); інакше null.
+     */
+    public function view(Member $member, string $clientId): ?ClientView;
 
     /**
      * Імена живих клієнтів, яких учасник бачить (VisibleToActor), для словника розпізнавання мовлення (арх. 8.3,

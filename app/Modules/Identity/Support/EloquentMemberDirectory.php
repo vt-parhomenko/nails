@@ -7,6 +7,9 @@ use App\Modules\Identity\Data\Member;
 use App\Modules\Identity\Enums\MembershipRole;
 use App\Modules\Identity\Enums\MembershipStatus;
 use App\Modules\Identity\Models\TenantMembership;
+use App\Modules\Identity\Models\User;
+use App\Modules\Tenants\Contracts\TenantDirectory;
+use App\Modules\Tenants\Enums\TenantStatus;
 use App\Platform\Tenancy\ActorType;
 use App\Platform\Tenancy\TenantContext;
 
@@ -16,7 +19,10 @@ use App\Platform\Tenancy\TenantContext;
  */
 final class EloquentMemberDirectory implements MemberDirectory
 {
-    public function __construct(private readonly TenantContext $context) {}
+    public function __construct(
+        private readonly TenantContext $context,
+        private readonly TenantDirectory $tenants,
+    ) {}
 
     public function current(): ?Member
     {
@@ -34,6 +40,33 @@ final class EloquentMemberDirectory implements MemberDirectory
             ->first();
 
         return $membership === null ? null : new Member(
+            id: $membership->id,
+            tenantId: $membership->tenant_id,
+            userId: $membership->user_id,
+            role: $membership->role,
+            staffId: $membership->staff_id,
+        );
+    }
+
+    public function active(string $tenantId, string $userId): ?Member
+    {
+        $user = User::query()->find($userId);
+
+        if ($user === null || $user->isDisabled() || $this->tenants->status($tenantId) !== TenantStatus::Active) {
+            return null;
+        }
+
+        $membership = TenantMembership::query()
+            ->where('tenant_id', $tenantId)
+            ->where('user_id', $userId)
+            ->where('status', MembershipStatus::Active)
+            ->first();
+
+        if ($membership === null || $this->tenants->staffMember($membership->staff_id)?->isActive !== true) {
+            return null;
+        }
+
+        return new Member(
             id: $membership->id,
             tenantId: $membership->tenant_id,
             userId: $membership->user_id,

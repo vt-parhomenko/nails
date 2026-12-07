@@ -32,4 +32,16 @@ final class NameVariants
 
         return array_values(array_unique($forms));
     }
+
+    /**
+     * Канонічні імена, формою яких є слово («лена» → «олена»), без самого слова.
+     *
+     * @return list<string>
+     */
+    public static function canonicalsOf(Connection $db, string $token): array
+    {
+        $rows = $db->select('select distinct canonical from name_variants where variant = ? order by canonical', [$token]);
+
+        return array_values(array_map(static fn (stdClass $row): string => (string) $row->canonical, $rows));
+    }
 }

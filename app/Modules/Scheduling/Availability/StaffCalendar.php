@@ -4,6 +4,7 @@ namespace App\Modules\Scheduling\Availability;
 
 use App\Modules\Booking\Contracts\StaffAppointments;
 use App\Modules\Booking\Data\CalendarAppointment;
+use App\Modules\Scheduling\Contracts\StaffCalendars;
 use App\Modules\Scheduling\Data\Calendar;
 use App\Modules\Scheduling\Data\CalendarDay;
 use App\Modules\Scheduling\Data\StaffDay;
@@ -19,9 +20,9 @@ use App\Platform\Support\TimeRange;
  * починаються цього дня (крім скасованих і відхилених). Вільних вікон календар не рахує: для них є доступність
  * (аудиторія STAFF), правила запису на клієнті не дублюються.
  *
- * Працює в транзакції тенанта (middleware tenant.token).
+ * Працює в транзакції тенанта (middleware tenant.token). Для інших модулів — контракт StaffCalendars (агент майстра, 1.5.5).
  */
-final class StaffCalendar
+final class StaffCalendar implements StaffCalendars
 {
     public function __construct(
         private readonly EffectiveSchedule $schedule,

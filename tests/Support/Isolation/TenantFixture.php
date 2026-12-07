@@ -27,6 +27,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use RuntimeException;
+use Tests\Support\Ai\OpenRouterFake;
 use Tests\Support\Api\MasterApi;
 use Tests\Support\Api\PublicApi;
 use Tests\Support\Media\TestPhotos;
@@ -84,6 +85,8 @@ final readonly class TenantFixture
         public string $portfolioItem,
         /** Наступний понеділок (Y-m-d) — від нього рахуються дати запитів. */
         public string $monday,
+        /** Хід агента майстра власниці (завершений, з кроками й ref сесії; задача 1.5.5). */
+        public string $agentTurn,
     ) {}
 
     public static function create(TestCase $test, string $label): self
@@ -163,6 +166,7 @@ final readonly class TenantFixture
         $api('POST', "/api/v1/appointments/{$cancelledAppointment}/cancel", ['reason' => 'client_cancelled'])->assertOk();
 
         self::credits($tenant);
+        $agentTurn = self::agentTurn($test, $ownerToken);
 
         PublicApi::fakeTurnstile();
         app('auth')->forgetGuards();
@@ -209,6 +213,7 @@ final readonly class TenantFixture
             manageCode: $manageCode,
             portfolioItem: $portfolioItem,
             monday: $monday->toDateString(),
+            agentTurn: $agentTurn,
         );
     }
 
@@ -256,6 +261,24 @@ final readonly class TenantFixture
                 ['remaining_percent' => 99],
             ));
         });
+    }
+
+    /**
+     * Агент майстра (1.5.5): хід через POST /agent/turns на заглушці AI (AI_DRIVER=stub, черга sync) — сесія, хід, кроки
+     * LLM з викликом інструмента, ref сесії. Заглушка лишається до кінця тесту: жоден запит матриці не ходить в OpenRouter.
+     */
+    private static function agentTurn(TestCase $test, string $token): string
+    {
+        OpenRouterFake::catalog();
+        config(['ai.driver' => 'stub']);
+
+        $turn = self::call($test, $token, 'POST', '/api/v1/agent/turns', [
+            'client_turn_id' => (string) Str::uuid7(),
+            'input' => 'text',
+            'text' => 'Що вільне на завтра?',
+        ])->assertStatus(202)->json('data.id');
+
+        return is_string($turn) ? $turn : throw new RuntimeException('POST /agent/turns returned no turn id.');
     }
 
     /**

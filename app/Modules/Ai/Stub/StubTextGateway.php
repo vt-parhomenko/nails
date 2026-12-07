@@ -4,6 +4,7 @@ namespace App\Modules\Ai\Stub;
 
 use App\Modules\Ai\Support\UsdMicros;
 use App\Modules\Billing\Contracts\ModelCatalog;
+use Carbon\CarbonImmutable;
 use Generator;
 use GuzzleHttp\Psr7\Response as PsrResponse;
 use Illuminate\Http\Client\Response;
@@ -16,6 +17,7 @@ use Laravel\Ai\Gateway\TextGenerationOptions;
 use Laravel\Ai\Messages\AssistantMessage;
 use Laravel\Ai\Messages\Message;
 use Laravel\Ai\Messages\MessageRole;
+use Laravel\Ai\Messages\ToolResultMessage;
 use Laravel\Ai\Responses\Data\FinishReason;
 use Laravel\Ai\Responses\Data\Meta;
 use Laravel\Ai\Responses\Data\TextUsage;
@@ -24,8 +26,9 @@ use Laravel\Ai\Tools\ToolNameResolver;
 
 /**
  * Детермінована заглушка LLM для dev без ключа OpenRouter (AI_DRIVER=stub, лише local/testing): за останньою реплікою
- * користувача обирає правило StubScenarios, крок правила — за кількістю відповідей агента після цієї репліки: виклик
- * інструмента (якщо такий інструмент є в запиті) або текст; охоронцю — структурована відповідь. Відповідь має форму
+ * користувача (для агента майстра — за самою командою) обирає правило StubScenarios, крок правила — за кількістю
+ * відповідей агента після цієї репліки: виклик інструмента (якщо такий інструмент є в запиті; аргументи — з
+ * підстановками дат, ref каталогу й результатів попередніх інструментів) або текст; охоронцю — структурована відповідь. Відповідь має форму
  * відповіді OpenRouter (id, model, usage.cost за цінами каталогу), тож облік, бюджет і ai_payloads працюють так само.
  */
 final readonly class StubTextGateway implements StepTextGateway
@@ -45,14 +48,15 @@ final readonly class StubTextGateway implements StepTextGateway
     ): StepResponse {
         $scenarios = StubScenarios::load();
         [$userText, $answered] = self::lastUserTurn($messages);
-        $rule = $scenarios->ruleFor($userText);
+        $toolNames = array_values(array_map(fn (mixed $tool): string => ToolNameResolver::resolve($tool), $tools));
+        $rule = $scenarios->ruleFor(self::command($userText), $toolNames);
         $step = $rule['steps'][$answered] ?? null;
-        $toolNames = array_map(fn (mixed $tool): string => ToolNameResolver::resolve($tool), $tools);
         $toolCalls = [];
         $structured = null;
 
         if (is_array($step) && is_string($step['tool'] ?? null) && in_array($step['tool'], $toolNames, true)) {
             $arguments = is_array($step['arguments'] ?? null) ? $step['arguments'] : [];
+            $arguments = self::substitute($arguments, (string) $instructions, $messages);
             $toolCalls[] = new ToolCall('call_stub_'.($answered + 1), $step['tool'], $arguments);
             $text = '';
         } elseif ($schema !== null && $schema !== []) {
@@ -126,6 +130,95 @@ final readonly class StubTextGateway implements StepTextGateway
         }
 
         return ['', $answered];
+    }
+
+    /**
+     * Команда майстра з повідомлення агента майстра («Команда майстра: «…»», MasterPrompt): правило обирається за нею,
+     * а не за контекстом (календар і розклад теж містять слова на кшталт «вільно»).
+     */
+    private static function command(string $text): string
+    {
+        return preg_match('/Команда майстра: «(.*)»\s*$/su', $text, $m) === 1 ? $m[1] : $text;
+    }
+
+    /**
+     * Підстановки в аргументах кроку (StubScenarios): дати, ref послуг з каталогу промпту, значення з результатів
+     * інструментів. Рядок, що цілком є підстановкою, замінюється значенням будь-якого типу.
+     *
+     * @param  array<array-key, mixed>  $arguments
+     * @param  array<int, Message>  $messages
+     * @return array<array-key, mixed>
+     */
+    private static function substitute(array $arguments, string $instructions, array $messages): array
+    {
+        foreach ($arguments as $key => $value) {
+            if (is_array($value)) {
+                $arguments[$key] = self::substitute($value, $instructions, $messages);
+            } elseif (is_string($value) && preg_match('/^\{(date|catalog|result):([^}]+)\}$/u', $value, $m) === 1) {
+                $arguments[$key] = match ($m[1]) {
+                    'date' => self::stubDate($m[2]),
+                    'catalog' => self::catalogRef($m[2], $instructions),
+                    default => self::resultValue($m[2], $messages),
+                } ?? $value;
+            }
+        }
+
+        return $arguments;
+    }
+
+    /** today+2, next_monday+6 → Y-m-d у поясі ai.stub.timezone. */
+    private static function stubDate(string $spec): ?string
+    {
+        if (preg_match('/^(today|next_monday)([+-]\d+)?$/', $spec, $m) !== 1) {
+            return null;
+        }
+
+        $today = CarbonImmutable::now((string) config('ai.stub.timezone', 'Europe/Kyiv'))->startOfDay();
+        $base = $m[1] === 'today' ? $today : $today->startOfWeek(CarbonImmutable::MONDAY)->addWeek();
+
+        return $base->addDays((int) ($m[2] ?? 0))->toDateString();
+    }
+
+    /** «N:вираз» → N-й (з 1) ref послуги, чий рядок каталогу в промпті містить вираз. */
+    private static function catalogRef(string $spec, string $instructions): ?string
+    {
+        [$index, $pattern] = array_pad(explode(':', $spec, 2), 2, '');
+        preg_match_all('/^- (s\d+) · (.+)$/mu', $instructions, $lines, PREG_SET_ORDER);
+        $found = array_values(array_filter($lines, static fn (array $line): bool => @preg_match('~'.str_replace('~', '\~', $pattern).'~iu', $line[2]) === 1));
+
+        return $found[max(0, (int) $index - 1)][1] ?? null;
+    }
+
+    /**
+     * «інструмент.шлях» → значення з останнього результату інструмента (крапки — ключі й індекси).
+     *
+     * @param  array<int, Message>  $messages
+     */
+    private static function resultValue(string $spec, array $messages): mixed
+    {
+        [$tool, $path] = array_pad(explode('.', $spec, 2), 2, '');
+
+        foreach (array_reverse($messages) as $message) {
+            if (! $message instanceof ToolResultMessage) {
+                continue;
+            }
+
+            foreach ($message->toolResults->reverse() as $result) {
+                if ($result->name !== $tool) {
+                    continue;
+                }
+
+                $value = is_string($result->result) ? json_decode($result->result, true) : $result->result;
+
+                foreach ($path === '' ? [] : explode('.', $path) as $segment) {
+                    $value = is_array($value) ? ($value[$segment] ?? null) : null;
+                }
+
+                return $value;
+            }
+        }
+
+        return null;
     }
 
     private function costMicros(string $model, int $promptTokens, int $completionTokens): int

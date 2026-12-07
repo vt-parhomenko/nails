@@ -20,7 +20,11 @@ final class IsolationRequests
 
         $headers = array_map(fn (string $value): string => $value === '{uuid}' ? (string) Str::uuid() : $value, $probe->headers);
         $body = array_map(
-            fn (mixed $value): mixed => $value === '{login_code}' ? app(LoginCodes::class)->issue($self->owner['phone']) : $value,
+            fn (mixed $value): mixed => match ($value) {
+                '{login_code}' => app(LoginCodes::class)->issue($self->owner['phone']),
+                '{uuid}' => (string) Str::uuid7(),
+                default => $value,
+            },
             $probe->body,
         );
         $token = match ($probe->actor) {

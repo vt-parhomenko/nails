@@ -83,6 +83,17 @@ final readonly class TenantLocks
     }
 
     /**
+     * Нова команда агента майстра (POST /agent/turns, задача 1.5.5): ексклюзивний lock користувача в тенанті, тож
+     * повтор із тим самим client_turn_id і скасування попереднього активного ходу не перетинаються з паралельним
+     * запитом того самого користувача (один активний хід, арх. 8.5.1). Інших lock-ів ця транзакція не бере.
+     */
+    public function agentTurns(Connection $db, string $userId): void
+    {
+        $this->assertInTransaction($db);
+        $this->lock($db, $this->key(null, 'agent:'.$userId), shared: false);
+    }
+
+    /**
      * Текст ключа до хешування (hashtextextended рахує PostgreSQL): tenant:staff:part.
      */
     public function key(?string $staffId, string $part): string

@@ -56,10 +56,11 @@ final readonly class OpenRouterAgentGateway implements AgentGateway
             models: $models,
             body: $body,
             maxTokens: $plan->maxTokens,
-            budgetMicros: $this->meter->runBudget($request->tenantId, $request->role->runBudget()),
+            budgetMicros: min($this->meter->runBudget($request->tenantId, $request->role->runBudget()), $request->budgetMicros ?? PHP_INT_MAX),
             timeoutSeconds: min((int) ($config['run_timeout'] ?? 45), $request->timeoutSeconds ?? PHP_INT_MAX),
             turnId: $request->turnId,
             toolBytes: self::toolBytes($request->tools),
+            cancelled: $request->cancelled,
         );
         $middleware = [
             new BudgetMiddleware($run, $this->estimator),

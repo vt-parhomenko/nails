@@ -100,7 +100,7 @@ docker compose run --rm ops credits:report [--tenant=olena-nails] [--month=2026-
 (періоди з іншими правилами), `GET|POST clients` (список і пошук `?q=`: «Лена» знаходить Олену й Альону, цифри телефону),
 `GET|PATCH clients/{id}`, `POST clients/{id}/block|unblock` (чорний список), `GET clients/{id}/history` (записи клієнта),
 `POST clients/merge`, `POST client-merges/{id}/revert` (склейка й роз'єднання), `GET staff`, `PATCH staff/{id}` (майстри студії:
-ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»), `GET agent/vocabulary` (словник розпізнавання мовлення, розділ «Розпізнавання мовлення»). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
+ім'я, порядок, онлайн-запис, активність), `GET stats/summary` (статистика за період: записи, скасування, виручка, послуги, джерела, клієнти), `GET usage` (кредити AI і SMS у відсотках, розділ «Облік витрат»), `GET agent/vocabulary` (словник розпізнавання мовлення, розділ «Розпізнавання мовлення»), `POST agent/turns`, `GET agent/turns/{id}`, `POST agent/turns/{id}/cancel` (команди голосовому агенту, розділ «Агент майстра»). Контракт — `openapi/openapi.json` (генерує dedoc/scramble, комітиться); у dev його можна переглянути
 на <http://localhost:8080/docs/api>. Справжні відповіді кожного маршруту звіряє з ним `tests/Feature/Api/OpenApiConformanceTest.php`
 (типи полів, обов'язкові й зайві ключі, розширення problem, задокументовані статуси). Після будь-якої зміни маршрутів, запитів чи ресурсів:
 
@@ -284,6 +284,33 @@ dc exec app php artisan ai:prune-voice-audio                   # простро�
 
 Справжніх розпізнавань ще не було (немає ключа, Z5; записів майстра немає, Z6): ланцюжок перевірено тестами на фейковому
 транспорті з відповідями за документацією OpenRouter (`tests/Feature/Ai/VoiceInputsTest.php`, `SttBenchTest.php`).
+
+## Агент майстра
+
+Голосові й текстові команди майстра (арх. 8.5, як реалізовано — 8.14, задача 1.5.5), модуль `app/Modules/Ai` (`Agent/`):
+
+- `POST /api/v1/agent/turns` (multipart з `audio` M4A ≤ 2 MB і 60 с або JSON з `text`; `client_turn_id`, `input`:
+  `voice_server`/`voice_device`/`text`, `context`) → 202 з ходом `queued`. Хід виконує Horizon (черга `ai-master`): розпізнавання,
+  модель з 10 інструментами читання (день, розклад, вільний час, перевірка слота, клієнтки, записи, послуги, правила, статистика),
+  картка відповіді. Перебіг — події `turn.*` у топік користувача Mercure, результат — також `GET /api/v1/agent/turns/{id}`.
+  Нова команда скасовує попередню, що ще триває; `POST /api/v1/agent/turns/{id}/cancel` — скасувати свою.
+- Змінювати дані агент поки не вміє (пропозиції з підтвердженням — задача 1.5.6): відповідає й показує картку.
+- **Dev без ключа** (`AI_DRIVER=stub`): п'ять фраз ТЗ проходять наскрізно на заглушці — для голосу спершу
+  `ai:stub-transcript --phrase=…`, або фраза текстом. Хід з консолі (кроки, виклики інструментів, картка):
+
+```sh
+dc exec app php artisan ai:stub-transcript --phrase=free_slots          # голос «розпізнається» як фраза ТЗ
+dc exec app php artisan ai:master-turn demo --phrase=free_slots         # хід від імені власниці без черги й застосунку
+dc exec app php artisan ai:master-turn demo "що в мене завтра?"         # довільна команда
+curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' -H 'Content-Type: application/json' \
+  -d "{\"client_turn_id\":\"$(uuidgen | tr A-Z a-z)\",\"input\":\"text\",\"text\":\"який доступний час є на манікюр післязавтра після обіду?\"}" \
+  http://localhost:8080/api/v1/agent/turns
+curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' http://localhost:8080/api/v1/agent/turns/<id>
+```
+
+Після змін у `app/Modules/Ai` Horizon у dev треба перезапустити (`dc restart horizon`). Справжніх ходів моделі ще не було
+(ключа немає, Z5): хід перевірено тестами на фейковому транспорті OpenRouter і на заглушці (`tests/Feature/Ai/MasterTurnTest.php`,
+`MasterToolsTest.php`, `MasterStubScenariosTest.php`); зі справжнім ключем — `ai:master-turn <slug> --phrase=…` на staging.
 
 ## Realtime
 
@@ -486,7 +513,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `tests/OctaneIsolation/` | E2E арх. 5.7 п. 7 проти FrankenPHP з `--workers=1` (CI-джоб `octane-isolation-e2e`, `deploy/compose.ci.yaml`, profile `isolation`); без `OCTANE_ISOLATION_URL` пропускається |
 | `app/Modules/` | Бізнес-модулі (арх. 3.2): `Identity`, `Tenants`, `Catalog`, `Scheduling`, `Clients`, `Booking`, `Reporting`, `Billing`, `Notifications`, `Ops` |
 | `app/Modules/Billing/` | Облік витрат (арх. 8.11): `CostMeter` (`Support/DatabaseCostMeter`, баланс — `Support/CreditBalances`), `CostEstimator`, `ModelCatalog`, `CreditUsage`; Actions ліміту, поповнення, факту, корекції, повернення, переходу періоду й довідників; `GET usage`; команди `credits:rollover`, `reports:usage-staff`, `fx:sync-nbu`, `openrouter:sync-models` (`Console/`) |
-| `app/Modules/Ai/` | AI (арх. 8.12, 8.13): шлюзи `AgentGateway`/`SttGateway` (`Support/OpenRouter*Gateway`, спільний запит STT — `Support/SttTranscriber`), заглушка `Stub/`, словник STT `Support/VocabularyBuilder`, голосові входи (`Actions/StoreVoiceInput`, `Support/VoiceRecognition`, диск `voice`), бенч `Bench/` і `Console/SttBenchCommand`, команди каталогу, ключів і звірки |
+| `app/Modules/Ai/` | AI (арх. 8.12–8.14): агент майстра `Agent/` (хід `MasterTurn`, промпт `MasterPrompt`, інструменти `Tools/`, `ToolRefGuard`, `RelativeDateResolver`, картка `AnswerCard`, події `TurnEvents`), задача `Jobs/RunMasterTurn`, прийом команди `Actions/StartMasterTurn`; шлюзи `AgentGateway`/`SttGateway` (`Support/OpenRouter*Gateway`, спільний запит STT — `Support/SttTranscriber`), заглушка `Stub/`, словник STT `Support/VocabularyBuilder`, голосові входи (`Actions/StoreVoiceInput`, `Support/VoiceRecognition`, диск `voice`), бенч `Bench/` і `Console/SttBenchCommand`, команди каталогу, ключів і звірки |
 | `app/Modules/Notifications/` | Стрічка майстра `staff_notifications` (`Actions/NotifyTenantOwners`), push (`Contracts/StaffPush`, до FCM — `Support/LogStaffPush`), алерти власнику системи (`Support/OwnerAlerts`), сповіщення про кредити (`Listeners/CreditAlerts`) |
 | `database/migrations/` | Схема (арх. 4, 4.12); міграції запускаються лише під `nails_migrator` (`--database=pgsql_migrator`) |
 | `tests/Feature/Schema/` | Обмеження схеми: перетин записів (`23P01`, два з'єднання), slug, правила запису, довідник тощо |

@@ -4,6 +4,7 @@ namespace App\Modules\Ai;
 
 use App\Modules\Ai\Console\CatalogSnapshotCommand;
 use App\Modules\Ai\Console\CheckModelParamsCommand;
+use App\Modules\Ai\Console\MasterTurnCommand;
 use App\Modules\Ai\Console\PrunePayloadsCommand;
 use App\Modules\Ai\Console\PruneVoiceAudioCommand;
 use App\Modules\Ai\Console\ReconcileCostsCommand;
@@ -85,6 +86,7 @@ final class AiServiceProvider extends ServiceProvider
                 PrunePayloadsCommand::class,
                 PruneVoiceAudioCommand::class,
                 SmokeCommand::class,
+                MasterTurnCommand::class,
                 SttBenchCommand::class,
                 StubTranscriptCommand::class,
             ]);

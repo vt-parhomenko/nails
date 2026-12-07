@@ -5,6 +5,7 @@ namespace App\Modules\Ai\Support;
 use App\Modules\Ai\Data\AgentStep;
 use App\Modules\Ai\Enums\AiRole;
 use App\Modules\Ai\Enums\StopReason;
+use Closure;
 
 /**
  * Стан одного ходу в шлюзі (новий на кожен виклик AgentGateway::run, арх. 3.2 правило 6): бюджет і витрачене в
@@ -24,6 +25,7 @@ final class AgentRun
     /**
      * @param  list<string>  $models
      * @param  array<string, mixed>  $body  поля OpenRouter понад повідомлення (для ai_payloads)
+     * @param  (Closure(): bool)|null  $cancelled  чи скасовано хід (перевіряє BudgetMiddleware перед кроком)
      */
     public function __construct(
         public readonly string $tenantId,
@@ -36,8 +38,14 @@ final class AgentRun
         int $timeoutSeconds,
         public readonly ?string $turnId,
         public readonly int $toolBytes,
+        private readonly ?Closure $cancelled = null,
     ) {
         $this->deadline = microtime(true) + $timeoutSeconds;
+    }
+
+    public function cancelled(): bool
+    {
+        return $this->cancelled !== null && ($this->cancelled)() === true;
     }
 
     public function remainingSeconds(): float

@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\Ai\Http\Controllers\AgentTurnController;
 use App\Modules\Ai\Http\Controllers\VocabularyController;
 use App\Modules\Billing\Http\Controllers\UsageController;
 use App\Modules\Booking\Http\Controllers\AppointmentActionController;
@@ -43,7 +44,8 @@ use Illuminate\Support\Facades\Route;
  * - api.version — 426 для застарілих збірок (X-App-Version), раніше за автентифікацію;
  * - auth:sanctum + abilities:staff — лише токен майстра (клієнтський токен Mini App сюди не проходить, арх. 7.3);
  * - throttle:staff-api — 300 запитів за хвилину на токен (арх. 7.10);
- * - tenant.token — тенант із токена, активне членство й транзакція тенанта на весь запит (арх. 5.5);
+ * - tenant.token — тенант із токена, активне членство й транзакція тенанта на весь запит (арх. 5.5); tenant.manual — те
+ *   саме без транзакції на запит (довгі маршрути: POST /agent/turns з аудіо);
  * - idempotent:{scope} — на створенні даних з арх. 7.8 (запис майстром, відповідь у розмові, план агента);
  *   перелік закріплено тестом tests/Feature/Api/RouteConventionsTest.php;
  * - if.match — на PATCH: If-Match з версією ресурсу, інакше 428; розбіжність — 412 (арх. 7.1); if.match:optional — на
@@ -72,6 +74,13 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
     Route::middleware(['auth:sanctum', 'abilities:staff', 'throttle:'.RateLimits::STAFF_API])->group(function () {
         // Без tenant.token: вийти можна й тоді, коли членство вже вимкнено.
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+
+        // Нова команда агенту майстра (задача 1.5.5, арх. 8.5.1): довгий маршрут tenant.manual — аудіо до 2 MB і перевірка
+        // кредитів поза транзакцією, БД короткими блоками; ідемпотентність — UNIQUE (user_id, client_turn_id) у самій
+        // Action, тож без idempotent (арх. 7.8). 20 команд за хвилину на користувача (арх. 7.10).
+        Route::post('agent/turns', [AgentTurnController::class, 'store'])
+            ->middleware(['tenant.manual', 'throttle:'.RateLimits::AGENT_TURNS])
+            ->name('agent.turns.store');
 
         Route::middleware('tenant.token')->group(function () {
             Route::get('me', MeController::class)->name('me');
@@ -105,6 +114,11 @@ Route::prefix('v1')->middleware('api.version')->name('api.v1.')->group(function 
             Route::get('usage', UsageController::class)->name('usage');
             // Словник розпізнавання мовлення (задача 1.5.3, арх. 8.3): той самий, що keyterms моделей STT.
             Route::get('agent/vocabulary', VocabularyController::class)->name('agent.vocabulary');
+            // Хід агента майстра: стан і результат для відновлення після перепідключення, скасування (задача 1.5.5).
+            Route::prefix('agent/turns/{turn}')->where(['turn' => RoutePatterns::UUID])->name('agent.turns.')->group(function () {
+                Route::get('/', [AgentTurnController::class, 'show'])->name('show');
+                Route::post('cancel', [AgentTurnController::class, 'cancel'])->name('cancel');
+            });
 
             // Лендінг і портфоліо (арх. 7.4, 11.7, задача 1.3.1).
             Route::get('tenant/landing', [LandingController::class, 'show'])->name('tenant.landing.show');

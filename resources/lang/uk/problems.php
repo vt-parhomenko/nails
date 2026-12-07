@@ -39,6 +39,8 @@ return [
     'service_in_use' => 'Послуга входить до комбо.',
     'outside_hours_confirmation_required' => 'Запис поза графіком потребує підтвердження.',
     'invalid_status_transition' => 'Дію не можна виконати із записом у цьому статусі.',
+    'credits_exhausted' => 'Кредити AI вичерпано.',
+    'ai_daily_limit' => 'Денний ліміт AI вичерпано.',
 
     // Тексти detail (не коди).
     'details' => [

@@ -2,6 +2,7 @@
 
 use App\Modules\Ai\Jobs\FinalizeEstimatedUsage;
 use App\Modules\Ai\Jobs\FinalizeGenerationCost;
+use App\Modules\Ai\Jobs\RunMasterTurn;
 
 /*
  * Таймаути й спроби AI-черг (задача 1.5.2, арх. 8.2, 9.4): межі ходу ролей вміщаються в timeout supervisor-ів Horizon,
@@ -38,4 +39,15 @@ it('keeps the HTTP connect timeout and the cost finalization on the low supervis
         ->and(config('horizon.defaults.low.queue'))->toContain('ai-maint')
         ->and((new FinalizeGenerationCost('t', 'gen-1'))->queue)->toBe('ai-maint')
         ->and((new FinalizeEstimatedUsage('t', '2026-12-15T00:00:00+00:00'))->queue)->toBe('ai-maint');
+});
+
+it('runs the master turn once on the ai-master queue that is polled every second', function () {
+    $job = new RunMasterTurn('t', 'turn');
+
+    expect($job->queue)->toBe('ai-master')
+        ->and($job->tries)->toBe(1)
+        ->and($job->timeout)->toBe(config('horizon.defaults.ai-master.timeout'))
+        ->and($job->failOnTimeout)->toBeTrue()
+        // Хід інтерактивний: порожня черга опитується щосекунди, як fast (задача 1.5.5, арх. 9.4).
+        ->and(config('horizon.defaults.ai-master.sleep'))->toBe(1);
 });

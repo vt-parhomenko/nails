@@ -139,6 +139,19 @@ return [
         ],
     ],
 
+    /*
+     * Агент майстра (арх. 8.5; задача 1.5.5): сесія — команди одного користувача з паузами менше session_minutes [П]
+     * (у її межах модель бачить history_exchanges останніх обмінів, а ref лишаються тими самими); у промпті — календар на
+     * calendar_days і розклад на schedule_days днів (арх. 8.5.2); ref сесії живуть refs_ttl_hours.
+     */
+    'master' => [
+        'session_minutes' => 10,
+        'history_exchanges' => 3,
+        'calendar_days' => 14,
+        'schedule_days' => 7,
+        'refs_ttl_hours' => 24,
+    ],
+
     // Відтворюваність охоронця (арх. 8.2): фіксований seed там, де його підтримує весь ланцюжок.
     'seed' => 7,
 
@@ -242,6 +255,8 @@ return [
         // Стенограма будь-якого аудіо замість сценарію (перевірити в dev іншу фразу без перезбирання). Ще гнучкіше —
         // ai:stub-transcript (стенограма в кеші, перекриває і цю змінну, і сценарій).
         'transcript' => env('AI_STUB_TRANSCRIPT'),
+        // Пояс, у якому заглушка рахує дати сценаріїв ({date:today+2}, {date:next_monday}): пояс тенантів (арх. 4.0).
+        'timezone' => 'Europe/Kyiv',
     ],
 
     // Знімок каталогу OpenRouter для ai:check-model-params у CI і для dev без інтернету (ai:catalog-snapshot).

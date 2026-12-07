@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\Ai\AgentTurns;
 use Tests\Support\Ai\OpenRouterFake;
 use Tests\Support\Api\MasterApi;
 use Tests\Support\Billing\Credits;
@@ -79,7 +80,7 @@ function voiceWav(int $ms): string
 
 describe('storage', function () {
     it('stores the audio on the private disk with the duration from the file and the tenant retention', function () {
-        $turn = (string) Str::uuid7();
+        $turn = AgentTurns::create($this->owner);
         $input = storeVoice($this, clientMs: 9_999, turn: $turn);
         $row = voiceRow($input->id);
 
@@ -162,7 +163,7 @@ describe('recognition', function () {
     });
 
     it('transcribes a stored command with the member vocabulary as keyterms and records the result', function () {
-        $input = storeVoice($this, turn: (string) Str::uuid7());
+        $input = storeVoice($this, turn: AgentTurns::create($this->owner));
         Http::fake([VOICE_TRANSCRIPTIONS => OpenRouterFake::sttResponse([
             'text' => 'Запиши Олену Петрук на завтра',
             'language' => 'uk',

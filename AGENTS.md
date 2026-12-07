@@ -109,7 +109,7 @@
 - Realtime (арх. 7.7, `docs/spike-1.1.S1.md`): хаб — Mercure **1.x** у FrankenPHP (токени RFC 9068 `typ: at+jwt` з
   `authorization_details`, підписка `match=`/`match_urlpattern=`, а не 0.x `mercure.subscribe`/`topic=`). Подію публікує лише задача
   `Platform\Realtime\PublishRealtimeUpdate`, яку ставить синхронний слухач доменної події (зразок — `Booking\Listeners\PublishCalendarChanged`);
-  топіки — лише `RealtimeTopics` (усі з тенантом, усі приватні), токени — лише `MercureTokens`. Нова подія — тип і дані в арх. 7.7;
+  топіки — лише `RealtimeTopics` (усі з тенантом, усі приватні), токени — лише `MercureTokens` (виняток — події ходу агента, нижче). Нова подія — тип і дані в арх. 7.7;
   у дані не кладіть нічого, що не можна показати кожному, хто має право хоча б на один із топіків (альтернативні топіки). Права токена
   підписника — `Identity\Actions\IssueRealtimeToken` за `Member::staffScope()`. Директиви хаба — `MercureHub::directives()` (Octane бере їх
   з `octane.mercure`); `MercureIsolationTest` запускає справжній хаб з бінарника FrankenPHP, тож Pest — лише в контейнері.
@@ -169,6 +169,18 @@
   `Actions\StoreVoiceInput` (диск `voice`, `retention_until`, файл видаляється при відкаті), розпізнавання збереженого входу —
   `Support\VoiceRecognition` поза транзакцією. Тести з аудіо — `Storage::fake('voice')` і фікстури
   `tests/Support/Media/audio` (синтетичний AAC). Набір фраз бенчу й звіти — у `storage/app/private`, не в git (ПД).
+- Агент майстра (арх. 8.5, 8.14, задача 1.5.5): хід — лише `Ai\Agent\MasterTurn` у задачі `RunMasterTurn` (черга `ai-master`, одна
+  спроба; БД короткими блоками, LLM і STT між ними), прийом — `Ai\Actions\StartMasterTurn` під `TenantLocks::agentTurns()`. Інструмент
+  агента — підклас `Ai\Agent\Tools\MasterTool` у `MasterToolset::TOOLS`: дані інших модулів — лише через їхні контракти, тенант і учасник —
+  з `MasterContext`, а не з аргументів моделі; ідентифікатори для моделі — лише ref сесії (`ToolRefGuard`), uuid моделі не віддаються;
+  `master_ref` — лише власниці (`master_not_allowed`); очікувана помилка — `ToolError` (`{ok: false, error, message_uk}`); текст від
+  клієнта — у `untrusted_text`; телефони — лише `phone_tail`. Картка відповіді будується лише з даних інструментів (`present()`), текст
+  моделі в неї не потрапляє. Події ходу `turn.*` публікує сама задача ходу через `Agent\TurnEvents` (виняток із правила «лише
+  `PublishRealtimeUpdate`»: порядок подій ходу). Тексти промпту — `resources/prompts/master/system.md` і `agent.prompt.*` у
+  `resources/lang/uk/agent.php` (рядок команди шукає заглушка — `StubTextGateway::command()`); зміна промпту чи схем інструментів
+  змінює `prompt_version`/`tools_version` ходу. Нова фраза для dev — правило в `resources/ai/stub-scenarios.json` (підстановки дат, ref
+  каталогу й результатів); перевірити хід з консолі — `ai:master-turn {slug} --phrase=…`. Тести — кабінет `Tests\Support\Ai\MasterScenario`
+  (арх. 8.5.7) і `OpenRouterFake`; jsonb переставляє ключі — у порівняннях з `agent_steps` порядок ключів не важить.
 - Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (стрічка `staff_notifications` у транзакції тенанта,
   push через `StaffPush` після коміту); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
   (журнал і пошта), без ПД.

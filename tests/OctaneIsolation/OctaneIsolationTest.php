@@ -97,7 +97,10 @@ it('leaks nothing between two tenants whose requests one Octane worker serves in
         foreach (array_keys($fromA) as $i) {
             foreach ([[$a, $fromA[$i]], [$b, $fromB[$i]]] as [$self, $probe]) {
                 $response = octaneIsolationRequest($self, $probe)
-                    ->send($probe->method, $probe->uri, $probe->method === 'GET' ? [] : ['json' => $probe->body]);
+                    ->send($probe->method, $probe->uri, $probe->method === 'GET' ? [] : ['json' => array_map(
+                        fn (mixed $value): mixed => $value === '{uuid}' ? (string) Str::uuid7() : $value,
+                        $probe->body,
+                    )]);
                 $sent++;
                 $tenant = $self === $a ? 'A' : 'B';
 

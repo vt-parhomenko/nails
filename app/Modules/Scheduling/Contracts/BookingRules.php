@@ -3,6 +3,7 @@
 namespace App\Modules\Scheduling\Contracts;
 
 use App\Modules\Scheduling\Data\BookingWindow;
+use App\Modules\Scheduling\Data\EffectiveBookingRules;
 use App\Modules\Scheduling\Enums\ConfirmationMode;
 
 /**
@@ -22,4 +23,10 @@ interface BookingRules
      * у самих вікнах (рушій бере правила кожної дати). null — правил немає, тобто клієнтам записатися не можна.
      */
     public function clientWindow(): ?BookingWindow;
+
+    /**
+     * Правила, що діють на локальну дату тенанта (Y-m-d): дефолт із полями періоду, що її містить (задача 1.2.3), —
+     * для інструмента агента get_booking_rules (лише читання, арх. 8.5.3). null — правил ще немає.
+     */
+    public function forDate(string $date): ?EffectiveBookingRules;
 }
