@@ -53,6 +53,7 @@ final readonly class Plans
             'title' => mb_substr($plan->title, 0, 300),
             'preconditions_hash' => $plan->preconditionsHash,
             'card' => $card,
+            'notices' => $plan->notices,
             ...$values,
         ], $run->now);
 

@@ -174,7 +174,9 @@
   агента — підклас `Ai\Agent\Tools\MasterTool` у `MasterToolset::TOOLS`: дані інших модулів — лише через їхні контракти, тенант і учасник —
   з `MasterContext`, а не з аргументів моделі; ідентифікатори для моделі — лише ref сесії (`ToolRefGuard`), uuid моделі не віддаються;
   `master_ref` — лише власниці (`master_not_allowed`); очікувана помилка — `ToolError` (`{ok: false, error, message_uk}`); текст від
-  клієнта — у `untrusted_text`; телефони — лише `phone_tail`. Картка відповіді будується лише з даних інструментів (`present()`), текст
+  клієнта — лише через `Agent\UntrustedText` (`comment()` → `untrusted_text`; ім'я поруч із `c_ref` перевіряє `MasterTool`, у промпті —
+  `UntrustedText::modelName()`), нове вільне поле від клієнта — туди ж і в евристики `Ai\Guard\InjectionHeuristics` (арх. 8.16, задача
+  1.5.8); телефони — лише `phone_tail`. Canary-токен (`{{canary}}` у `system.md`) не прибирати: його ловить `CanaryGuard`. Картка відповіді будується лише з даних інструментів (`present()`), текст
   моделі в неї не потрапляє. Події ходу `turn.*` публікує сама задача ходу через `Agent\TurnEvents` (виняток із правила «лише
   `PublishRealtimeUpdate`»: порядок подій ходу). Тексти промпту — `resources/prompts/master/system.md` і `agent.prompt.*` у
   `resources/lang/uk/agent.php` (рядок команди шукає заглушка — `StubTextGateway::command()`); зміна промпту чи схем інструментів

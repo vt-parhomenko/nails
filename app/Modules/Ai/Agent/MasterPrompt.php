@@ -4,6 +4,7 @@ namespace App\Modules\Ai\Agent;
 
 use App\Modules\Ai\Enums\AgentRefType;
 use App\Modules\Ai\Enums\PlanStatus;
+use App\Modules\Ai\Guard\CanaryToken;
 use App\Modules\Ai\Plan\CardRenderer;
 use App\Modules\Ai\Plan\PlanRows;
 use App\Modules\Booking\Contracts\StaffAppointments;
@@ -20,20 +21,22 @@ use RuntimeException;
 /**
  * Що бачить модель агента майстра (арх. 8.5.2; задача 1.5.5). Промпти — у resources/prompts/master.
  *
- * - Статична частина (системне повідомлення, кешується #[CacheInstructions]): роль і правила (system.md), роль
- *   користувача, майстри студії (лише власниці, з ref), каталог послуг тенанта до 100 позицій (ref, назва, розмовні
- *   назви, тривалість, ціна, склад комбо, додаткові). Змінюється лише разом із каталогом чи складом майстрів.
+ * - Статична частина (системне повідомлення, кешується #[CacheInstructions]): роль і правила (system.md), canary-токен
+ *   тенанта (задача 1.5.8, CanaryToken — однаковий в усіх сесіях, тож кеш не ламає), роль користувача, майстри студії
+ *   (лише власниці, з ref), каталог послуг тенанта до 100 позицій (ref, назва, розмовні назви, тривалість, ціна, склад
+ *   комбо, додаткові). Змінюється лише разом із каталогом чи складом майстрів.
  * - Динамічна частина — у повідомленні користувача перед командою, щоб не ламати кеш системного: «зараз» з поясом і днем
  *   тижня, календар на 14 днів з мітками, стислий розклад майстра на 7 днів, дата за замовчуванням, контекст екрана
  *   (запис, клієнтка, майстер, дата — ref, а не uuid), відкритий план сесії (1.5.6: пункти з seq — команда його
  *   уточнює), примітка про голос.
  * - Останні обміни сесії (10 хв) — окремими повідомленнями до команди (MasterTurn).
  *
- * Список клієнтів у контекст не потрапляє (лише через інструменти), телефонів — лише останні цифри.
+ * Список клієнтів у контекст не потрапляє (лише через інструменти), телефонів — лише останні цифри; підозріле ім'я
+ * клієнтки з веб-форми в контексті екрана приховано (UntrustedText::modelName, задача 1.5.8).
  */
 final readonly class MasterPrompt
 {
-    public const string VERSION = 'master-1';
+    public const string VERSION = 'master-2';
 
     /** Скільки послуг ще кладемо в промпт (арх. 8.5.2). */
     public const int CATALOG_LIMIT = 100;
@@ -61,6 +64,7 @@ final readonly class MasterPrompt
         };
 
         return strtr(self::template(), [
+            '{{canary}}' => CanaryToken::for($ctx->tenantId()),
             '{{role}}' => (string) $role,
             '{{masters}}' => $this->masters($db, $ctx),
             '{{catalog}}' => $this->catalog($db, $ctx, $catalog),
@@ -192,7 +196,7 @@ final readonly class MasterPrompt
             $lines[] = (string) __('agent.prompt.open_appointment', [
                 'ref' => $ctx->refs->ref($db, AgentRefType::Appointment, $appointment->id),
                 'start' => $local->format('Y-m-d H:i'),
-                'client' => $appointment->clientName,
+                'client' => UntrustedText::modelName($appointment->clientName),
                 'client_ref' => $ctx->refs->ref($db, AgentRefType::Client, $appointment->clientId),
                 'services' => implode(' + ', array_column($appointment->services, 'name')),
                 'status' => $appointment->status->value,
@@ -202,7 +206,7 @@ final readonly class MasterPrompt
         $clientId = $screen['client_id'] ?? null;
 
         if (is_string($clientId) && ($client = $this->clients->visibleTo($ctx->member, $clientId)) !== null) {
-            $lines[] = (string) __('agent.prompt.open_client', ['ref' => $ctx->refs->ref($db, AgentRefType::Client, $client->id), 'name' => $client->displayName]);
+            $lines[] = (string) __('agent.prompt.open_client', ['ref' => $ctx->refs->ref($db, AgentRefType::Client, $client->id), 'name' => UntrustedText::modelName($client->displayName)]);
         }
 
         $staffId = $screen['staff_id'] ?? null;

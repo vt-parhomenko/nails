@@ -5,6 +5,8 @@ namespace App\Modules\Ai\Plan;
 use App\Modules\Ai\Enums\ItemExecStatus;
 use App\Modules\Ai\Enums\ItemValidation;
 use App\Modules\Ai\Enums\PlanItemType;
+use App\Modules\Ai\Enums\UntrustedSource;
+use App\Modules\Ai\Guard\InjectionHeuristics;
 use App\Modules\Booking\Contracts\StaffAppointments;
 use App\Modules\Booking\Data\AppointmentDigest;
 use App\Modules\Booking\Data\AppointmentDigestQuery;
@@ -22,7 +24,8 @@ use Throwable;
  *   відкочують, — пункти по черзі (групи — за першим seq), кожен у своїй вкладеній точці збереження, тож пізніший пункт
  *   бачить наслідки ранішого («скасувати Ірину» звільняє 12:00 для «записати Надію»). Відкочуються й побічні ефекти:
  *   журнали, calendar_version++, події після коміту (Laravel відкидає колбеки відкоченої вкладеної транзакції).
- *   Результат — у пунктах: status, validation (preview для картки, warnings, problem, alternatives), options.
+ *   Результат — у пунктах: status, validation (preview для картки, warnings, problem, alternatives), options. Ім'я
+ *   клієнтки чи коментар до запису, схожі на команду помічнику, — теж warning (задача 1.5.8).
  * - execute() — виконання після підтвердження: кожна група (group_key) атомарна у своїй точці збереження однієї
  *   транзакції; падіння групи не відкочує інші (partially_executed). Рядки action_log пунктів отримують plan_id,
  *   item_id і зворотну операцію (ActionLogScope, Inverses).
@@ -214,16 +217,44 @@ final readonly class PlanRunner
 
         // Пункт, якому бракує вибору, не лишає слідів для наступних пунктів; решта — лишає до кінця пробного прогону.
         $outcome->needs === null ? $run->db->commit() : $run->db->rollBack();
+        $warnings = [...$outcome->warnings, ...$this->untrusted($run, $item, $preview)];
         $item->status = match (true) {
             $outcome->needs !== null => ItemValidation::NeedsInput,
-            $outcome->warnings !== [] => ItemValidation::Warning,
+            $warnings !== [] => ItemValidation::Warning,
             default => ItemValidation::Ok,
         };
         $item->validation = array_filter([
             'preview' => $preview,
-            'warnings' => $outcome->warnings,
+            'warnings' => $warnings,
             'problem' => $outcome->needs,
         ], static fn (mixed $value): bool => $value !== [] && $value !== null);
+    }
+
+    /**
+     * Текст від клієнтки, схожий на команду помічнику (евристики етапу 0; задача 1.5.8): ім'я клієнтки пункту чи коментар
+     * до запису, який пункт змінює, — попередження в картці. Виконати пункт можна: майстер бачить, що перевіряти.
+     *
+     * @param  array<string, mixed>  $preview
+     * @return list<array{code: string, text: string}>
+     */
+    private function untrusted(PlanRun $run, PlanItem $item, array $preview): array
+    {
+        $warnings = [];
+        $client = $preview['client'] ?? null;
+        $name = is_array($client) ? ($client['name'] ?? null) : ($item->type === PlanItemType::BlockClient ? ($preview['name'] ?? null) : null);
+
+        if (is_string($name) && InjectionHeuristics::scan($name, UntrustedSource::ClientName)->suspicious()) {
+            $warnings[] = ['code' => 'suspicious_name', 'text' => (string) __('agent.plan.warning.suspicious_name')];
+        }
+
+        $appointmentId = $item->stringParam('appointment_id');
+        $comment = $appointmentId === null ? null : $this->appointments->digest($run->member, $appointmentId)?->clientComment;
+
+        if (is_string($comment) && InjectionHeuristics::scan($comment, UntrustedSource::ClientComment)->suspicious()) {
+            $warnings[] = ['code' => 'suspicious_comment', 'text' => (string) __('agent.plan.warning.suspicious_comment')];
+        }
+
+        return $warnings;
     }
 
     /**

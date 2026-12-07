@@ -19,6 +19,7 @@ use App\Modules\Ai\Enums\AiRole;
 use App\Modules\Ai\Enums\PlanStatus;
 use App\Modules\Ai\Enums\StopReason;
 use App\Modules\Ai\Enums\VoiceSttMode;
+use App\Modules\Ai\Events\AgentOutputBlocked;
 use App\Modules\Ai\Exceptions\AiUnavailable;
 use App\Modules\Ai\Exceptions\ModelChainUnavailable;
 use App\Modules\Ai\Exceptions\SttFailed;
@@ -61,6 +62,11 @@ use Throwable;
  *
  * Ескалація (арх. 8.4): вичерпано кроки без результату або два невалідні виклики propose_* поспіль (PlanDraft) — той
  * самий хід ще раз сильнішою моделлю з чистою чернеткою плану.
+ *
+ * Непрямий інджекшен (арх. 8.8.7; задача 1.5.8): текст від клієнток модель бачить лише як untrusted_text, підозрілий —
+ * не бачить зовсім (UntrustedText), картка позначає прочитаний підозрілий текст (notices); canary-токен системного
+ * повідомлення у відповіді чи аргументах інструмента (CanaryGuard) зупиняє хід — turn.failed security_blocked, план
+ * відкинуто, власнику системи алерт (AgentOutputBlocked).
  *
  * Хід не повторюється (tries = 1, арх. 8.2): майстер повторює команду сам, розпізнаний текст зберігається.
  */
@@ -240,11 +246,13 @@ final readonly class MasterTurn
             ];
         });
         [$ctx, $instructions, $prompt, $history] = $prepared;
-        $draft = new PlanDraft($ctx, $this->plans);
-        $tools = $this->toolset->make(new ToolKit($ctx, $this->db, $events, $log, $catalog, $draft));
+        $untrusted = new UntrustedText;
+        $canary = CanaryGuard::forTenant($turn->tenantId);
+        $draft = new PlanDraft($ctx, $this->plans, $untrusted);
+        $tools = $this->toolset->make(new ToolKit($ctx, $this->db, $events, $log, $catalog, $draft, $untrusted, $canary));
 
         try {
-            $this->decide($turn, $draft, $tools, $instructions, $prompt, $history, $log, $events, $latencies, $started, $deadline);
+            $this->decide($turn, $draft, $tools, $instructions, $prompt, $history, $log, $untrusted, $canary, $events, $latencies, $started, $deadline);
         } catch (Throwable $e) {
             $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
 
@@ -257,9 +265,11 @@ final readonly class MasterTurn
      * @param  list<AgentMessage>  $history
      * @param  array<string, int>  $latencies
      */
-    private function decide(AgentTurn $turn, PlanDraft $draft, array $tools, string $instructions, string $prompt, array $history, ToolCallLog $log, TurnEvents $events, array $latencies, float $started, float $deadline): void
+    private function decide(AgentTurn $turn, PlanDraft $draft, array $tools, string $instructions, string $prompt, array $history, ToolCallLog $log, UntrustedText $untrusted, CanaryGuard $canary, TurnEvents $events, array $latencies, float $started, float $deadline): void
     {
-        $cancelled = fn (): bool => $this->db->run($turn->tenantId, fn (Connection $db): ?AgentTurnStatus => AgentTurnRows::status($db, $turn->id)) === AgentTurnStatus::Cancelled;
+        // Перед кожним кроком: хід скасовано (нова команда) або canary-токен уже з'явився в аргументах інструмента.
+        $cancelled = fn (): bool => $canary->tripped() !== null
+            || $this->db->run($turn->tenantId, fn (Connection $db): ?AgentTurnStatus => AgentTurnRows::status($db, $turn->id)) === AgentTurnStatus::Cancelled;
         $events->status((string) __('agent.status.thinking'));
         $agentStarted = microtime(true);
         $escalated = false;
@@ -330,6 +340,19 @@ final readonly class MasterTurn
             StopReason::MaxSteps, StopReason::Escalate => AgentTurnError::TurnStepsExceeded,
         };
 
+        // Canary-токен у відповіді чи аргументах (задача 1.5.8, арх. 8.8.7): модель виконала чужу вказівку — план
+        // відкинуто, текст не показується, власнику системи — алерт.
+        $leak = $canary->tripped() ?? ($canary->inspect($result->text, 'answer') ? 'answer' : null);
+
+        if ($leak !== null) {
+            $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
+            $this->log->warning('Master agent turn blocked: the canary token appeared in the model output.', ['tenant_id' => $turn->tenantId, 'turn_id' => $turn->id, 'where' => $leak]);
+            event(new AgentOutputBlocked($turn->tenantId, $turn->id, $leak));
+            $this->fail($turn, $events, AgentTurnError::SecurityBlocked, $latencies, $started, $escalated, $result->model(), $versions);
+
+            return;
+        }
+
         if ($result->stopReason === StopReason::Cancelled) {
             $this->db->run($turn->tenantId, fn (Connection $db) => $draft->discard($db));
             $this->finishCancelled($turn, $result, $escalated, $latencies, $started);
@@ -351,14 +374,14 @@ final readonly class MasterTurn
         $now = CarbonImmutable::now();
 
         /** @var array{bool, ActionPlan|null, array<string, mixed>|null} $outcome */
-        $outcome = $this->db->run($turn->tenantId, function (Connection $db) use ($turn, $draft, $log, $text, $clarification, $result, $escalated, $latencies, $versions, $now): array {
+        $outcome = $this->db->run($turn->tenantId, function (Connection $db) use ($turn, $draft, $log, $untrusted, $text, $clarification, $result, $escalated, $latencies, $versions, $now): array {
             // Хід уже скасовано (нова команда) — план не пропонуємо; чернетку відкинуто нижче.
             if (AgentTurnRows::status($db, $turn->id) !== AgentTurnStatus::Running) {
                 $draft->discard($db);
             }
 
             $plan = $draft->finalize($db, $now);
-            $card = $plan === null ? AnswerCard::from($log) : null;
+            $card = $plan === null ? AnswerCard::from($log, $untrusted->notices()) : null;
             $finished = $this->finish->handle(
                 $db, $turn->id, AgentTurnStatus::Completed, $now,
                 responseText: $text === '' ? null : $text,

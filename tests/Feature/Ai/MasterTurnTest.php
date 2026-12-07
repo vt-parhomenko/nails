@@ -200,7 +200,7 @@ describe('scenario 2 of the spec', function () {
             ->and($steps[1]->finish_reason)->toBe('stop')
             ->and((int) $row->cost_micros)->toBe(412 + 388)
             ->and($row->model)->toBe('anthropic/claude-haiku-5.5')
-            ->and($row->prompt_version)->toStartWith('master-1:')
+            ->and($row->prompt_version)->toStartWith('master-2:')
             ->and($row->tools_version)->toHaveLength(12)
             ->and(json_decode($row->stage_latencies, true))->toHaveKeys(['queue_ms', 'agent_ms', 'total_ms'])
             ->and(DB::connection('pgsql_migrator')->table('usage_events')->where('turn_id', $turnId)->count())->toBe(2);

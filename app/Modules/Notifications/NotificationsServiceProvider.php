@@ -2,6 +2,7 @@
 
 namespace App\Modules\Notifications;
 
+use App\Modules\Ai\Events\AgentOutputBlocked;
 use App\Modules\Ai\Events\CostReconciliationMismatch;
 use App\Modules\Ai\Events\ModelParamsMismatched;
 use App\Modules\Ai\Events\OpenRouterCreditsExhausted;
@@ -39,5 +40,7 @@ final class NotificationsServiceProvider extends ServiceProvider
         Event::listen(ModelParamsMismatched::class, AiAlerts::class);
         Event::listen(OpenRouterCreditsExhausted::class, AiAlerts::class);
         Event::listen(CostReconciliationMismatch::class, AiAlerts::class);
+        // Агент майстра (задача 1.5.8): canary-токен у відповіді моделі — власнику системи.
+        Event::listen(AgentOutputBlocked::class, AiAlerts::class);
     }
 }

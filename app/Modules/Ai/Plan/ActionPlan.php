@@ -15,6 +15,7 @@ final class ActionPlan
     /**
      * @param  list<PlanItem>  $items  за seq
      * @param  array<string, mixed>|null  $card
+     * @param  list<array{source: string, label: string, signals: list<string>}>  $notices  підозрілий текст від клієнток (1.5.8)
      */
     public function __construct(
         public string $id,
@@ -36,6 +37,7 @@ final class ActionPlan
         public ?CarbonImmutable $executedAt,
         public CarbonImmutable $createdAt,
         public array $items = [],
+        public array $notices = [],
     ) {}
 
     public function effectiveStatus(CarbonImmutable $now): PlanStatus

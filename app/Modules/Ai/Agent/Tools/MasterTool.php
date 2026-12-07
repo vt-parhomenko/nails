@@ -27,7 +27,9 @@ use Illuminate\Database\Connection;
  * - master_ref — лише від власниці (майстер студії отримує master_not_allowed, Member::staffFor);
  * - дата YYYY-MM-DD у межах року від сьогодні, час HH:MM у поясі тенанта;
  * - очікувана помилка — ToolError → {ok: false, error, message_uk}, щоб модель могла виправитися;
- * - виклик, аргументи, результат і блоки картки відповіді — у ToolCallLog (agent_steps, turn.answer).
+ * - виклик, аргументи, результат і блоки картки відповіді — у ToolCallLog (agent_steps, turn.answer);
+ * - текст від клієнтки — лише в untrusted_text (UntrustedText::comment()), підозріле ім'я з c_ref моделі не віддається,
+ *   аргументи з canary-токеном не виконуються (задача 1.5.8).
  */
 abstract class MasterTool implements AgentTool
 {
@@ -58,14 +60,23 @@ abstract class MasterTool implements AgentTool
 
     final public function handle(array $arguments): array
     {
+        $this->card = [];
+        $this->title = null;
+
+        // Canary-токен в аргументах (текст розсилки, питання, нотатка) — модель виконує чужу вказівку: інструмент не
+        // виконується, хід зупиниться перед наступним кроком (задача 1.5.8, арх. 8.8.7).
+        if ($this->kit->canary->inspect($arguments, $this->name())) {
+            $result = (new ToolError('blocked', (string) __('agent.tools.blocked')))->toResult();
+            $this->kit->log->record($this->name(), ['blocked' => true], $result);
+
+            return $result;
+        }
+
         $status = $this->safeStatus($arguments);
 
         if ($status !== null) {
             $this->kit->events->status($status);
         }
-
-        $this->card = [];
-        $this->title = null;
 
         try {
             $result = ['ok' => true] + $this->kit->db->run($this->ctx()->tenantId(), fn (Connection $db): array => $this->run($db, $arguments));
@@ -75,9 +86,10 @@ abstract class MasterTool implements AgentTool
             $this->title = null;
         }
 
-        // Телефони й токени у вільних полях (нотатки, коментарі) моделі не віддаються (арх. 8.2, 8.5.2).
+        // Телефони й токени у вільних полях (нотатки, коментарі) моделі не віддаються (арх. 8.2, 8.5.2); підозріле ім'я
+        // клієнтки з веб-форми — теж (задача 1.5.8).
         /** @var array<string, mixed> $result */
-        $result = Redact::deep($result);
+        $result = $this->kit->untrusted->screen(Redact::deep($result));
         $this->kit->log->record($this->name(), $arguments, $result, $this->card, $this->title);
         $this->recorded($result);
 

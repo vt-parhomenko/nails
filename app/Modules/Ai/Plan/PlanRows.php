@@ -91,6 +91,10 @@ final class PlanRows
             $values['card'] = $values['card'] === null ? null : json_encode($values['card'], self::JSON);
         }
 
+        if (array_key_exists('notices', $values)) {
+            $values['notices'] = $values['notices'] === [] ? null : json_encode($values['notices'], self::JSON);
+        }
+
         $db->table('action_plans')->where('id', $planId)->update([...$values, 'updated_at' => AgentTurnRows::at($now)]);
     }
 
@@ -160,7 +164,24 @@ final class PlanRows
             executedAt: $moment($row->executed_at),
             createdAt: CarbonImmutable::parse((string) $row->created_at),
             items: $items,
+            notices: $row->notices === null ? [] : self::notices($row->notices),
         );
+    }
+
+    /**
+     * @return list<array{source: string, label: string, signals: list<string>}>
+     */
+    private static function notices(mixed $json): array
+    {
+        $notices = [];
+
+        foreach (self::object($json) as $notice) {
+            if (is_array($notice) && is_string($notice['source'] ?? null) && is_string($notice['label'] ?? null)) {
+                $notices[] = ['source' => $notice['source'], 'label' => $notice['label'], 'signals' => array_values(array_filter((array) ($notice['signals'] ?? []), 'is_string'))];
+            }
+        }
+
+        return $notices;
     }
 
     /**

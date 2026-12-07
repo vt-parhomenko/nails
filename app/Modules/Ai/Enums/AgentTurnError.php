@@ -26,4 +26,6 @@ enum AgentTurnError: string
     case Forbidden = 'forbidden';
     /** Непередбачена помилка сервера (подробиці — лише в журналі). */
     case InternalError = 'internal_error';
+    /** Модель повторила canary-токен системного повідомлення — виконала чужу вказівку з даних (арх. 8.8.7, задача 1.5.8). */
+    case SecurityBlocked = 'security_blocked';
 }

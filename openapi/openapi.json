@@ -8381,7 +8381,8 @@
                                     "ai_daily_limit",
                                     "ai_unavailable",
                                     "forbidden",
-                                    "internal_error"
+                                    "internal_error",
+                                    "security_blocked"
                                 ]
                             },
                             "message": {

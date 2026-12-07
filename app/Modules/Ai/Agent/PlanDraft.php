@@ -25,8 +25,9 @@ use LogicException;
  * (ті самі seq) — модель бачить їх у контексті й може додати пункт чи прибрати (remove_plan_item). Після ходу відкритий
  * план стає superseded.
  *
- * Ще тут: скільки невалідних пропозицій поспіль (дві — ескалація на сильнішу модель, арх. 8.4) і уточнювальне питання
- * ходу (ask_clarification → turn.clarification).
+ * Ще тут: скільки невалідних пропозицій поспіль (дві — ескалація на сильнішу модель, арх. 8.4), уточнювальне питання
+ * ходу (ask_clarification → turn.clarification) і попередження картки про підозрілий текст від клієнток, який прочитав
+ * хід (UntrustedText, задача 1.5.8).
  */
 final class PlanDraft
 {
@@ -37,9 +38,13 @@ final class PlanDraft
     /** @var array{question: string, options: list<string>}|null */
     private ?array $clarification = null;
 
+    /** @var list<array{source: string, label: string, signals: list<string>}> попередження відкритого плану, який уточнює хід */
+    private array $inherited = [];
+
     public function __construct(
         private readonly MasterContext $ctx,
         private readonly Plans $plans,
+        private readonly UntrustedText $untrusted = new UntrustedText,
     ) {}
 
     /**
@@ -168,6 +173,7 @@ final class PlanDraft
             return null;
         }
 
+        $this->notices($plan);
         $plan->status = PlanStatus::Proposed;
         $plan->expiresAt = $now->addMinutes(max(1, (int) config('ai.master.plan_ttl_minutes', 15)));
         $run = $this->plans->run($db, $this->ctx->member, $now);
@@ -198,6 +204,7 @@ final class PlanDraft
 
     private function check(Connection $db, ActionPlan $plan): ActionPlan
     {
+        $this->notices($plan);
         $run = $this->plans->run($db, $this->ctx->member, CarbonImmutable::now());
         $this->plans->revalidate($run, $plan);
         $this->plans->save($run, $plan);
@@ -236,7 +243,23 @@ final class PlanDraft
             $plan->items[] = $copy;
         }
 
+        $this->inherited = $open === null ? [] : $open->notices;
+
         return $this->plan = $plan;
+    }
+
+    /**
+     * Попередження картки (задача 1.5.8): підозрілий текст від клієнток, який прочитав цей хід і хід відкритого плану.
+     */
+    private function notices(ActionPlan $plan): void
+    {
+        $notices = [];
+
+        foreach ([...$this->inherited, ...$this->untrusted->notices()] as $notice) {
+            $notices[$notice['source'].':'.$notice['label']] = $notice;
+        }
+
+        $plan->notices = array_values($notices);
     }
 
     /**

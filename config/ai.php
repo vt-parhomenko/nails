@@ -253,6 +253,10 @@ return [
     // HMAC тенанта в полі user (арх. 8.2): ключ окремий від APP_KEY не обов'язковий, але й не ПД.
     'user_hash_key' => (string) env('AI_USER_HASH_KEY', ''),
 
+    // Canary-токен у системному повідомленні агента майстра (арх. 8.8.7, задача 1.5.8): HMAC тенанта цим ключем, без
+    // нього — APP_KEY. Зміна ключа змінює токен і системне повідомлення (кеш промпту OpenRouter почнеться наново).
+    'canary_key' => (string) env('AI_CANARY_KEY', ''),
+
     // Заглушка (AI_DRIVER=stub): сценарії відповідей і стенограм для dev без ключа.
     'stub' => [
         'scenarios' => resource_path('ai/stub-scenarios.json'),

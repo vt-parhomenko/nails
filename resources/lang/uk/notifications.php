@@ -26,6 +26,8 @@ return [
         'model_params_body' => "ai:check-model-params на живому каталозі OpenRouter знайшов проблеми:\n:problems\n\nЗапити ролей з цими моделями з require_parameters: true не пройдуть. Перевірте config/ai.php і ai_settings.model_overrides.",
         'openrouter_credits_subject' => 'OpenRouter: баланс чи ліміт ключа :key вичерпано (402)',
         'openrouter_credits_body' => "OpenRouter відповів 402 на запит ключа :key.\nAI-виклики не проходять, доки баланс не поповнено чи ліміт ключа не піднято (openrouter:set-key-limits).",
+        'agent_blocked_subject' => 'Агент майстра: хід зупинено canary-токеном',
+        'agent_blocked_body' => "У ході :turn тенанта :tenant модель повторила canary-токен системного повідомлення (:where) — схоже, виконала вказівку з даних клієнтки (непрямий інджекшен, арх. 8.8.7).\nПлан відкинуто, майстер побачив «Команду зупинено». Перегляньте agent_steps цього ходу.",
         'reconcile_subject' => 'OpenRouter: витрата prod не збігається з обліком',
         'reconcile_body' => "З :from до :to OpenRouter списав \$:openrouter, а usage_events — \$:recorded (різниця \$:diff).\nМожливі причини: падіння між викликом і записом, виклики поза CostMeter, затримка /generation.",
     ],

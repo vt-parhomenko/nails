@@ -14,9 +14,12 @@ use Carbon\CarbonImmutable;
  * текст LLM у неї не потрапляє, крім явно редагованого тексту розсилки. Застосунок малює її стандартними компонентами з
  * фіксованого набору блоків (Blocks), кожен блок має fallback_text, дата — завжди з днем тижня.
  *
- *   {card_schema: 1, kind: "plan", plan_id, version, status, origin, expires_at, title,
+ *   {card_schema: 1, kind: "plan", plan_id, version, status, origin, expires_at, title, notices: [warning…],
  *    items: [{seq, group, type, status, enabled, exec_status, blocks: […]}],
  *    actions: {confirm_enabled, confirm_label, reject_label}}
+ *
+ * notices (задача 1.5.8) — блоки warning над пунктами: хід прочитав текст від клієнтки, схожий на команду помічнику
+ * (коментар чи ім'я з веб-форми, UntrustedText). Порожній список — нічого підозрілого.
  *
  * Після виконання та сама картка показує exec_status кожного пункту (картка результату) і ручні дії розсилки етапу 1.
  */
@@ -57,6 +60,7 @@ final readonly class CardRenderer
             'origin' => $plan->origin->value,
             'expires_at' => $plan->expiresAt?->setTimezone($timezone)->toIso8601String(),
             'title' => $this->title($plan),
+            'notices' => self::notices($plan->notices),
             'items' => $items,
             'actions' => [
                 'confirm_enabled' => $open && $plan->confirmable(),
@@ -65,6 +69,17 @@ final readonly class CardRenderer
             ],
             'result' => $status->isExecuted() || $status === PlanStatus::Reverted ? $this->result($plan) : null,
         ];
+    }
+
+    /**
+     * Попередження про підозрілий текст від клієнток, прочитаний ходом (задача 1.5.8): блоки warning з fallback_text.
+     *
+     * @param  list<array{source: string, label: string, signals: list<string>}>  $notices
+     * @return list<array<string, mixed>>
+     */
+    public static function notices(array $notices): array
+    {
+        return array_map(static fn (array $notice): array => Blocks::warning((string) __('agent.untrusted.notice.'.$notice['source'], ['label' => $notice['label']])), $notices);
     }
 
     /** Заголовок картки за складом плану (арх. 8.5.7). */
