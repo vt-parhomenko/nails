@@ -225,7 +225,8 @@ return [
     |
     */
 
-    'max_execution_time' => 30,
+    // Кейс evals агента майстра (/internal/ai-eval/run, задача 1.5.7) — кабінет і хід до 45 с: у середовищі eval більше.
+    'max_execution_time' => (int) env('OCTANE_MAX_EXECUTION_TIME', 30),
 
     /*
      * Вбудований хаб Mercure FrankenPHP (арх. 7.7, спайк 1.1.S1): директиви блоку mercure { … } для Caddyfile.

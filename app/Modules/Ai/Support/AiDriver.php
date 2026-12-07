@@ -6,8 +6,8 @@ use App\Modules\Ai\Exceptions\AiUnavailable;
 
 /**
  * Через що йдуть виклики (config ai.driver): openrouter — справжній OpenRouter (потрібен OPENROUTER_API_KEY), stub —
- * детермінована заглушка для dev без ключа. Заглушка працює лише в APP_ENV local і testing: на staging і продакшні
- * вона не ввімкнеться навіть помилковим AI_DRIVER=stub.
+ * детермінована заглушка для dev без ключа. Заглушка працює лише в APP_ENV local, testing і eval (evals без ключа, задача
+ * 1.5.7): на staging і продакшні вона не ввімкнеться навіть помилковим AI_DRIVER=stub.
  */
 final class AiDriver
 {
@@ -23,8 +23,8 @@ final class AiDriver
     public static function current(): string
     {
         if (config('ai.driver') === self::STUB) {
-            if (! app()->environment('local', 'testing')) {
-                throw new AiUnavailable(AiUnavailable::NOT_CONFIGURED, 'The AI stub driver runs only in the local and testing environments.');
+            if (! app()->environment('local', 'testing', 'eval')) {
+                throw new AiUnavailable(AiUnavailable::NOT_CONFIGURED, 'The AI stub driver runs only in the local, testing and eval environments.');
             }
 
             return self::STUB;

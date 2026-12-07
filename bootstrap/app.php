@@ -31,6 +31,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // Публічні сторінки клієнтів (/{slug}/book тощо, арх. 11.3) — окрема група без сесії, cookies і CSRF.
         then: function (): void {
             Route::middleware('public')->group(base_path('routes/public.php'));
+
+            // Evals агента майстра (арх. 8.10, задача 1.5.7): /internal/ai-eval/* існує лише в середовищі eval.
+            if (app()->environment('eval')) {
+                require base_path('routes/internal.php');
+            }
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

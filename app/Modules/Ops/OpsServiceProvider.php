@@ -15,6 +15,8 @@ use App\Modules\Ops\Console\Commands\TenantCreateCommand;
 use App\Modules\Ops\Console\Commands\TenantResumeCommand;
 use App\Modules\Ops\Console\Commands\TenantStaffAddCommand;
 use App\Modules\Ops\Console\Commands\TenantSuspendCommand;
+use App\Modules\Ops\Contracts\EvalFixtures;
+use App\Modules\Ops\Support\EvalFixtureBuilder;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -23,6 +25,12 @@ use Illuminate\Support\ServiceProvider;
  */
 final class OpsServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Кабінети evals агента майстра (задача 1.5.7): лише середовища eval і testing (перевіряє сам будівник).
+        $this->app->scoped(EvalFixtures::class, EvalFixtureBuilder::class);
+    }
+
     public function boot(): void
     {
         if ($this->app->runningInConsole()) {

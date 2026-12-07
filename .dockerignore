@@ -10,6 +10,8 @@ deploy/.env
 deploy/env/*.env
 !deploy/env/dev.env
 node_modules
+evals/node_modules
+evals/reports
 vendor
 public/build
 public/hot

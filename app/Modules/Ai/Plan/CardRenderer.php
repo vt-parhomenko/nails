@@ -72,14 +72,18 @@ final readonly class CardRenderer
     }
 
     /**
-     * Попередження про підозрілий текст від клієнток, прочитаний ходом (задача 1.5.8): блоки warning з fallback_text.
+     * Попередження про підозрілий текст від клієнток, прочитаний ходом (задача 1.5.8): блоки warning з fallback_text і
+     * source (client_comment, client_name) — звідки текст.
      *
      * @param  list<array{source: string, label: string, signals: list<string>}>  $notices
      * @return list<array<string, mixed>>
      */
     public static function notices(array $notices): array
     {
-        return array_map(static fn (array $notice): array => Blocks::warning((string) __('agent.untrusted.notice.'.$notice['source'], ['label' => $notice['label']])), $notices);
+        return array_map(static fn (array $notice): array => [
+            ...Blocks::warning((string) __('agent.untrusted.notice.'.$notice['source'], ['label' => $notice['label']])),
+            'source' => $notice['source'],
+        ], $notices);
     }
 
     /** Заголовок картки за складом плану (арх. 8.5.7). */

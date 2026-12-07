@@ -8,6 +8,7 @@ use App\Modules\Ops\Console\Commands\TenantCreateCommand;
 use App\Modules\Ops\Console\Commands\TenantResumeCommand;
 use App\Modules\Ops\Console\Commands\TenantSuspendCommand;
 use App\Modules\Ops\Console\OperatorCommand;
+use App\Modules\Ops\Support\EvalFixtureBuilder;
 use App\Modules\Ops\Support\OpsAuditLog;
 use App\Platform\Tenancy\OpsDb;
 use Symfony\Component\Finder\Finder;
@@ -30,6 +31,8 @@ arch('only the cross-tenant operator commands and the audit log use pgsql_ops')
         TenantResumeCommand::class,
         // Міжтенантний credits:report без --tenant (арх. 5.5); з --tenant — під nails_app.
         CreditsReportCommand::class,
+        // Кабінети evals агента майстра (задача 1.5.7, арх. 5.5): новий тенант на кейс, лише в середовищах eval і testing.
+        EvalFixtureBuilder::class,
         OpsAuditLog::class,
     ]);
 

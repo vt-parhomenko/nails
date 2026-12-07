@@ -191,6 +191,13 @@
   (усі lock-и до повторної перевірки). Поля плану в `action_log` пише `Platform\Audit\ActionLogScope` під час вставки (журнал
   append-only). Картка — лише `CardRenderer` з `validation.preview` пунктів (текст моделі — лише в чернетці розсилки), кожен блок
   з `fallback_text`. Розсилка етапу 1 outbox не пише (ручні `contact_action`).
+- Evals агента майстра (арх. 8.10, 8.17, задача 1.5.7): кейси — `evals/datasets/*.jsonl` (ключі фікстур `evals/fixtures/*.json`,
+  формат — `evals/README.md`; `EvalDatasetTest` перевіряє кожен рядок і ключі), кабінет кейсу будує лише `Ops\Contracts\EvalFixtures`
+  (ті самі Actions, годинник переводиться для записів у минулому), хід і оцінка — `Ai\Evals\EvalRunner`/`EvalScorer`.
+  `/internal/ai-eval/*` (`routes/internal.php`) реєструється лише в `APP_ENV=eval`; там дозволена й заглушка AI. Новий тип пункту
+  плану — і в нормалізацію `EvalRunner::item()`. Змінили промпт, інструменти чи план — `docker compose -f deploy/compose.ci.yaml
+  --profile evals run --rm evals`: на заглушці кожен кейс із `evals/baselines/ci.json` має проходити (інакше CI падає); свідома
+  зміна — `--update-baseline` і коміт бази. Ключ prod у CI й workflow — ніколи (`evals/scripts/check-keys.mjs`).
 - Сповіщення майстру — лише `Notifications\Actions\NotifyTenantOwners` (стрічка `staff_notifications` у транзакції тенанта,
   push через `StaffPush` після коміту); вид — `StaffNotificationType` (звірено з CHECK). Алерти власнику системи — `OwnerAlerts`
   (журнал і пошта), без ПД.

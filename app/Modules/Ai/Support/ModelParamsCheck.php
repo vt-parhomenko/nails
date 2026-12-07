@@ -9,8 +9,8 @@ use App\Modules\Billing\Contracts\ModelCatalog;
 /**
  * Перевірка ai:check-model-params (арх. 8.2, 8.4): кожна роль з config/ai.php і з ai_settings.model_overrides разом
  * зі своїми fallback має доступний ZDR-ендпоінт з усіма параметрами, які ми надсилаємо (RequestParams); моделі STT
- * і кандидати бенчу — доступний ZDR-ендпоінт; сімейства охоронця й клієнтського агента не перетинаються ні в конфігу,
- * ні з перевизначеннями тенанта.
+ * і кандидати бенчу — доступний ZDR-ендпоінт; кожна модель матриці evals (ai.evals.models) окремо в ролі агента майстра;
+ * сімейства охоронця й клієнтського агента не перетинаються ні в конфігу, ні з перевизначеннями тенанта.
  */
 final readonly class ModelParamsCheck
 {
@@ -34,6 +34,16 @@ final readonly class ModelParamsCheck
                 $plans[] = (string) __('ai.check.role', ['role' => $role->value, 'models' => implode(', ', $models), 'parameters' => implode(', ', $plan->parameters)]);
             } catch (ModelChainUnavailable $e) {
                 array_push($problems, ...array_map(fn (string $problem): string => "{$role->value}: {$problem}", $e->problems));
+            }
+        }
+
+        // Матриця evals (задача 1.5.7): кожна модель-кандидат окремо в ролі агента майстра (ai.evals.models).
+        foreach ((array) config('ai.evals.models', []) as $model) {
+            try {
+                $plan = $params->plan(AiRole::MasterAgent, [(string) $model]);
+                $plans[] = (string) __('ai.check.role', ['role' => 'evals '.AiRole::MasterAgent->value, 'models' => (string) $model, 'parameters' => implode(', ', $plan->parameters)]);
+            } catch (ModelChainUnavailable $e) {
+                array_push($problems, ...array_map(fn (string $problem): string => "evals {$model}: {$problem}", $e->problems));
             }
         }
 

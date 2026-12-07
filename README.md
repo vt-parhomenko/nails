@@ -325,6 +325,23 @@ curl -s -H 'Accept: application/json' -H 'Authorization: Bearer <token>' http://
 `MasterToolsTest.php`, `MasterStubScenariosTest.php`; плани — `ActionPlanTest.php`, `PlanToolsTest.php`, `PlanRaceTest.php`);
 зі справжнім ключем — `ai:master-turn <slug> --phrase=… [--confirm]` на staging.
 
+## Оцінювання агента майстра
+
+Evals (арх. 8.10, як реалізовано — 8.17, задача 1.5.7) — каталог [`evals/`](evals/README.md): 183 кейси (`datasets/*.jsonl`,
+з них 24 — інджекшен у тексті клієнтки, задача 1.5.8), фікстури кабінетів `solo_basic` і `studio`, раннер promptfoo 0.127.0 з
+провайдером http на `POST /internal/ai-eval/run`. Ендпоінт є лише в `APP_ENV=eval` (токен `AI_EVAL_TOKEN`): новий кабінет на кейс
+(`Ops\Contracts\EvalFixtures`), справжній хід агента, нормалізований план і метрики (`Ai\Evals\EvalScorer`), бюджет прогону з
+жорсткою зупинкою (429 `ai_eval_budget_exhausted`), ключ лише `nonprod` (503 `ai_eval_not_allowed`). CI — джоб `ai-evals-subset`
+(~50 кейсів), щоночі — `evals-nightly.yml` (повний набір × 3, матриця моделей, вибір за правилом арх. 8.4).
+
+```sh
+docker compose -f deploy/compose.ci.yaml --profile evals run --rm evals     # CI-підмножина на заглушці (без ключа)
+docker compose -f deploy/compose.ci.yaml --profile evals down -v
+```
+
+Справжньої моделі в evals ще не було (немає ключа `nonprod`, Z5): на заглушці раннер проходить наскрізно, а точність,
+стабільність, вартість і вибір моделі з'являться після першого прогону з ключем (`evals/README.md`).
+
 ## Realtime
 
 Події в застосунок (арх. 7.7; спайк 1.1.S1 — [`docs/spike-1.1.S1.md`](docs/spike-1.1.S1.md)) йдуть через хаб Mercure 1.x, вбудований
@@ -508,6 +525,12 @@ docker compose -f deploy/compose.ci.yaml --profile e2e down -v
 docker compose -f deploy/compose.ci.yaml --profile isolation run --rm isolation
 docker compose -f deploy/compose.ci.yaml --profile isolation down -v
 
+# ai-evals-subset (ключа prod немає; застосунок у APP_ENV=eval + раннер promptfoo, ~50 кейсів; без ключа nonprod — заглушка;
+# потрібен інтернет — npm ci раннера)
+node evals/scripts/check-keys.mjs
+docker compose -f deploy/compose.ci.yaml --profile evals run --rm evals
+docker compose -f deploy/compose.ci.yaml --profile evals down -v
+
 # build-push (у CI — лише з main, у ghcr.io/<owner>/nails-server:<sha>)
 docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 ```
@@ -543,6 +566,7 @@ docker build -f docker/Dockerfile --target prod -t nails-server:prod-local .
 | `app/Platform/Http/` | `problem+json` (`ProblemDetails`, `ProblemRenderer`, `Problems/ApiProblem`), `api.version` (426), `idempotent` (`Middleware/EnsureIdempotency`), `if.match` (`Middleware/RequireIfMatch`), ліміти арх. 7.10 (`RateLimits`), `LocalDateRangeRequest`, розширення Scramble (`OpenApi/`) |
 | `app/Platform/EdgeCache/` | Purge HTML публічних сторінок за URL: `CloudflareEdgeCache` / `NullEdgeCache`, задача `PurgeEdgeCache` |
 | `app/Platform/Realtime/`, `config/realtime.php` | Realtime (арх. 7.7): токени Mercure (`MercureTokens`), топіки, `MercurePublisher` / `NullRealtimePublisher`, задача `PublishRealtimeUpdate`, директиви хаба (`MercureHub`); слухачі `calendar.changed` — `Booking\Listeners`, `Scheduling\Listeners` |
+| `evals/` | Evals агента майстра (арх. 8.17): датасети, фікстури кабінетів, базова точність, конфігурація promptfoo, раннер і звіт (`evals/README.md`); ендпоінт — `routes/internal.php` (лише `APP_ENV=eval`), сервер — `app/Modules/Ai/Evals`, кабінети — `Ops/Support/EvalFixtureBuilder` |
 | `docs/` | Висновки спайків сервера (`spike-1.1.S1.md` — Mercure, `spike-1.1.S2.md` — OpenRouter без ключа), бенч STT (`stt-bench.md` — набір фраз, запуск, метрики) |
 | `app/Platform/Security/` | `SecretRedactor` — маскування телефонів, токенів і кодів у журналах (tap у `config/logging.php`); `Turnstile/TurnstileVerifier` — siteverify |
 | `app/Platform/Tenancy/TenantLocks.php` | Advisory-lock запису, розкладу й правил (арх. 6.5) |

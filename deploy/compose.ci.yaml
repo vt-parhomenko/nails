@@ -13,6 +13,11 @@
 #   docker compose -f deploy/compose.ci.yaml --profile isolation run --rm isolation
 #   docker compose -f deploy/compose.ci.yaml --profile isolation down -v
 #
+#   # ai-evals: застосунок у середовищі eval (eval-app) і раннер promptfoo (evals) — CI-підмножина на заглушці;
+#   # з ключем nonprod: AI_EVAL_DRIVER=openrouter OPENROUTER_API_KEY=<nonprod> (evals/README.md)
+#   docker compose -f deploy/compose.ci.yaml --profile evals run --rm evals
+#   docker compose -f deploy/compose.ci.yaml --profile evals down -v
+#
 # CI_IMAGE — образ stage ci (у GitHub Actions: ghcr.io/<owner>/nails-server-ci:<sha>).
 #
 # Ролі ті самі, що й на сервері (docker/postgres/initdb/01-roles.sql): міграції — під nails_migrator,
@@ -190,6 +195,82 @@ services:
     command: ["vendor/bin/pest", "--testsuite=OctaneIsolation"]
     depends_on:
       octane:
+        condition: service_healthy
+
+  # ai-evals (арх. 8.10, задача 1.5.7): застосунок з образу ci в середовищі eval (APP_ENV=eval — є /internal/ai-eval/*,
+  # заглушка AI дозволена) на чистій БД nails_test з довідником імен і знімком каталогу моделей. Без ключа — заглушка
+  # (AI_EVAL_DRIVER=stub): раннер проходить наскрізно, метрики моделі не міряються. З ключем — лише nonprod
+  # (OPENROUTER_KEY_NAME=nonprod; ключ prod EvalKeyPolicy не прийме, а в CI його й немає).
+  eval-app:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    profiles: ["evals"]
+    environment:
+      <<: *ci-env
+      APP_ENV: eval
+      APP_DEBUG: "false"
+      # Ключ лише для CI (той самий, що в phpunit.xml).
+      APP_KEY: base64:CpBMjkZt4Xr3TThro70QYF01J7hLdnLb/Y4qDBTuz1M=
+      APP_URL: http://eval-app:8080
+      PUBLIC_BASE_URL: http://eval-app:8080
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      OPS_OPERATOR: ci
+      AI_DRIVER: ${AI_EVAL_DRIVER:-stub}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_KEY_NAME: nonprod
+      AI_EVAL_TOKEN: ci-eval-token
+      AI_EVALS_CI_BUDGET_USD: ${AI_EVALS_CI_BUDGET_USD:-1}
+      AI_EVALS_NIGHTLY_BUDGET_USD: ${AI_EVALS_NIGHTLY_BUDGET_USD:-5}
+      # Кейс — новий кабінет і хід до 45 с.
+      OCTANE_MAX_EXECUTION_TIME: "120"
+    command:
+      - sh
+      - -c
+      - >-
+        php artisan migrate --force --database=pgsql_migrator
+        && php artisan names:seed
+        && php artisan ai:catalog-snapshot --load
+        && exec php artisan octane:frankenphp --host=0.0.0.0 --port=8080 --workers=4 --max-requests=1000
+        --caddyfile=/app/deploy/Caddyfile --log-level=warn
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 3s
+      timeout: 3s
+      start_period: 30s
+      retries: 40
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+
+  # Раннер evals: promptfoo 0.127.0 (evals/package-lock.json) у копії каталогу evals — репозиторій лише для читання,
+  # звіти — у evals/reports. EVAL_ARGS — аргументи evals/scripts/run.mjs (типово CI-підмножина з умовами CI).
+  evals:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    profiles: ["evals"]
+    environment:
+      AI_EVAL_URL: http://eval-app:8080
+      AI_EVAL_TOKEN: ci-eval-token
+      EVAL_ARGS: ${EVAL_ARGS:---subset=ci --budget=ci --baseline=baselines/ci.json --gate}
+    volumes:
+      - ..:/src:ro
+      - ../evals/reports:/reports
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /tmp/evals
+        && cd /src/evals && cp -r package.json package-lock.json .npmrc promptfooconfig.yaml datasets baselines scripts /tmp/evals/
+        && cd /tmp/evals && npm ci --no-audit --no-fund
+        && node scripts/run.mjs $$EVAL_ARGS --out=/reports/latest
+    depends_on:
+      eval-app:
         condition: service_healthy
 
   postgres:

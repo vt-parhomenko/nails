@@ -4,7 +4,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
     {
-        ignores: ['public/**', 'vendor/**', 'node_modules/**', 'storage/**', 'bootstrap/cache/**', 'playwright-report/**', 'test-results/**'],
+        ignores: ['public/**', 'vendor/**', 'node_modules/**', 'storage/**', 'bootstrap/cache/**', 'playwright-report/**', 'test-results/**', 'evals/node_modules/**', 'evals/reports/**'],
     },
     js.configs.recommended,
     ...tseslint.configs.recommended,
@@ -22,10 +22,10 @@ export default tseslint.config(
         },
     },
     {
-        // Службові скрипти збірки й CI виконуються в Node.
-        files: ['scripts/**/*.mjs'],
+        // Службові скрипти збірки й CI та раннер evals виконуються в Node.
+        files: ['scripts/**/*.mjs', 'evals/scripts/**/*.mjs'],
         languageOptions: {
-            globals: { console: 'readonly', process: 'readonly' },
+            globals: { console: 'readonly', process: 'readonly', fetch: 'readonly' },
         },
     },
 );

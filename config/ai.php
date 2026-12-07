@@ -267,6 +267,24 @@ return [
         'timezone' => 'Europe/Kyiv',
     ],
 
+    /*
+     * Evals агента майстра (арх. 8.10; задача 1.5.7): /internal/ai-eval/* лише в APP_ENV=eval (токен AI_EVAL_TOKEN),
+     * датасети й раннер promptfoo — evals/ у корені репозиторію, фікстури кабінетів — evals/fixtures. Бюджет прогону з
+     * жорсткою зупинкою (арх. 8.2): ci — підмножина в CI, nightly — нічний повний набір × 3 з матрицею моделей [П]
+     * (погоджує замовник разом з денним лімітом ключа nonprod, Z5). key_label — назва ключа nonprod в OpenRouter: інший
+     * ключ (prod) середовище eval не прийме. models — моделі, які можна підставити матрицею (перевіряє ai:check-model-params).
+     */
+    'evals' => [
+        'token' => env('AI_EVAL_TOKEN'),
+        'key_label' => (string) env('AI_EVAL_KEY_LABEL', 'nonprod'),
+        'budgets' => [
+            'ci' => (string) env('AI_EVALS_CI_BUDGET_USD', '1'),
+            'nightly' => (string) env('AI_EVALS_NIGHTLY_BUDGET_USD', '5'),
+        ],
+        'models' => ['anthropic/claude-haiku-5.5', 'mistralai/mistral-large-4-0', 'openai/gpt-6-luna', 'openai/gpt-6.1-terra'],
+        'fixtures' => base_path('evals/fixtures'),
+    ],
+
     // Знімок каталогу OpenRouter для ai:check-model-params у CI і для dev без інтернету (ai:catalog-snapshot).
     'catalog_snapshot' => resource_path('ai/catalog-snapshot.json'),
 
