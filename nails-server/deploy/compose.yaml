@@ -1,0 +1,218 @@
+# Базовий стек nails-server (арх. 14.2). Команди запускаються з каталогу deploy/.
+#
+#   Прод:     docker compose -f compose.yaml up -d                     (APP_SHA, GHCR_OWNER — у deploy/.env)
+#   Staging:  docker compose -p nails-staging -f compose.yaml -f compose.staging.yaml up -d   (задача 1.1.10)
+#   Dev:      docker compose -f compose.yaml -f compose.dev.yaml up    (див. compose.dev.yaml)
+#
+# Секрети — лише в env/*.env з правами 600 (зразки: env/*.env.example).
+# Назовні портів немає: HTTP приходить через cloudflared (додасть задача 1.1.10).
+
+name: nails
+
+x-logging: &logging
+  driver: local
+  options:
+    max-size: "20m"
+    max-file: "10"
+
+x-app: &app
+  image: ghcr.io/${GHCR_OWNER:-owner}/nails-server:${APP_SHA:-unset}
+  env_file:
+    - env/app.env
+  restart: unless-stopped
+  logging: *logging
+  networks:
+    - backend
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis-queue:
+      condition: service_healthy
+    redis-cache:
+      condition: service_healthy
+
+services:
+
+  app:
+    <<: *app
+    command:
+      - php
+      - artisan
+      - octane:frankenphp
+      - --host=0.0.0.0
+      - --port=8080
+      - --workers=8
+      - --max-requests=500
+      - --caddyfile=/app/deploy/Caddyfile
+      - --log-level=info
+    volumes:
+      - media:/app/storage/app
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 10s
+      timeout: 3s
+      start_period: 30s
+      retries: 3
+    mem_limit: 2g
+
+  horizon:
+    <<: *app
+    command: ["php", "artisan", "horizon"]
+    # За SIGTERM Horizon дає поточним задачам завершитися (арх. 9.4, 14.3).
+    stop_grace_period: 180s
+    volumes:
+      - media:/app/storage/app
+    healthcheck:
+      test: ["CMD", "php", "artisan", "horizon:status"]
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
+    mem_limit: 2g
+
+  # На старті — каталог OpenRouter і перевірка ланцюжків моделей ролей з алертом власнику (арх. 8.2, задача 1.5.2);
+  # їхня помилка не зупиняє планувальник.
+  scheduler:
+    <<: *app
+    command: ["sh", "-c", "php artisan openrouter:sync-models; php artisan ai:check-model-params --alert; exec php artisan schedule:work"]
+    mem_limit: 512m
+
+  # Одноразові міграції під роллю мігратора: docker compose run --rm migrate
+  migrate:
+    <<: *app
+    profiles: ["tools"]
+    env_file:
+      - env/app.env
+      - env/migrator.env
+    command: ["php", "artisan", "migrate", "--force", "--database=pgsql_migrator"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Консоль оператора (арх. 14.7): docker compose run --rm ops <команда> [аргументи], наприклад
+  #   docker compose run --rm ops tenant:create --name="Олена Манікюр" --slug=olena-nails --owner-phone=+380671234567
+  # Тенантні команди працюють під nails_app (env/app.env), міжтенантні — під nails_ops (env/ops.env, арх. 5.5).
+  # Кожен виклик пишеться в ops_audit_log; operator — користувач хоста, що запустив команду.
+  ops:
+    <<: *app
+    profiles: ["tools"]
+    env_file:
+      - env/app.env
+      - env/ops.env
+    environment:
+      OPS_OPERATOR: ${SUDO_USER:-${USER:-unknown}}
+    entrypoint: ["app-entrypoint", "php", "artisan"]
+    command: ["list"]
+    restart: "no"
+    mem_limit: 512m
+
+  postgres:
+    build:
+      context: ../docker/postgres
+    image: nails-postgres:19.0-pgbackrest2.60.1
+    env_file:
+      - env/postgres.env
+    # Параметри для сервера 16 GB (арх. 14.2). archive_mode і archive_command (pgBackRest)
+    # вмикаються після спайку 1.1.S4, коли буде налаштовано стензу й S3-репозиторій.
+    # log_parameter_max_length*=0: повільні запити й помилки пишуться без значень параметрів (у них — ім'я
+    # й телефон клієнта, загальний критерій 7 плану, арх. 14.5); тест — tests/Unit/DeployComposeTest.php.
+    command:
+      - postgres
+      - -c
+      - shared_buffers=2GB
+      - -c
+      - effective_cache_size=6GB
+      - -c
+      - work_mem=16MB
+      - -c
+      - maintenance_work_mem=512MB
+      - -c
+      - wal_compression=zstd
+      - -c
+      - max_wal_size=4GB
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - log_min_duration_statement=500ms
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+    shm_size: 256m
+    volumes:
+      - pgdata:/var/lib/postgresql
+      # Ролі nails_migrator, nails_app, nails_ops і права на схему БД nails (арх. 5.1).
+      # Виконується лише на порожньому томі; паролі ролей — з env/postgres.env.
+      - ../docker/postgres/initdb/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      # Через TCP: тимчасовий сервер, на якому entrypoint виконує init-скрипти, слухає лише сокет,
+      # тож перевірка не стане зеленою, доки ролі й БД не створено.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U \"$${POSTGRES_USER}\" -d postgres"]
+      interval: 5s
+      timeout: 3s
+      start_period: 20s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      - backend
+    mem_limit: 5g
+
+  # Черги й Horizon: без витіснення, AOF (арх. 14.2).
+  redis-queue:
+    image: redis:8.12.1-trixie@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory
+      - 1gb
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redisq:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      - backend
+    mem_limit: 1536m
+
+  # Кеш, rate limiting, OTP: LRU, без персистентності (арх. 14.2).
+  redis-cache:
+    image: redis:8.12.1-trixie@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 512mb
+      - --maxmemory-policy
+      - allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+    logging: *logging
+    networks:
+      - backend
+    mem_limit: 768m
+
+networks:
+  backend: {}
+
+volumes:
+  pgdata:
+  redisq:
+  media:

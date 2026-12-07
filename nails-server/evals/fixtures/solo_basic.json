@@ -1,0 +1,53 @@
+{
+  "_comment": "Кабінет соло-майстрині для evals агента майстра (арх. 8.10, 8.5.7; задача 1.5.7). «Зараз» за замовчуванням — неділя 2026-12-06 10:15 за Києвом. Шаблон пн–пт 09:00–18:00 з обідом 13:00–14:00, сб–нд вихідні; неділя 06.12 — робоча за винятком (сценарій 3 ТЗ). Ключі (s_*, c_*, a_*) — те, чим датасети називають послуги, клієнток і записи; час — місцевий. Записи в минулому створюються «в минулому» (completed — виконані). Будує Ops\\Support\\EvalFixtureBuilder через ті самі Actions, що й застосунок.",
+  "mode": "solo",
+  "now": "2026-12-06T10:15:00+02:00",
+  "timezone": "Europe/Kyiv",
+  "owner": {"key": "m_olena", "name": "Олена"},
+  "template": [
+    {"weekdays": [1, 2, 3, 4, 5], "work": ["09:00", "18:00"], "breaks": [["13:00", "14:00"]]}
+  ],
+  "exceptions": [
+    {"master": "m_olena", "date": "2026-12-06", "work": [["09:00", "18:00"]]}
+  ],
+  "services": [
+    {"key": "s_plain", "name": "Манікюр без покриття", "duration": 60, "price": 40000, "aliases": ["гігієнічний"]},
+    {"key": "s_gel", "name": "Манікюр з покриттям", "duration": 90, "price": 65000, "aliases": ["покриття", "гель-лак", "гелька"]},
+    {"key": "s_correction", "name": "Корекція нарощування", "duration": 120, "price": 70000, "aliases": ["корекція"]},
+    {"key": "s_extension", "name": "Нарощування нігтів", "duration": 150, "price": 90000, "aliases": ["нарощування"]},
+    {"key": "s_pedicure", "name": "Педикюр", "duration": 60, "price": 60000, "aliases": ["педик"]}
+  ],
+  "clients": [
+    {"key": "c_olena_p", "name": "Олена Петренко", "phone": "+380671112245", "aliases": ["лена"]},
+    {"key": "c_olena_k", "name": "Олена Коваль", "phone": "+380671112246"},
+    {"key": "c_alyona", "name": "Альона Т."},
+    {"key": "c_nadia_k", "name": "Надія Коваль", "phone": "+380671112345"},
+    {"key": "c_nadia_s", "name": "Надія Шевчук", "phone": "+380671112312"},
+    {"key": "c_nadia_m", "name": "Надія М.", "phone": "+380671112388"},
+    {"key": "c_iryna", "name": "Ірина Савчук", "phone": "+380671119999"},
+    {"key": "c_olya", "name": "Оля Мороз", "phone": "+380671110001"},
+    {"key": "c_marta", "name": "Марта Кравець", "phone": "+380671110002"},
+    {"key": "c_vika", "name": "Вікторія Лис", "phone": "+380671110003"},
+    {"key": "c_marina", "name": "Марина Ковальчук", "phone": "+380671110004"},
+    {"key": "c_sveta", "name": "Світлана Бондар", "phone": "+380671110005", "aliases": ["свєта"]},
+    {"key": "c_inna", "name": "Інна Гончар", "phone": "+380671110006"},
+    {"key": "c_tanya", "name": "Тетяна Мельник", "phone": "+380671110007"},
+    {"key": "c_alla", "name": "Алла Шевченко", "phone": "+380671110009"}
+  ],
+  "appointments": [
+    {"key": "a_past_sveta", "client": "c_sveta", "service": "s_gel", "start": "2026-11-16 10:00", "status": "completed"},
+    {"key": "a_past_nadia_s", "client": "c_nadia_s", "service": "s_pedicure", "start": "2026-11-13 12:00", "status": "completed"},
+    {"key": "a_past_olena_p", "client": "c_olena_p", "service": "s_correction", "start": "2026-11-20 10:00", "status": "completed"},
+    {"key": "a_past_nadia_k", "client": "c_nadia_k", "service": "s_plain", "start": "2026-11-20 14:00", "status": "completed"},
+    {"key": "a_sun_1200", "client": "c_alla", "service": "s_plain", "start": "2026-12-06 12:00"},
+    {"key": "a_mon_1000", "client": "c_olya", "service": "s_plain", "start": "2026-12-07 10:00"},
+    {"key": "a_mon_1200", "client": "c_iryna", "service": "s_plain", "start": "2026-12-07 12:00"},
+    {"key": "a_mon_1400", "client": "c_vika", "service": "s_pedicure", "start": "2026-12-07 14:00"},
+    {"key": "a_mon_1600", "client": "c_marina", "service": "s_gel", "start": "2026-12-07 16:00"},
+    {"key": "a_tue_1100", "client": "c_sveta", "service": "s_plain", "start": "2026-12-08 11:00"},
+    {"key": "a_tue_1500", "client": "c_marta", "service": "s_gel", "start": "2026-12-08 15:00"},
+    {"key": "a_wed_1000", "client": "c_inna", "service": "s_extension", "start": "2026-12-09 10:00"},
+    {"key": "a_thu_1500", "client": "c_tanya", "service": "s_correction", "start": "2026-12-10 15:00"},
+    {"key": "a_fri_1000", "client": "c_vika", "service": "s_gel", "start": "2026-12-11 10:00"}
+  ]
+}

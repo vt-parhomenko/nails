@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache"
+>
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+        <testsuite name="Arch">
+            <directory>tests/Arch</directory>
+        </testsuite>
+        <!-- Лише проти сервера з deploy/compose.ci.yaml (profile isolation, CI-джоб octane-isolation-e2e); без
+             OCTANE_ISOLATION_URL тест пропускається. -->
+        <testsuite name="OctaneIsolation">
+            <directory>tests/OctaneIsolation</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>app</directory>
+        </include>
+    </source>
+    <php>
+        <!-- Значення з force="true" однакові в dev-контейнері й у CI, хоч би що задавало оточення
+             (tests/bootstrap.php переносить їх і в $_SERVER, який Laravel читає першим). -->
+        <env name="APP_ENV" value="testing" force="true"/>
+        <!-- Ключ лише для тестів. Прод-ключ приходить з deploy/env/app.env. -->
+        <env name="APP_KEY" value="base64:CpBMjkZt4Xr3TThro70QYF01J7hLdnLb/Y4qDBTuz1M=" force="true"/>
+        <env name="APP_DEBUG" value="true" force="true"/>
+        <env name="APP_MAINTENANCE_DRIVER" value="file" force="true"/>
+        <env name="BCRYPT_ROUNDS" value="4" force="true"/>
+        <env name="BROADCAST_CONNECTION" value="null" force="true"/>
+        <env name="CACHE_STORE" value="array" force="true"/>
+        <env name="DB_CONNECTION" value="pgsql" force="true"/>
+        <!-- Тести ніколи не працюють з робочою БД: лише nails_test (у CI і в dev). -->
+        <env name="DB_DATABASE" value="nails_test" force="true"/>
+        <env name="DB_URL" value="" force="true"/>
+        <env name="DB_MIGRATOR_URL" value="" force="true"/>
+        <env name="DB_OPS_URL" value="" force="true"/>
+        <!-- Журнал консолі оператора: детерміноване ім'я оператора в тестах. -->
+        <env name="OPS_OPERATOR" value="test-operator" force="true"/>
+        <env name="LOG_CHANNEL" value="null" force="true"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <!-- Облік витрат (задача 1.5.1): типовий ліміт як у config/billing.php, алерти власнику — лише якщо тест задасть адресу. -->
+        <env name="CREDITS_DEFAULT_MONTHLY_USD" value="10" force="true"/>
+        <env name="CREDITS_DEFAULT_DAILY_AI_USD" value="3" force="true"/>
+        <env name="OPS_ALERT_EMAIL" value="" force="true"/>
+        <!-- Шлюз OpenRouter (задача 1.5.2): справжній драйвер з тестовим ключем — HTTP підмінює Http::fake(); Management API
+             і хеші ключів — лише якщо тест задасть. AI_DRIVER=stub з dev.env у тести не потрапляє. -->
+        <env name="AI_DRIVER" value="openrouter" force="true"/>
+        <env name="OPENROUTER_API_KEY" value="sk-or-v1-test" force="true"/>
+        <env name="OPENROUTER_KEY_NAME" value="prod" force="true"/>
+        <env name="OPENROUTER_MANAGEMENT_KEY" value="" force="true"/>
+        <env name="OPENROUTER_KEY_HASH_PROD" value="" force="true"/>
+        <env name="OPENROUTER_KEY_HASH_NONPROD" value="" force="true"/>
+        <env name="OPENROUTER_KEY_HASH_BENCH" value="" force="true"/>
+        <env name="OPENROUTER_BENCH_API_KEY" value="" force="true"/>
+        <env name="AI_USER_HASH_KEY" value="test-user-hash-key" force="true"/>
+        <!-- Секрети каналів (задача 2.1.1, арх. 13.2.1): ключ лише для тестів; ротацію тести задають самі. -->
+        <env name="CHANNEL_SECRETS_KEY" value="base64:n3k8Dz58LuFlk2dEmJpcmR2bAXeL+HsOCM5sbMnRfh8=" force="true"/>
+        <env name="CHANNEL_SECRETS_PREVIOUS_KEYS" value="" force="true"/>
+        <env name="SENTRY_LARAVEL_DSN" value="" force="true"/>
+        <env name="AI_STUB_TRANSCRIPT" value="" force="true"/>
+        <env name="AI_PAYLOADS_ENABLED" value="true" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
+        <env name="SESSION_DRIVER" value="array" force="true"/>
+        <!-- Публічні посилання й Turnstile (задача 1.1.6): офіційні тестові ключі Cloudflare; siteverify у тестах підмінено Http::fake. -->
+        <env name="PUBLIC_BASE_URL" value="https://example.ua" force="true"/>
+        <env name="TURNSTILE_SITE_KEY" value="1x00000000000000000000AA" force="true"/>
+        <env name="TURNSTILE_SECRET_KEY" value="1x0000000000000000000000000000000AA" force="true"/>
+        <env name="TURNSTILE_HOSTNAME" value="example.ua" force="true"/>
+        <env name="TURNSTILE_ALLOW_TEST_KEYS" value="true" force="true"/>
+        <!-- Ліміти публічних сторінок — як на сервері (арх. 7.10): dev-стек піднімає їх для Playwright. -->
+        <env name="PUBLIC_BOOKINGS_PER_WINDOW" value="5" force="true"/>
+        <env name="PUBLIC_MANAGE_PER_MINUTE" value="30" force="true"/>
+        <!-- Realtime (задача 1.2.11): ключі Mercure лише для тестів. MERCURE_URL порожній — подія лише пишеться в журнал
+             (NullRealtimePublisher); тест ізоляції топіків запускає власний хаб FrankenPHP на випадковому порту. -->
+        <env name="MERCURE_URL" value="" force="true"/>
+        <env name="MERCURE_PUBLIC_URL" value="https://api.example.ua/.well-known/mercure" force="true"/>
+        <env name="MERCURE_ISSUER" value="https://example.ua" force="true"/>
+        <env name="MERCURE_PUBLISHER_JWT_KEY" value="test-publisher-key-0123456789abcdef0123456789abcdef" force="true"/>
+        <env name="MERCURE_SUBSCRIBER_JWT_KEY" value="test-subscriber-key-0123456789abcdef0123456789abcdef" force="true"/>
+        <env name="MERCURE_COOKIE_NAME" value="" force="true"/>
+        <!-- Постійний код демо-майстра з dev.env (dev-контейнер) не потрапляє в тести: його вмикає лише сам тест. -->
+        <env name="LOCAL_LOGIN_PHONE" value="" force="true"/>
+        <env name="LOCAL_LOGIN_CODE" value="" force="true"/>
+        <!-- Паралельний запуск Pest: кожен процес створює власну nails_test_N з шаблону (tests/Support/TestDatabase.php),
+             тож вбудоване створення БД Laravel вимкнено. Суперкористувач - лише dev/CI-кластера. -->
+        <server name="LARAVEL_PARALLEL_TESTING_WITHOUT_DATABASES" value="1"/>
+        <env name="DB_TEST_ADMIN_USERNAME" value="nails"/>
+        <env name="DB_TEST_ADMIN_PASSWORD" value="nails"/>
+    </php>
+</phpunit>

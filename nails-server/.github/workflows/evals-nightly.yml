@@ -1,0 +1,86 @@
+# Нічний прогін evals агента майстра (арх. 8.10; задача 1.5.7): повний набір evals/datasets × 3 повтори й матриця моделей-
+# кандидатів (Haiku 5.5, GPT-6 Luna, GPT-6.1 Terra) на ключі nonprod — показник стабільності кейсів і вибір моделі за
+# правилом арх. 8.4 у звіті. Бюджет прогону — ai.evals.budgets.nightly (AI_EVALS_NIGHTLY_BUDGET_USD) з жорсткою
+# зупинкою: після нього /internal/ai-eval/run відповідає 429, кейси не виконуються, джоб падає. Останній бар'єр — денний
+# ліміт ключа nonprod (Z5); витрати ключа щодня переносить у system_costs openrouter:sync-key-usage (арх. 8.2).
+#
+# Середовище eval — той самий образ stage ci, що й у CI (deploy/compose.ci.yaml, profile evals), а не staging: прогону
+# потрібні лише образ, ефемерна БД і ключ nonprod (відхилення від арх. 8.10 «на staging» — арх. 8.17). Без секрету
+# OPENROUTER_NONPROD_API_KEY джоб лише повідомляє, що прогін відкладено.
+name: AI evals nightly
+
+on:
+  schedule:
+    # 01:30 UTC — 03:30 за Києвом узимку: після нічних задач планувальника й до ранкового звіту власнику.
+    - cron: '30 1 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-evals-nightly
+  cancel-in-progress: false
+
+jobs:
+  ai-evals-nightly:
+    name: ai-evals-nightly
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: No prod key in CI
+        run: node evals/scripts/check-keys.mjs
+
+      - id: key
+        name: The nonprod key
+        env:
+          HAS_KEY: ${{ secrets.OPENROUTER_NONPROD_API_KEY != '' }}
+        run: |
+          echo "present=$HAS_KEY" >> "$GITHUB_OUTPUT"
+          if [ "$HAS_KEY" != "true" ]; then echo "::notice::Нічні evals відкладено: немає секрету OPENROUTER_NONPROD_API_KEY (Z5)."; fi
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        if: steps.key.outputs.present == 'true'
+
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        if: steps.key.outputs.present == 'true'
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: ci
+          load: true
+          tags: nails-server-ci:local
+          provenance: false
+          cache-from: type=gha,scope=ci
+
+      - name: Evals — full set × 3, model matrix
+        if: steps.key.outputs.present == 'true'
+        env:
+          CI_IMAGE: nails-server-ci:local
+          AI_EVAL_DRIVER: openrouter
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_NONPROD_API_KEY }}
+          AI_EVALS_NIGHTLY_BUDGET_USD: ${{ vars.AI_EVALS_NIGHTLY_BUDGET_USD || '5' }}
+          EVAL_ARGS: >-
+            --subset=all --repeat=3 --budget=nightly --concurrency=4 --gate
+            --matrix=anthropic/claude-haiku-5.5;openai/gpt-6-luna;openai/gpt-6.1-terra
+        run: docker compose -f deploy/compose.ci.yaml --profile evals run --rm evals
+
+      - name: Evals report
+        if: always() && steps.key.outputs.present == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ai-evals-nightly
+          path: |
+            evals/reports/latest/report.md
+            evals/reports/latest/report.json
+          if-no-files-found: ignore
+
+      - name: Application logs
+        if: failure() && steps.key.outputs.present == 'true'
+        run: docker compose -f deploy/compose.ci.yaml --profile evals logs eval-app
+
+      - name: Stop services
+        if: always() && steps.key.outputs.present == 'true'
+        run: docker compose -f deploy/compose.ci.yaml --profile evals down -v

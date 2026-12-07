@@ -1,0 +1,70 @@
+{
+    "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+    "description": "Оновлення залежностей nails-server: лише точні версії, образи за digest, дії за SHA, ручне рев'ю (арх. 2, 14.6).",
+    "extends": [
+        "config:recommended",
+        ":dependencyDashboard",
+        ":pinAllExceptPeerDependencies",
+        "docker:pinDigests",
+        "helpers:pinGitHubActionDigests"
+    ],
+    "timezone": "Europe/Kyiv",
+    "schedule": ["before 9am on monday"],
+    "automerge": false,
+    "rangeStrategy": "pin",
+    "prConcurrentLimit": 5,
+    "prHourlyLimit": 2,
+    "labels": ["dependencies"],
+    "packageRules": [
+        {
+            "description": "typescript-eslint 8.74.0 має peer typescript <6.1.0 (арх. 2.3). Зняти обмеження, коли з'явиться підтримка TS 7.",
+            "matchPackageNames": ["typescript"],
+            "allowedVersions": "<6.1.0"
+        },
+        {
+            "description": "Тег FrankenPHP містить версію PHP: 1.14.1-php8.5.13-trixie. Разом з образом оновлювати config.platform.php у composer.json.",
+            "matchDatasources": ["docker"],
+            "matchPackageNames": ["dunglas/frankenphp"],
+            "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-php(?<build>\\d+\\.\\d+\\.\\d+)-(?<compatibility>.+)$"
+        },
+        {
+            "description": "Інфраструктурні образи PostgreSQL і Redis — лише в межах поточної мажорної версії; мажор — окреме рішення з міграцією даних.",
+            "matchDatasources": ["docker"],
+            "matchPackageNames": ["postgres", "redis"],
+            "matchUpdateTypes": ["major"],
+            "enabled": false
+        },
+        {
+            "description": "Laravel-пакети одним PR, щоб фреймворк і екосистема оновлювались узгоджено.",
+            "matchManagers": ["composer"],
+            "matchPackageNames": ["laravel/**"],
+            "groupName": "laravel"
+        },
+        {
+            "description": "Pest і його плагіни одним PR.",
+            "matchManagers": ["composer"],
+            "matchPackageNames": ["pestphp/**"],
+            "groupName": "pest"
+        }
+    ],
+    "customManagers": [
+        {
+            "description": "Версія phpredis у install-php-extensions (docker/Dockerfile).",
+            "customType": "regex",
+            "managerFilePatterns": ["/^docker/Dockerfile$/"],
+            "matchStrings": ["install-php-extensions[^\\n]*\\sredis-(?<currentValue>\\d+\\.\\d+\\.\\d+)"],
+            "depNameTemplate": "phpredis/phpredis",
+            "datasourceTemplate": "github-tags"
+        },
+        {
+            "description": "Пакет pgBackRest із PGDG (docker/postgres/Dockerfile).",
+            "customType": "regex",
+            "managerFilePatterns": ["/^docker/postgres/Dockerfile$/"],
+            "matchStrings": ["ARG PGBACKREST_VERSION=(?<currentValue>\\S+)"],
+            "depNameTemplate": "pgbackrest",
+            "datasourceTemplate": "deb",
+            "registryUrlTemplate": "https://apt.postgresql.org/pub/repos/apt?suite=trixie-pgdg&components=main&binaryArch=amd64",
+            "versioningTemplate": "deb"
+        }
+    ]
+}

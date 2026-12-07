@@ -1,0 +1,10 @@
+{
+    "update_id": 900000004,
+    "message": {
+        "message_id": 4,
+        "from": {"id": 7770001, "is_bot": false, "first_name": "Олена", "last_name": "Фікстурна", "username": "olena_fixture", "language_code": "uk"},
+        "chat": {"id": 7770001, "type": "private"},
+        "date": 1796623380,
+        "contact": {"phone_number": "+380671230002", "first_name": "Сусідка", "user_id": 7770999}
+    }
+}

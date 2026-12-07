@@ -1,0 +1,338 @@
+# Оточення CI-джобів tests, openapi, e2e-public і octane-isolation-e2e (арх. 14.6). Ті самі команди запускаються локально з кореня репозиторію:
+#
+#   docker build -f docker/Dockerfile --target ci -t nails-server-ci:local .
+#   docker compose -f deploy/compose.ci.yaml run --rm ci \
+#     sh -c 'php artisan migrate --force --database=pgsql_migrator && vendor/bin/pest --parallel --testsuite=Unit,Feature'
+#   docker compose -f deploy/compose.ci.yaml down -v
+#
+#   # e2e-public: застосунок (web) на чистій БД з демо-тенантом і Playwright у мобільному viewport (e2e)
+#   docker compose -f deploy/compose.ci.yaml --profile e2e run --rm e2e
+#   docker compose -f deploy/compose.ci.yaml --profile e2e down -v
+#
+#   # octane-isolation-e2e: FrankenPHP з одним воркером (octane) і Pest, що шле йому перемішані запити двох тенантів
+#   docker compose -f deploy/compose.ci.yaml --profile isolation run --rm isolation
+#   docker compose -f deploy/compose.ci.yaml --profile isolation down -v
+#
+#   # ai-evals: застосунок у середовищі eval (eval-app) і раннер promptfoo (evals) — CI-підмножина на заглушці;
+#   # з ключем nonprod: AI_EVAL_DRIVER=openrouter OPENROUTER_API_KEY=<nonprod> (evals/README.md)
+#   docker compose -f deploy/compose.ci.yaml --profile evals run --rm evals
+#   docker compose -f deploy/compose.ci.yaml --profile evals down -v
+#
+# CI_IMAGE — образ stage ci (у GitHub Actions: ghcr.io/<owner>/nails-server-ci:<sha>).
+#
+# Ролі ті самі, що й на сервері (docker/postgres/initdb/01-roles.sql): міграції — під nails_migrator,
+# тести — під nails_app. Суперкористувач nails потрібен тестам лише для того, щоб кожен процес
+# pest --parallel створив собі БД nails_test_<N> з шаблону nails_test_template (tests/Support/TestDatabase.php).
+
+name: nails-ci
+
+x-ci-env: &ci-env
+  DB_CONNECTION: pgsql
+  DB_HOST: postgres
+  DB_PORT: "5432"
+  DB_DATABASE: nails_test
+  DB_USERNAME: nails_app
+  DB_PASSWORD: nails_app
+  DB_MIGRATOR_USERNAME: nails_migrator
+  DB_MIGRATOR_PASSWORD: nails_migrator
+  DB_OPS_USERNAME: nails_ops
+  DB_OPS_PASSWORD: nails_ops
+  DB_TEST_ADMIN_USERNAME: nails
+  DB_TEST_ADMIN_PASSWORD: nails
+  REDIS_QUEUE_HOST: redis-queue
+  REDIS_CACHE_HOST: redis-cache
+  # Ключ секретів каналів лише для CI (арх. 13.2.1): без нього застосунок не стартує.
+  CHANNEL_SECRETS_KEY: base64:Yz8nHVLpYVBxHr7mAhSVV/ccQj+NyDVK470M9Yd25g0=
+
+services:
+
+  ci:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    environment:
+      <<: *ci-env
+      APP_ENV: testing
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+
+  # e2e-public (арх. 14.6, задачі 1.1.7, 1.3.2): застосунок з того самого образу ci в Octane на чистій БД nails_test з
+  # демо-тенантом (demo:seed, slug demo), демо-студією (demo:seed --studio, slug demo-studio) і зібраним фронтендом. Turnstile — офіційні тестові ключі Cloudflare, як у dev: і віджет у
+  # браузері, і siteverify на сервері ходять у challenges.cloudflare.com, тож потрібен інтернет.
+  web:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    profiles: ["e2e"]
+    environment:
+      <<: *ci-env
+      # demo:seed не працює лише в production.
+      APP_ENV: staging
+      APP_DEBUG: "false"
+      # Ключ лише для CI (той самий, що в phpunit.xml).
+      APP_KEY: base64:CpBMjkZt4Xr3TThro70QYF01J7hLdnLb/Y4qDBTuz1M=
+      APP_URL: http://web:8080
+      PUBLIC_BASE_URL: http://web:8080
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+      OPS_OPERATOR: ci
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      TURNSTILE_ALLOW_TEST_KEYS: "true"
+      # Playwright робить кілька справжніх записів поспіль з одного IP (на сервері — 5 за 10 хв, арх. 7.10).
+      PUBLIC_BOOKINGS_PER_WINDOW: "50"
+      # І десятки запитів до /b/{code} за хвилину (на сервері — 30 з IP, арх. 7.10).
+      PUBLIC_MANAGE_PER_MINUTE: "300"
+    command:
+      - sh
+      - -c
+      - >-
+        php artisan migrate --force --database=pgsql_migrator
+        && php artisan demo:seed --owner-phone=+380501234567
+        && php artisan demo:seed --studio --slug=demo-studio --name=Демо-студія --owner-phone=+380501234568
+        && npm run build
+        && exec php artisan octane:frankenphp --host=0.0.0.0 --port=8080 --workers=1 --max-requests=500
+        --caddyfile=/app/deploy/Caddyfile --log-level=info
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 3s
+      timeout: 3s
+      start_period: 30s
+      retries: 40
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+
+  # Playwright з офіційного образу (Chromium тієї самої версії, що й @playwright/test у package-lock.json).
+  # Репозиторій монтується лише для читання: залежності npm ставляться в копію, а не в робочу копію розробника.
+  e2e:
+    image: mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5
+    profiles: ["e2e"]
+    init: true
+    ipc: host
+    environment:
+      CI: "true"
+      E2E_BASE_URL: http://web:8080
+      E2E_SLUG: demo
+      E2E_STUDIO_SLUG: demo-studio
+    volumes:
+      - ..:/src:ro
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /tmp/e2e
+        && cd /src && cp -r package.json package-lock.json .npmrc playwright.config.ts tsconfig.json tests resources /tmp/e2e/
+        && cd /tmp/e2e && npm ci --no-audit --no-fund && npx playwright test
+    depends_on:
+      web:
+        condition: service_healthy
+
+  # octane-isolation-e2e (арх. 5.7, п. 7; задача 1.2.8): той самий образ ci в Octane на FrankenPHP з одним воркером
+  # (--workers=1), тож усі запити обох тенантів обробляє той самий PHP-процес з тими самими з'єднаннями з БД;
+  # --max-requests більший за кількість запитів тесту, щоб воркер не перезапускався посеред перевірки. БД — та сама
+  # nails_test, що й у раннера: сервер мігрує її на старті, раннер (isolation) лише додає двох тенантів. Turnstile —
+  # тестові ключі Cloudflare (запит запису з чужою послугою проходить siteverify), тож потрібен інтернет.
+  octane:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    profiles: ["isolation"]
+    environment:
+      <<: *ci-env
+      APP_ENV: staging
+      APP_DEBUG: "false"
+      # Ключі лише для CI (APP_KEY — той самий, що в phpunit.xml).
+      APP_KEY: base64:CpBMjkZt4Xr3TThro70QYF01J7hLdnLb/Y4qDBTuz1M=
+      APP_URL: http://octane:8080
+      PUBLIC_BASE_URL: http://octane:8080
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+      TURNSTILE_SITE_KEY: 1x00000000000000000000AA
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      TURNSTILE_ALLOW_TEST_KEYS: "true"
+      # Хаб Mercure у тому самому FrankenPHP (POST /realtime/token видає токен підписника); MERCURE_URL порожній —
+      # публікації лише пишуться в журнал.
+      MERCURE_PUBLIC_URL: http://octane:8080/.well-known/mercure
+      MERCURE_ISSUER: http://octane:8080
+      MERCURE_PUBLISHER_JWT_KEY: ci-publisher-key-0123456789abcdef0123456789abcdef
+      MERCURE_SUBSCRIBER_JWT_KEY: ci-subscriber-key-0123456789abcdef0123456789abcdef
+    command:
+      - sh
+      - -c
+      - >-
+        php artisan migrate --force --database=pgsql_migrator
+        && npm run build
+        && exec php artisan octane:frankenphp --host=0.0.0.0 --port=8080 --workers=1 --max-requests=100000
+        --caddyfile=/app/deploy/Caddyfile --log-level=info
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 3s
+      timeout: 3s
+      start_period: 30s
+      retries: 40
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+
+  # Раннер octane-isolation-e2e: Pest-набір OctaneIsolation (tests/OctaneIsolation) з адресою сервера.
+  isolation:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    profiles: ["isolation"]
+    environment:
+      <<: *ci-env
+      APP_ENV: testing
+      OCTANE_ISOLATION_URL: http://octane:8080
+    command: ["vendor/bin/pest", "--testsuite=OctaneIsolation"]
+    depends_on:
+      octane:
+        condition: service_healthy
+
+  # ai-evals (арх. 8.10, задача 1.5.7): застосунок з образу ci в середовищі eval (APP_ENV=eval — є /internal/ai-eval/*,
+  # заглушка AI дозволена) на чистій БД nails_test з довідником імен і знімком каталогу моделей. Без ключа — заглушка
+  # (AI_EVAL_DRIVER=stub): раннер проходить наскрізно, метрики моделі не міряються. З ключем — лише nonprod
+  # (OPENROUTER_KEY_NAME=nonprod; ключ prod EvalKeyPolicy не прийме, а в CI його й немає).
+  eval-app:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    profiles: ["evals"]
+    environment:
+      <<: *ci-env
+      APP_ENV: eval
+      APP_DEBUG: "false"
+      # Ключ лише для CI (той самий, що в phpunit.xml).
+      APP_KEY: base64:CpBMjkZt4Xr3TThro70QYF01J7hLdnLb/Y4qDBTuz1M=
+      APP_URL: http://eval-app:8080
+      PUBLIC_BASE_URL: http://eval-app:8080
+      CACHE_STORE: redis
+      QUEUE_CONNECTION: sync
+      SESSION_DRIVER: array
+      LOG_CHANNEL: stderr
+      LOG_LEVEL: warning
+      OPS_OPERATOR: ci
+      AI_DRIVER: ${AI_EVAL_DRIVER:-stub}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_KEY_NAME: nonprod
+      AI_EVAL_TOKEN: ci-eval-token
+      AI_EVALS_CI_BUDGET_USD: ${AI_EVALS_CI_BUDGET_USD:-1}
+      AI_EVALS_NIGHTLY_BUDGET_USD: ${AI_EVALS_NIGHTLY_BUDGET_USD:-5}
+      # Кейс — новий кабінет і хід до 45 с.
+      OCTANE_MAX_EXECUTION_TIME: "120"
+    command:
+      - sh
+      - -c
+      - >-
+        php artisan migrate --force --database=pgsql_migrator
+        && php artisan names:seed
+        && php artisan ai:catalog-snapshot --load
+        && exec php artisan octane:frankenphp --host=0.0.0.0 --port=8080 --workers=4 --max-requests=1000
+        --caddyfile=/app/deploy/Caddyfile --log-level=warn
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/up"]
+      interval: 3s
+      timeout: 3s
+      start_period: 30s
+      retries: 40
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis-queue:
+        condition: service_healthy
+      redis-cache:
+        condition: service_healthy
+
+  # Раннер evals: promptfoo 0.127.0 (evals/package-lock.json) у копії каталогу evals — репозиторій лише для читання,
+  # звіти — у evals/reports. EVAL_ARGS — аргументи evals/scripts/run.mjs (типово CI-підмножина з умовами CI).
+  evals:
+    image: ${CI_IMAGE:-nails-server-ci:local}
+    profiles: ["evals"]
+    environment:
+      AI_EVAL_URL: http://eval-app:8080
+      AI_EVAL_TOKEN: ci-eval-token
+      EVAL_ARGS: ${EVAL_ARGS:---subset=ci --budget=ci --baseline=baselines/ci.json --gate}
+    volumes:
+      - ..:/src:ro
+      - ../evals/reports:/reports
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /tmp/evals
+        && cd /src/evals && cp -r package.json package-lock.json .npmrc promptfooconfig.yaml datasets baselines scripts /tmp/evals/
+        && cd /tmp/evals && npm ci --no-audit --no-fund
+        && node scripts/run.mjs $$EVAL_ARGS --out=/reports/latest
+    depends_on:
+      eval-app:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:19.0-trixie@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e
+    environment:
+      POSTGRES_USER: nails
+      POSTGRES_PASSWORD: nails
+      POSTGRES_DB: postgres
+      NAILS_MIGRATOR_PASSWORD: nails_migrator
+      NAILS_APP_PASSWORD: nails_app
+      NAILS_OPS_PASSWORD: nails_ops
+    # Тестова БД ефемерна: швидкість важливіша за надійність запису. Журнал — без значень параметрів, як на сервері
+    # (compose.yaml; перевіряє tests/Feature/InfrastructureTest.php).
+    # Часті контрольні точки: TRUNCATE кожного тесту лишає старі файли таблиць порожніми до наступної контрольної точки,
+    # і pest --parallel за хвилину без неї вичерпує inode-и tmpfs (Docker Desktop з VM 4 ГБ дає ~510 тис.) —
+    # «No space left on device» при зайнятих 30 % місця. Заодно WAL на tmpfs не росте до 1 ГБ.
+    command:
+      - postgres
+      - -c
+      - fsync=off
+      - -c
+      - synchronous_commit=off
+      - -c
+      - full_page_writes=off
+      - -c
+      - max_wal_size=64MB
+      - -c
+      - min_wal_size=32MB
+      - -c
+      - checkpoint_timeout=30s
+      - -c
+      - log_parameter_max_length=0
+      - -c
+      - log_parameter_max_length_on_error=0
+    volumes:
+      - ../docker/postgres/initdb/01-roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+      - ./test/postgres-initdb/10-test-dbs.sql:/docker-entrypoint-initdb.d/10-test-dbs.sql:ro
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      # Через TCP: під час виконання init-скриптів тимчасовий сервер слухає лише сокет.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U nails -d postgres"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis-queue:
+    image: redis:8.12.1-trixie@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "noeviction"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis-cache:
+    image: redis:8.12.1-trixie@sha256:0bcd6f821eb9c2f05eb90b2442f3dde12785a76d006f57b1c524a2ced486ff96
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", "64mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30

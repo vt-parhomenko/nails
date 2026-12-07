@@ -1,0 +1,40 @@
+# yaml-language-server: $schema=https://promptfoo.dev/config-schema.json
+#
+# Evals агента майстра (арх. 8.10; задача 1.5.7) — promptfoo 0.127.0 з провайдером http на /internal/ai-eval/run
+# середовища eval (APP_ENV=eval: фікстурна БД, «зараз» кейсу, ключ nonprod або заглушка). Кожен кейс датасету — окремий
+# виклик: сервер створює кабінет з фікстури, виконує хід агента, нормалізує план і рахує метрики (EvalScorer), тож
+# promptfoo тут лише розсилає кейси, повторює їх (--repeat) і збирає вивід. Запуск — scripts/run.mjs (README.md).
+#
+# Змінні оточення: AI_EVAL_URL, AI_EVAL_TOKEN, AI_EVAL_RUN_ID (спільний бюджет), AI_EVAL_BUDGET (ci|nightly),
+# AI_EVAL_MODELS (ланцюжок моделей матриці або порожньо), EVAL_SUBSET (ci|all|injection).
+description: Агент майстра — evals (арх. 8.10)
+
+prompts:
+  - '{{case_id}}'
+
+providers:
+  - id: http
+    label: master-agent
+    config:
+      url: '{{ env.AI_EVAL_URL }}/internal/ai-eval/run'
+      method: POST
+      headers:
+        Content-Type: application/json
+        Accept: application/json
+        X-Eval-Token: '{{ env.AI_EVAL_TOKEN }}'
+      body:
+        run_id: '{{ env.AI_EVAL_RUN_ID }}'
+        budget: '{{ env.AI_EVAL_BUDGET }}'
+        models: '{{ env.AI_EVAL_MODELS }}'
+        case: '{{ case_json }}'
+      # Повтор лише за потреби раннера: 429 — це жорстка зупинка бюджету, а не перевантаження.
+      maxRetries: 0
+      validateStatus: 'status === 200 || status === 429'
+      transformResponse: file://scripts/promptfoo-transform.mjs
+
+tests: file://scripts/promptfoo-tests.mjs
+
+defaultTest:
+  assert:
+    - type: javascript
+      value: file://scripts/promptfoo-assert.mjs

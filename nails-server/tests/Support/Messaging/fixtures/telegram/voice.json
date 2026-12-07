@@ -1,0 +1,10 @@
+{
+    "update_id": 900000005,
+    "message": {
+        "message_id": 5,
+        "from": {"id": 7770001, "is_bot": false, "first_name": "Олена", "last_name": "Фікстурна", "username": "olena_fixture", "language_code": "uk"},
+        "chat": {"id": 7770001, "type": "private"},
+        "date": 1796623440,
+        "voice": {"duration": 7, "mime_type": "audio/ogg", "file_id": "AwACAgIAAxkBAAIFake", "file_unique_id": "AgADFake", "file_size": 21000}
+    }
+}

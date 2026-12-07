@@ -1,0 +1,10 @@
+{
+    "update_id": 900000008,
+    "my_chat_member": {
+        "chat": {"id": 7770001, "type": "private"},
+        "from": {"id": 7770001, "is_bot": false, "first_name": "Олена", "last_name": "Фікстурна", "username": "olena_fixture", "language_code": "uk"},
+        "date": 1796623560,
+        "old_chat_member": {"user": {"id": 123456789, "is_bot": true, "first_name": "Демо бот"}, "status": "kicked", "until_date": 0},
+        "new_chat_member": {"user": {"id": 123456789, "is_bot": true, "first_name": "Демо бот"}, "status": "member"}
+    }
+}

@@ -1,0 +1,16 @@
+{
+    "$schema": "https://www.schemastore.org/package.json",
+    "name": "nails-evals",
+    "private": true,
+    "description": "Evals агента майстра (арх. 8.10, задача 1.5.7): promptfoo з провайдером http на /internal/ai-eval/run середовища eval",
+    "type": "module",
+    "engines": {
+        "node": ">=24.15.0"
+    },
+    "scripts": {
+        "evals": "node scripts/run.mjs"
+    },
+    "devDependencies": {
+        "promptfoo": "0.127.0"
+    }
+}

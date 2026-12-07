@@ -1,0 +1,16 @@
+{
+  "_comment": "Студія для evals (арх. 8.10, 5.6; задача 1.5.7): усе з solo_basic (власниця Олена — ті самі послуги, клієнтки й записи) плюс майстриня Марія (m_maria): вт–сб 10:00–19:00 з перервою 14:00–15:00 і двома своїми записами. Кейс з actor m_maria говорить від імені Марії: вона бачить лише свій розклад і своїх клієнток.",
+  "extends": "solo_basic",
+  "mode": "studio",
+  "masters": [
+    {"key": "m_maria", "name": "Марія", "template": [{"weekdays": [2, 3, 4, 5, 6], "work": ["10:00", "19:00"], "breaks": [["14:00", "15:00"]]}]}
+  ],
+  "clients": [
+    {"key": "c_kateryna", "name": "Катерина Бойко", "phone": "+380671110010"},
+    {"key": "c_yulia", "name": "Юлія Савенко", "phone": "+380671110011"}
+  ],
+  "appointments": [
+    {"key": "a_maria_tue_1200", "master": "m_maria", "client": "c_kateryna", "service": "s_gel", "start": "2026-12-08 12:00"},
+    {"key": "a_maria_sat_1100", "master": "m_maria", "client": "c_yulia", "service": "s_pedicure", "start": "2026-12-12 11:00"}
+  ]
+}

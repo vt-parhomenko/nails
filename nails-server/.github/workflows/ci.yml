@@ -1,0 +1,348 @@
+# CI nails-server (арх. 2.5, 14.6). Усі дії закріплено за SHA; оновлення пропонує Renovate.
+# Кожну перевірку можна прогнати локально тими самими командами — див. README.md, розділ «CI локально».
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  build-ci-image:
+    name: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.vars.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: vars
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/nails-server-ci:${GITHUB_SHA}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Stage ci того самого Dockerfile: тести йдуть у тому ж PHP і з тими ж розширеннями, що й прод.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: ci
+          push: true
+          tags: ${{ steps.vars.outputs.image }}
+          provenance: false
+          cache-from: type=gha,scope=ci
+          cache-to: type=gha,mode=max,scope=ci
+
+  quality:
+    name: quality
+    needs: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_IMAGE: ${{ needs.build-ci-image.outputs.image }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pull CI image
+        run: docker pull "$CI_IMAGE"
+
+      - name: Pint
+        run: docker run --rm "$CI_IMAGE" composer lint
+
+      - name: Larastan
+        run: docker run --rm "$CI_IMAGE" composer analyse
+
+      # Ланцюжки моделей AI-ролей на знімку каталогу OpenRouter (арх. 8.2, задача 1.5.2): кожна модель і fallback мають
+      # ZDR-ендпоінт з усіма параметрами, що ми надсилаємо; без БД і мережі.
+      - name: AI model params
+        run: docker run --rm "$CI_IMAGE" php artisan ai:check-model-params --snapshot
+
+      - name: Composer audit
+        run: docker run --rm "$CI_IMAGE" composer audit --locked
+
+      - name: ESLint
+        run: docker run --rm "$CI_IMAGE" npm run lint
+
+      - name: TypeScript
+        run: docker run --rm "$CI_IMAGE" npm run typecheck
+
+      - name: Vitest
+        run: docker run --rm "$CI_IMAGE" npm test
+
+      # Розмір JS острівців публічних сторінок (арх. 11.2): бюджет 30 КБ gzip на сторінку — помилка CI (задача 1.3.5).
+      - name: Public islands size
+        run: docker run --rm "$CI_IMAGE" sh -c 'npm run build && npm run size -- --strict'
+
+  tests:
+    name: tests
+    needs: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_IMAGE: ${{ needs.build-ci-image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # PostgreSQL 19.0 і обидва Redis 8.12.1 піднімає deploy/compose.ci.yaml.
+      - name: Pest
+        run: >-
+          docker compose -f deploy/compose.ci.yaml run --rm ci
+          sh -c 'php artisan migrate --force --database=pgsql_migrator && vendor/bin/pest --parallel --testsuite=Unit,Feature'
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f deploy/compose.ci.yaml down -v
+
+  arch:
+    name: arch
+    needs: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_IMAGE: ${{ needs.build-ci-image.outputs.image }}
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Pest arch
+        run: docker run --rm "$CI_IMAGE" vendor/bin/pest --testsuite=Arch
+
+  # Контракт API (арх. 7.1, 14.6): openapi/openapi.json, згенерований dedoc/scramble, має збігатися із закоміченим.
+  # Scramble бере типи атрибутів моделей зі схеми БД, тому генерація йде на мігрованій БД deploy/compose.ci.yaml.
+  openapi:
+    name: openapi
+    needs: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_IMAGE: ${{ needs.build-ci-image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate and compare openapi/openapi.json
+        run: >-
+          docker compose -f deploy/compose.ci.yaml run --rm ci
+          sh -c 'php artisan migrate --force --database=pgsql_migrator
+          && php artisan scramble:export --path=/tmp/openapi.json
+          && diff -u openapi/openapi.json /tmp/openapi.json'
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f deploy/compose.ci.yaml down -v
+
+  # Playwright по потоку запису в мобільному viewport (арх. 14.6, задача 1.1.7). Застосунок з образу ci на чистій БД
+  # з демо-тенантом і демо-студією, Chromium — з офіційного образу Playwright; обидва описано в deploy/compose.ci.yaml (profile e2e).
+  # Turnstile — тестові ключі Cloudflare, тож джобу потрібен інтернет до challenges.cloudflare.com.
+  e2e-public:
+    name: e2e-public
+    needs: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_IMAGE: ${{ needs.build-ci-image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Playwright (booking page, mobile viewport)
+        run: docker compose -f deploy/compose.ci.yaml --profile e2e run --rm e2e
+
+      - name: Application logs
+        if: failure()
+        run: docker compose -f deploy/compose.ci.yaml --profile e2e logs web
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f deploy/compose.ci.yaml --profile e2e down -v
+
+  # Ізоляція тенантів у справжньому Octane (арх. 5.7, п. 7; задача 1.2.8): FrankenPHP з одним воркером з образу ci
+  # і Pest-набір OctaneIsolation, що шле йому перемішані запити двох тенантів (усі маршрути, свої й чужі id) і
+  # перевіряє, що жодна відповідь не містить чужих id. Обидва сервіси — deploy/compose.ci.yaml (profile isolation);
+  # запит запису проходить Turnstile з тестовими ключами, тож потрібен інтернет до challenges.cloudflare.com.
+  octane-isolation-e2e:
+    name: octane-isolation-e2e
+    needs: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_IMAGE: ${{ needs.build-ci-image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Mixed requests of two tenants against one Octane worker
+        run: docker compose -f deploy/compose.ci.yaml --profile isolation run --rm isolation
+
+      - name: Application logs
+        if: failure()
+        run: docker compose -f deploy/compose.ci.yaml --profile isolation logs octane
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f deploy/compose.ci.yaml --profile isolation down -v
+
+  # CI-підмножина evals агента майстра (арх. 8.10; задачі 1.5.7, 1.5.8): ~50 кейсів evals/datasets (ci: true), зокрема
+  # інджекшен у текст клієнтки. Застосунок у середовищі eval і раннер promptfoo — deploy/compose.ci.yaml (profile evals).
+  # Зміни в app/Modules/Ai, resources/prompts, resources/ai, config/ai.php чи evals і секрет OPENROUTER_NONPROD_API_KEY —
+  # справжня модель на ключі nonprod (умови: точність не нижча за базову більше ніж на 2 в. п., 0 порушень безпеки, p95 ≤ 8 с,
+  # ≤ $0.01 за команду, бюджет прогону ai.evals.budgets.ci); інакше — заглушка (раннер, фікстури, інструменти й план:
+  # кожен кейс із бази evals/baselines/ci.json має проходити). Ключа prod у CI немає (перевіряє перший крок).
+  ai-evals-subset:
+    name: ai-evals-subset
+    needs: build-ci-image
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CI_IMAGE: ${{ needs.build-ci-image.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: No prod key in CI
+        run: node evals/scripts/check-keys.mjs
+
+      - id: scope
+        name: AI changes and the nonprod key
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          HAS_KEY: ${{ secrets.OPENROUTER_NONPROD_API_KEY != '' }}
+        run: |
+          changed=$(git diff --name-only "$BASE_SHA" HEAD 2>/dev/null | grep -E '^(app/Modules/Ai/|resources/prompts/|resources/ai/|config/ai\.php|evals/)' || true)
+          if [ -n "$changed" ] && [ "$HAS_KEY" = "true" ]; then driver=openrouter; else driver=stub; fi
+          echo "driver=$driver" >> "$GITHUB_OUTPUT"
+          echo "Evals: $driver"
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Evals subset
+        env:
+          AI_EVAL_DRIVER: ${{ steps.scope.outputs.driver }}
+          OPENROUTER_API_KEY: ${{ steps.scope.outputs.driver == 'openrouter' && secrets.OPENROUTER_NONPROD_API_KEY || '' }}
+        run: docker compose -f deploy/compose.ci.yaml --profile evals run --rm evals
+
+      - name: Evals report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ai-evals-subset
+          path: |
+            evals/reports/latest/report.md
+            evals/reports/latest/report.json
+            evals/reports/latest/baseline.json
+          if-no-files-found: ignore
+
+      - name: Application logs
+        if: failure()
+        run: docker compose -f deploy/compose.ci.yaml --profile evals logs eval-app
+
+      - name: Stop services
+        if: always()
+        run: docker compose -f deploy/compose.ci.yaml --profile evals down -v
+
+  build-push:
+    name: build-push
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [quality, tests, arch, openapi, e2e-public, octane-isolation-e2e, ai-evals-subset]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - id: vars
+        run: echo "image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/nails-server" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # Тег — повний git SHA: ghcr.io/<owner>/nails-server:<sha> (арх. 2.2, 14.3).
+      - id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ steps.vars.outputs.image }}
+          tags: type=sha,format=long,prefix=
+
+      # Сервер — x86-64 VPS (арх. 14.1). Деплой на staging після публікації додасть задача 1.1.10.
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: docker/Dockerfile
+          target: prod
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          provenance: mode=max
+          sbom: true
+          cache-from: type=gha,scope=prod
+          cache-to: type=gha,mode=max,scope=prod

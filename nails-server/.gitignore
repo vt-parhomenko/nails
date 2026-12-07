@@ -1,0 +1,48 @@
+*.log
+.DS_Store
+Thumbs.db
+
+# Секрети й локальне оточення
+.env
+.env.backup
+.env.production
+/auth.json
+/deploy/.env
+/deploy/env/*.env
+!/deploy/env/dev.env
+/deploy/releases.log
+
+# Залежності та артефакти збірки
+/node_modules
+/vendor
+/public/build
+/public/hot
+/public/storage
+/public/admin
+/storage/*.key
+/storage/pail
+
+# Octane / FrankenPHP
+**/caddy
+/frankenphp
+/public/frankenphp-worker.php
+
+# Тести й інструменти
+/.phpunit.cache
+.phpunit.result.cache
+/coverage
+_ide_helper.php
+.phpactor.json
+
+# IDE
+/.idea
+/.vscode
+/.zed
+/.cursor/
+/.codex
+/.nova
+
+# Playwright (E2E сторінки запису)
+/test-results
+/playwright-report
+/blob-report
