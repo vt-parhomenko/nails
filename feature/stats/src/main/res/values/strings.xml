@@ -34,7 +34,7 @@
     <string name="stats_sources_hint">QR-код, посилання й Instagram — за посиланнями з «Поділитись».</string>
     <string name="stats_source_with_referral">%1$s · %2$s</string>
     <string name="stats_source_count">%1$d · %2$d%%</string>
-    <string name="stats_credits">Кредити AI і SMS</string>
+    <string name="stats_credits">Кредити на помічника й SMS</string>
     <string name="stats_credits_left">Залишилось %1$d%%</string>
     <string name="stats_credits_ok">Їх витрачають голосовий помічник і SMS.</string>
     <string name="stats_credits_low">Залишилось мало: коли кредити скінчаться, голосовий помічник і SMS зупиняться до нового місяця.</string>

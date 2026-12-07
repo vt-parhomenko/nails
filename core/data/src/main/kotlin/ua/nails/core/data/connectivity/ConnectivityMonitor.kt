@@ -25,7 +25,7 @@ enum class ConnectivityStatus {
 
 /**
  * Whether the app can talk to the server now (architecture 10.7). Offline the app is read-only: the screens with
- * a cache ("Сьогодні", "Тиждень") show it under the "Офлайн" banner, change buttons are disabled.
+ * a cache ("Сьогодні", "Тиждень") show it under the offline banner («Немає зв’язку»), change buttons are disabled.
  */
 interface ConnectivityMonitor {
     val status: StateFlow<ConnectivityStatus>

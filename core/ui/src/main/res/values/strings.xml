@@ -12,9 +12,9 @@
     <string name="error_server">Сервер тимчасово недоступний. Спробуйте пізніше.</string>
 
     <!-- Offline banner (architecture 10.7). -->
-    <string name="offline">Офлайн</string>
-    <string name="offline_updated_at">Офлайн · оновлено о %1$s</string>
-    <string name="offline_updated_on">Офлайн · оновлено %1$s о %2$s</string>
+    <string name="offline">Немає зв’язку</string>
+    <string name="offline_updated_at">Немає зв’язку · оновлено о %1$s</string>
+    <string name="offline_updated_on">Немає зв’язку · оновлено %1$s о %2$s</string>
 
     <!-- Amounts and durations (UkFormats, MoneyText.kt). -->
     <string name="money_uah">%1$s ₴</string>
@@ -68,13 +68,13 @@
     <string name="grid_legend_off">Не працюю</string>
     <string name="grid_seat_past">минув</string>
     <string name="reason_short_compaction">притримано</string>
-    <string name="reason_short_min_lead">мін. час</string>
-    <string name="reason_short_beyond_horizon">за горизонтом</string>
+    <string name="reason_short_min_lead">надто скоро</string>
+    <string name="reason_short_beyond_horizon">надто далеко</string>
     <string name="reason_short_online_off">онлайн вимк.</string>
     <string name="reason_short_unknown">ще ні</string>
-    <string name="reason_compaction">Притримано ущільненням: клієнти бачать лише кілька вікон, найближчих до записів</string>
-    <string name="reason_min_lead">До запису менше мінімального часу</string>
-    <string name="reason_beyond_horizon">За горизонтом запису: клієнти ще не бачать цей день</string>
+    <string name="reason_compaction">Притримано: клієнти бачать лише кілька вікон поруч із записами («Показувати лише кілька вікон» у правилах запису)</string>
+    <string name="reason_min_lead">Надто скоро: клієнти не записуються ближче, ніж за мінімальний час до запису (правила запису)</string>
+    <string name="reason_beyond_horizon">Надто далеко: клієнти записуються лише на кілька днів уперед («На скільки днів уперед» у правилах запису)</string>
     <string name="reason_online_off">Онлайн-запис вимкнено</string>
     <string name="reason_unknown">Ще не відкритий для клієнтів</string>
 </resources>

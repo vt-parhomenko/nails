@@ -162,7 +162,7 @@ fun ShareSheet(state: ShareUiState, effects: Flow<ShareEffect> = emptyFlow(), ac
 @Composable
 private fun ShareItems(share: TenantShare, isSavingQr: Boolean, actions: ShareActions, copy: (Int, String) -> Unit) {
     val sendText = stringResource(R.string.share_booking_text, share.bookingUrl)
-    Action(Icons.Filled.Share, R.string.share_send_link, TAG_SHARE_SEND, supporting = QrCodes.displayAddress(share.bookingUrl)) {
+    Action(Icons.Filled.Share, R.string.share_send_link, TAG_SHARE_SEND, supporting = QrCodes.shortAddress(share.bookingUrl)) {
         actions.onSend(sendText)
     }
     Action(NailsIcons.QrCode, R.string.share_show_qr, TAG_SHARE_SHOW_QR, supporting = stringResource(R.string.share_show_qr_hint)) {
@@ -191,7 +191,7 @@ private fun ShareItems(share: TenantShare, isSavingQr: Boolean, actions: ShareAc
     }
     val viber = share.viber
     if (viber != null) {
-        Contact(Icons.Filled.Call, stringResource(R.string.share_viber), viber.url, tag = TAG_SHARE_VIBER) {
+        Contact(Icons.Filled.Call, stringResource(R.string.share_viber), QrCodes.viberAddress(viber.url), tag = TAG_SHARE_VIBER) {
             TextButton(onClick = { actions.onShareLink(viber.url) }) { Text(stringResource(R.string.share_share)) }
             TextButton(onClick = { copy(R.string.share_viber, viber.url) }) { Text(stringResource(R.string.share_copy)) }
         }

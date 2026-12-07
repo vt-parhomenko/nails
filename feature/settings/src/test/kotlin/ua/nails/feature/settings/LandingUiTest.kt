@@ -113,7 +113,7 @@ class LandingUiTest {
             }
         }
 
-        compose.onNodeWithText("Офлайн").assertExists()
+        compose.onNodeWithText("Немає зв’язку").assertExists()
         compose.onNodeWithTag(TAG_LANDING_PUBLISH).assertIsNotEnabled()
         compose.onNodeWithTag(TAG_LANDING_SAVE).assertIsNotEnabled()
         compose.onNodeWithTag(TAG_LANDING_LIST).performScrollToNode(hasTestTag(TAG_PHOTO_PICK_PREFIX + "hero"))

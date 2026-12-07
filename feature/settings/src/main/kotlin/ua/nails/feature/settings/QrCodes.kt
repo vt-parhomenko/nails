@@ -12,7 +12,9 @@ import com.google.zxing.common.BitMatrix
 import com.google.zxing.qrcode.QRCodeWriter
 import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 import java.io.ByteArrayOutputStream
+import java.net.URLDecoder
 import ua.nails.core.designsystem.theme.QrColors
+import ua.nails.core.model.UaPhone
 
 /**
  * QR codes of «Поділитись» (architecture 10.10), made on the device with ZXing, so they work offline: error
@@ -104,6 +106,20 @@ internal object QrCodes {
 
     /** A link as people read it: without `https://`. */
     fun displayAddress(url: String): String = url.removePrefix("https://").removePrefix("http://")
+
+    /**
+     * A link in a list of the share sheet, shorter still: without the `?src=` label of where clients come from (it is
+     * still in what is sent) — `example.ua/olena/book`.
+     */
+    fun shortAddress(url: String): String = displayAddress(url).substringBefore('?')
+
+    /** The master's Viber as people know it: the phone of a `viber://chat?number=…` link, otherwise the address. */
+    fun viberAddress(url: String): String {
+        if (!url.startsWith("viber://")) return displayAddress(url)
+        val number = url.substringAfter("number=", "").substringBefore('&')
+        val phone = runCatching { URLDecoder.decode(number, "UTF-8") }.getOrNull()?.let(UaPhone::normalize)
+        return phone?.let(UaPhone::display) ?: url
+    }
 
     /** The standard quiet zone around a QR code, in modules. */
     const val QUIET_ZONE = 4

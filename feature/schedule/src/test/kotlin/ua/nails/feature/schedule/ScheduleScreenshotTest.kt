@@ -4,6 +4,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -16,12 +17,15 @@ import ua.nails.core.model.AppointmentStatus
 import ua.nails.core.model.Cached
 import ua.nails.core.model.CalendarDay
 import ua.nails.core.model.CalendarSlots
+import ua.nails.core.model.ClientChoice
 import ua.nails.core.model.DayView
 import ua.nails.core.model.MembershipRole
 import ua.nails.core.model.TenantMode
 import ua.nails.core.model.TenantUi
 import ua.nails.core.model.Money
+import ua.nails.core.model.Service
 import ua.nails.core.model.ServiceKind
+import ua.nails.core.model.Slot
 import ua.nails.core.testing.TestCalendar
 import ua.nails.core.testing.TestCalendar.KYIV
 import ua.nails.core.testing.TestDemoDay
@@ -149,6 +153,30 @@ class ScheduleScreenshotTest {
             ),
             onWeekShown = {},
             onRefresh = {},
+        )
+    }
+
+    /** «Новий запис» opened from a free seat at 11:30: the client is chosen, the service picked, the windows loaded. */
+    @Test
+    fun newAppointment() = compose.assertDrawnInEveryScheme(name = "appointment-form", accent = { primary }) {
+        val service = Service("svc", ServiceKind.Main, "Експрес-манікюр", 45, Money(40_000, "UAH"), false, true, 1, emptyList())
+        val other = Service("svc2", ServiceKind.Main, "Манікюр з гель-лаком", 90, Money(65_000, "UAH"), false, true, 2, emptyList())
+        fun slot(hour: Int, minute: Int, recommended: Boolean) = today.atTime(hour, minute).atZone(KYIV).toOffsetDateTime().let {
+            Slot(it, it.plusMinutes(45), recommended, emptyList())
+        }
+        AppointmentFormScreen(
+            state = AppointmentFormUiState(
+                isLoading = false,
+                zone = KYIV,
+                today = today,
+                now = now,
+                client = ClientChoice.Existing("c1", "Олена Демо", "+380671234567"),
+                services = listOf(service, other),
+                serviceId = "svc",
+                date = today,
+                time = LocalTime.of(12, 15),
+                slots = SlotsState.Loaded(listOf(slot(12, 15, true), slot(14, 0, false), slot(14, 45, true), slot(17, 15, false)), null),
+            ),
         )
     }
 

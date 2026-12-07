@@ -61,11 +61,11 @@ class OfflineUiTest {
         var updatedAt by mutableStateOf<Instant?>(Instant.parse("2026-12-07T12:32:00Z"))
         compose.setContent { NailsTheme { OfflineBanner(updatedAt = updatedAt, zone = kyiv, today = today) } }
 
-        compose.onNodeWithText("Офлайн · оновлено о 14:32").assertExists()
+        compose.onNodeWithText("Немає зв’язку · оновлено о 14:32").assertExists()
         updatedAt = Instant.parse("2026-12-05T07:05:00Z")
-        compose.onNodeWithText("Офлайн · оновлено 5 грудня о 09:05").assertExists()
+        compose.onNodeWithText("Немає зв’язку · оновлено 5 грудня о 09:05").assertExists()
         updatedAt = null
-        compose.onNodeWithText("Офлайн").assertExists()
+        compose.onNodeWithText("Немає зв’язку").assertExists()
     }
 
     @Test

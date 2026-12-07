@@ -2,6 +2,7 @@ package ua.nails.feature.schedule
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -9,15 +10,18 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -26,7 +30,11 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -197,24 +205,31 @@ fun TodayScreen(
                 actions = {
                     // An icon, not a text button: with «Поділитись» (plan 1.4.10) the bar is otherwise too full for the day.
                     if (shownDate != today) {
-                        IconButton(
-                            onClick = { scope.launch { pagerState.animateScrollToPage(anchor.pageOf(today)) } },
-                            modifier = Modifier.testTag(TAG_GO_TODAY),
-                        ) { Icon(NailsIcons.Today, contentDescription = stringResource(R.string.today_go_today)) }
+                        WithTooltip(stringResource(R.string.today_go_today)) {
+                            IconButton(
+                                onClick = { scope.launch { pagerState.animateScrollToPage(anchor.pageOf(today)) } },
+                                modifier = Modifier.testTag(TAG_GO_TODAY),
+                            ) { Icon(NailsIcons.Today, contentDescription = stringResource(R.string.today_go_today)) }
+                        }
                     }
                     if (!isDayOpenedFromWeek) {
                         TextButton(
                             onClick = { actions.onOpenWeek(shownDate) },
                             modifier = Modifier.testTag(TAG_OPEN_WEEK),
                         ) { Text(stringResource(R.string.today_week)) }
-                        IconButton(
-                            onClick = { actions.onOpenAppointments(AppointmentsFilter.Upcoming) },
-                            modifier = Modifier.testTag(TAG_OPEN_APPOINTMENTS),
-                        ) {
-                            Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.appointments_title))
+                        // Icons without labels for lack of room: their names show on a long press.
+                        WithTooltip(stringResource(R.string.today_appointments_hint)) {
+                            IconButton(
+                                onClick = { actions.onOpenAppointments(AppointmentsFilter.Upcoming) },
+                                modifier = Modifier.testTag(TAG_OPEN_APPOINTMENTS),
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.List, contentDescription = stringResource(R.string.appointments_title))
+                            }
                         }
-                        IconButton(onClick = actions.onShare, modifier = Modifier.testTag(TAG_SHARE)) {
-                            Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.today_share))
+                        WithTooltip(stringResource(R.string.today_share_hint)) {
+                            IconButton(onClick = actions.onShare, modifier = Modifier.testTag(TAG_SHARE)) {
+                                Icon(Icons.Filled.Share, contentDescription = stringResource(R.string.today_share))
+                            }
                         }
                     }
                 },
@@ -222,13 +237,14 @@ fun TodayScreen(
         },
         floatingActionButton = {
             // Offline the app only reads (architecture 10.7): no booking button at all.
+            // With its words: the most frequent action of the app must not be a bare «+».
             if (canEdit) {
-                FloatingActionButton(
+                ExtendedFloatingActionButton(
                     onClick = { actions.onNewAppointment(shownDate, null) },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.new_appointment)) },
                     modifier = Modifier.testTag(TAG_NEW_APPOINTMENT),
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_appointment))
-                }
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbars) },
@@ -244,7 +260,13 @@ fun TodayScreen(
             state.pendingCount?.takeIf { it > 0 }?.let { count ->
                 PendingBanner(count = count, onClick = { actions.onOpenAppointments(AppointmentsFilter.Pending) })
             }
-            DayViewToggle(selected = state.dayView, onSelect = onSelectDayView)
+            DayViewToggle(
+                selected = state.dayView,
+                onSelect = onSelectDayView,
+                // Swiping between days is not obvious: the arrows do the same.
+                onPrevious = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0)) } },
+                onNext = { scope.launch { pagerState.animateScrollToPage((pagerState.currentPage + 1).coerceAtMost(PAGE_COUNT - 1)) } },
+            )
             if (tenantUi.showsStudioControls && tenantUi.staff.size > 1) {
                 StaffFilterChips(staff = tenantUi.staff, selected = state.staffFilter, onSelect = onSelectStaff)
             }
@@ -285,25 +307,52 @@ fun TodayScreen(
     }
 }
 
-/** «Сітка» / «Список» (plan 1.4.13): the grid is the main view, the list of appointments the second one. */
+/**
+ * «Сітка» / «Список» (plan 1.4.13): the grid is the main view, the list of appointments the second one; on its sides
+ * the previous and the next day.
+ */
 @Composable
-private fun DayViewToggle(selected: DayView, onSelect: (DayView) -> Unit) {
+private fun DayViewToggle(selected: DayView, onSelect: (DayView) -> Unit, onPrevious: () -> Unit, onNext: () -> Unit) {
     val views = listOf(DayView.Grid to R.string.day_view_grid, DayView.List to R.string.day_view_list)
-    SingleChoiceSegmentedButtonRow(
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = NailsTheme.spacing.medium, vertical = NailsTheme.spacing.extraSmall)
-            .testTag(TAG_DAY_VIEW),
+            .padding(horizontal = NailsTheme.spacing.extraSmall, vertical = NailsTheme.spacing.extraSmall),
     ) {
-        views.forEachIndexed { index, (view, label) ->
-            SegmentedButton(
-                selected = view == selected,
-                onClick = { onSelect(view) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = views.size),
-                modifier = Modifier.testTag(TAG_DAY_VIEW + "_" + view.key),
-            ) { Text(stringResource(label)) }
+        IconButton(onClick = onPrevious, modifier = Modifier.testTag(TAG_PREVIOUS_DAY)) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = stringResource(R.string.form_previous_day))
+        }
+        SingleChoiceSegmentedButtonRow(
+            modifier = Modifier
+                .weight(1f)
+                .testTag(TAG_DAY_VIEW),
+        ) {
+            views.forEachIndexed { index, (view, label) ->
+                SegmentedButton(
+                    selected = view == selected,
+                    onClick = { onSelect(view) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = views.size),
+                    modifier = Modifier.testTag(TAG_DAY_VIEW + "_" + view.key),
+                ) { Text(stringResource(label)) }
+            }
+        }
+        IconButton(onClick = onNext, modifier = Modifier.testTag(TAG_NEXT_DAY)) {
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = stringResource(R.string.form_next_day))
         }
     }
+}
+
+/** The name of an icon-only button on a long press (Material 3 plain tooltip). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WithTooltip(label: String, content: @Composable () -> Unit) {
+    TooltipBox(
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(label) } },
+        state = rememberTooltipState(),
+        content = content,
+    )
 }
 
 @Composable
@@ -333,3 +382,5 @@ internal const val TAG_OPEN_APPOINTMENTS = "today_open_appointments"
 internal const val TAG_NEW_APPOINTMENT = "today_new_appointment"
 internal const val TAG_SHARE = "today_share"
 internal const val TAG_DAY_VIEW = "today_day_view"
+internal const val TAG_PREVIOUS_DAY = "today_previous_day"
+internal const val TAG_NEXT_DAY = "today_next_day"

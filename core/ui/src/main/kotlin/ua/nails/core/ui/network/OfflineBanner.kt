@@ -26,7 +26,7 @@ import ua.nails.core.ui.R
 import ua.nails.core.ui.format.UkFormats
 
 /**
- * "Офлайн · оновлено о 14:32" over cached content (architecture 10.7). [updatedAt] is when the shown data was
+ * «Немає зв’язку · оновлено о 14:32» over cached content (architecture 10.7). [updatedAt] is when the shown data was
  * loaded; null when nothing is cached yet.
  */
 @Composable

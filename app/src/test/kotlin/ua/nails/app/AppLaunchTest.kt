@@ -178,7 +178,7 @@ class AppLaunchTest {
         compose.onNodeWithTag(tabTag(TopLevelDestination.More)).performClick()
 
         // Plan 1.4.5; online-only screens with the server unreachable: each opens with its title.
-        listOf(TAG_MORE_STATS to "Статистика", TAG_MORE_LANDING to "Лендінг", TAG_MORE_PROFILE to "Профіль").forEach { (tag, title) ->
+        listOf(TAG_MORE_STATS to "Статистика", TAG_MORE_LANDING to "Моя сторінка", TAG_MORE_PROFILE to "Профіль").forEach { (tag, title) ->
             compose.waitUntil(timeoutMillis = 10_000) { compose.onAllNodesWithTag(TAG_MORE_LIST).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithTag(TAG_MORE_LIST).performScrollToNode(hasTestTag(tag))
             compose.onNodeWithTag(tag).performClick()

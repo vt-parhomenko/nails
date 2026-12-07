@@ -60,6 +60,14 @@ class QrCodesTest {
     @Test
     fun addressIsShownWithoutTheScheme() {
         assertEquals("example.ua/olena-nails/book?src=qr", QrCodes.displayAddress(qrUrl))
+        assertEquals("the share sheet hides where clients come from", "example.ua/olena-nails/book", QrCodes.shortAddress(qrUrl))
+    }
+
+    @Test
+    fun viberIsShownAsThePhoneOfTheChat() {
+        assertEquals("+380 67 123 45 67", QrCodes.viberAddress("viber://chat?number=%2B380671234567"))
+        assertEquals("invite.viber.com/?g2=abc", QrCodes.viberAddress("https://invite.viber.com/?g2=abc"))
+        assertEquals("viber://chat?number=bad", QrCodes.viberAddress("viber://chat?number=bad"))
     }
 
     private fun decode(bitmap: Bitmap): String {

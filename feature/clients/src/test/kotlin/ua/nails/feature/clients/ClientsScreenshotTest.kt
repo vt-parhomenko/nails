@@ -1,6 +1,9 @@
 package ua.nails.feature.clients
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,6 +31,29 @@ class ClientsScreenshotTest {
                     Client(id = "c3", displayName = "Надія", phone = null, notes = null, isBlocked = true, blockedReason = "Не приходить"),
                 ),
                 shown = ClientsRequest(ClientsFilter.All, null),
+            ),
+        )
+    }
+
+    /** The client card: the call button, «Записати», visits and notes (plan 1.4.3). */
+    @Test
+    fun clientCard() = compose.assertDrawnInEveryScheme(name = "client", accent = { primary }) {
+        ClientScreen(
+            ClientUiState(
+                zone = ZoneId.of("Europe/Kyiv"),
+                today = LocalDate.of(2026, 12, 7),
+                client = Client(
+                    id = "c1",
+                    displayName = "Олена Петренко",
+                    phone = "+380671234567",
+                    notes = "Алергія на гель",
+                    visitsCount = 5,
+                    completedVisitsCount = 3,
+                    noShowCount = 1,
+                    lastVisitAt = OffsetDateTime.parse("2026-12-05T10:00:00+02:00"),
+                ),
+                isLoading = false,
+                historyLoaded = true,
             ),
         )
     }

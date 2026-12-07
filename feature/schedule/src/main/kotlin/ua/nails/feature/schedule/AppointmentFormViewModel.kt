@@ -130,6 +130,21 @@ data class AppointmentFormUiState(
         get() = !isLoading && !isSaving && serviceId != null && date != null && time != null &&
             (isReschedule || client.isValid() && newClientPhoneIsValid)
 
+    /**
+     * What is still to choose before the main button works, in the order of the form: said under the disabled button,
+     * so that it is not a mystery. A wrong phone is not here: its field says it.
+     */
+    val missing: List<FormField>
+        get() = if (isLoading) {
+            emptyList()
+        } else {
+            buildList {
+                if (!isReschedule && !client.isValid()) add(FormField.Client)
+                if (serviceId == null) add(FormField.Service)
+                if (date == null || time == null) add(FormField.Time)
+            }
+        }
+
     private fun ClientChoice?.isValid() = when (this) {
         is ClientChoice.Existing -> true
         is ClientChoice.New -> name.isNotBlank()

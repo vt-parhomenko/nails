@@ -50,7 +50,7 @@ class ShareSheetTest {
         compose.onNodeWithText("Зберегти QR як картинку").assertExists()
         compose.onNodeWithTag(TAG_SHARE_TELEGRAM).assertDoesNotExist()
         scrollTo(TAG_SHARE_VIBER)
-        compose.onNodeWithText("viber://chat?number=%2B380671234567").assertExists()
+        compose.onNodeWithText("+380 67 123 45 67").assertExists()
         scrollTo(TAG_SHARE_INSTAGRAM)
         compose.onNodeWithText("@demo.nails").assertExists()
         compose.onNodeWithTag(TAG_SHARE_ADD_VIBER).assertDoesNotExist()

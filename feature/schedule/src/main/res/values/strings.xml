@@ -12,6 +12,8 @@
     <string name="today_title_yesterday">Вчора</string>
     <string name="today_go_today">Сьогодні</string>
     <string name="today_week">Тиждень</string>
+    <string name="today_appointments_hint">Усі записи й пошук</string>
+    <string name="today_share_hint">Поділитись посиланням на запис</string>
     <string name="today_empty">На цей день записів немає</string>
     <string name="today_day_off">Вихідний</string>
     <string name="today_working_hours">Робочий час: %1$s</string>
@@ -174,6 +176,10 @@
     <string name="form_slot_taken_no_alternatives">Поруч вільних вікон немає. Оберіть інший день.</string>
     <string name="form_note">Нотатка (необов’язково)</string>
     <string name="form_submit_new">Записати</string>
+    <string name="form_missing">Ще треба обрати: %1$s</string>
+    <string name="form_missing_client">клієнта</string>
+    <string name="form_missing_service">послугу</string>
+    <string name="form_missing_time">час</string>
     <string name="form_submit_reschedule">Перенести</string>
     <string name="form_outside_hours_title">Поза робочим графіком</string>
     <string name="form_outside_hours_text">Цей час поза вашим робочим графіком. Записати все одно?</string>

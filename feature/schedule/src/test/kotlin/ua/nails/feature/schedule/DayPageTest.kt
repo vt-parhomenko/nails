@@ -142,7 +142,7 @@ class DayPageTest {
             }
         }
 
-        compose.onNodeWithText("Офлайн · оновлено о 14:32").assertExists()
+        compose.onNodeWithText("Немає зв’язку · оновлено о 14:32").assertExists()
         compose.onNodeWithText("Олена").assertExists()
         online = true
         compose.onNodeWithTag(TAG_OFFLINE_BANNER).assertDoesNotExist()

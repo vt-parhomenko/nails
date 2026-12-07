@@ -184,18 +184,31 @@ fun AppointmentFormScreen(
         },
         bottomBar = {
             Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                Button(
-                    onClick = actions.onSubmit,
-                    enabled = network.canEdit && state.canSubmit,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(NailsTheme.spacing.medium)
-                        .testTag(TAG_SUBMIT),
-                ) {
-                    if (state.isSaving) {
-                        ButtonProgress()
-                    } else {
-                        Text(stringResource(if (state.isReschedule) R.string.form_submit_reschedule else R.string.form_submit_new))
+                Column {
+                    val missing = state.missing
+                    if (network.canEdit && missing.isNotEmpty()) {
+                        Text(
+                            text = stringResource(R.string.form_missing, missing.map { stringResource(it.missingLabel()) }.joinToString(", ")),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .padding(start = NailsTheme.spacing.medium, end = NailsTheme.spacing.medium, top = NailsTheme.spacing.small)
+                                .testTag(TAG_MISSING),
+                        )
+                    }
+                    Button(
+                        onClick = actions.onSubmit,
+                        enabled = network.canEdit && state.canSubmit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(NailsTheme.spacing.medium)
+                            .testTag(TAG_SUBMIT),
+                    ) {
+                        if (state.isSaving) {
+                            ButtonProgress()
+                        } else {
+                            Text(stringResource(if (state.isReschedule) R.string.form_submit_reschedule else R.string.form_submit_new))
+                        }
                     }
                 }
             }
@@ -634,10 +647,18 @@ private fun AlternativesCard(alternatives: List<SlotAlternative>, zone: ZoneId, 
     HorizontalDivider()
 }
 
+/** How the hint under the disabled button names a missing part. */
+private fun FormField.missingLabel(): Int = when (this) {
+    FormField.Client -> R.string.form_missing_client
+    FormField.Service -> R.string.form_missing_service
+    else -> R.string.form_missing_time
+}
+
 private const val DEFAULT_HOUR = 10
 
 internal const val TAG_FORM = "form"
 internal const val TAG_SUBMIT = "form_submit"
+internal const val TAG_MISSING = "form_missing"
 internal const val TAG_CLIENT_SEARCH = "form_client_search"
 internal const val TAG_CLIENT_RESULT_PREFIX = "form_client_"
 internal const val TAG_CLIENT_NEW = "form_client_new"

@@ -100,8 +100,8 @@ class ShareAppTest {
 
         compose.onNodeWithContentDescription("Поділитись").performClick()
         waitForText("Надіслати посилання на запис")
-        compose.onNodeWithText("example.ua/alfa/book?src=link").assertExists()
-        compose.onNodeWithText("viber://chat?number=%2B380671234567").assertExists()
+        compose.onNodeWithText("example.ua/alfa/book").assertExists()
+        compose.onNodeWithText("+380 67 123 45 67").assertExists()
         compose.onNodeWithText("Додати Instagram у профілі").assertExists()
 
         compose.onNodeWithText("Показати QR-код").performClick()

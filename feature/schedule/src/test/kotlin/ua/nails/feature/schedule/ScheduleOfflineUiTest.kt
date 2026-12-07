@@ -94,7 +94,7 @@ class ScheduleOfflineUiTest {
             }
         }
 
-        compose.onNodeWithText("Офлайн · оновлено о 09:05").assertExists()
+        compose.onNodeWithText("Немає зв’язку · оновлено о 09:05").assertExists()
         compose.onNodeWithText("Олена").assertExists()
         compose.onNodeWithTag(TAG_NEW_APPOINTMENT).assertDoesNotExist()
         compose.onNodeWithTag(TAG_FREE_PREFIX + "09:00").assertIsNotEnabled()
@@ -161,7 +161,7 @@ class ScheduleOfflineUiTest {
             }
         }
 
-        compose.onNodeWithText("Офлайн · оновлено о 09:05").assertExists()
+        compose.onNodeWithText("Немає зв’язку · оновлено о 09:05").assertExists()
         compose.onNodeWithContentDescription("Понеділок, 7 грудня: записів — 2").assertExists()
         compose.onNodeWithContentDescription("Вівторок, 8 грудня: записів — 0").assertExists()
         compose.onNodeWithContentDescription("Середа, 9 грудня: ще не завантажено").assertExists()
